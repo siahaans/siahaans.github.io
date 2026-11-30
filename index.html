@@ -42,6 +42,23 @@
 #bIn .sp{display:none;position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:rot .7s linear infinite}
 #bIn.ld .t{opacity:0}#bIn.ld .sp{display:block}
 @keyframes rot{to{transform:rotate(360deg)}}
+.sbx{position:relative}
+.sbx input{width:100%;height:46px;padding:0 14px 0 40px;border-radius:12px;border:1px solid rgba(120,160,255,.25);background:rgba(5,10,30,.65);color:#fff;font:14px Arial,sans-serif;outline:0;transition:.25s}
+.sbx input:focus{border-color:#4da3ff;box-shadow:0 0 0 3px rgba(77,163,255,.18)}
+.sbx svg{position:absolute;left:13px;top:13px;width:20px;height:20px;fill:none;stroke:#8fa3d6;stroke-width:2;stroke-linecap:round;pointer-events:none}
+.sres{margin:-6px 0 0;padding:0;list-style:none;max-height:210px;overflow:auto;border-radius:12px;background:rgba(5,10,30,.85);border:1px solid rgba(120,160,255,.18)}
+.sres:empty{display:none}
+.sres li a{display:block;padding:9px 12px;color:#dbe6ff;text-decoration:none;font-size:13px;border-bottom:1px solid rgba(120,160,255,.1)}
+.sres li:last-child a{border:0}
+.sres li a:hover,.sres li a.on{background:rgba(77,163,255,.18)}
+.sres b{display:block;font-size:13px;color:#fff}.sres small{color:#8fa3d6;font-size:11.5px}
+.sres .st{float:right;font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:2px 7px;border-radius:99px;background:rgba(77,163,255,.2);color:#9fc8ff}
+.sres .st.closed{background:rgba(120,130,150,.25);color:#aab}
+.sres .msg{padding:10px 12px;font-size:12.5px;color:#8fa3d6}
+.or{display:flex;align-items:center;gap:10px;color:#55648f;font-size:10px;letter-spacing:.2em;text-transform:uppercase}
+.or::before,.or::after{content:"";flex:1;height:1px;background:rgba(120,160,255,.18)}
+@media (max-height:640px){.sres{max-height:120px}}
+
 .card .err{min-height:16px;margin:0;text-align:center;font-size:12.5px;color:#ff8a9a}
 .ft{margin:0;text-align:center;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#55648f}
 #boot{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:14px;color:#8fa3d6;font-size:13px;letter-spacing:.14em;text-transform:uppercase}
@@ -164,6 +181,9 @@ a.app:hover{transform:translateY(-4px);border-color:var(--ac);box-shadow:0 18px 
 <form id="lf" class="card" novalidate hidden>
  <div class="logo"><span>WO</span></div>
  <h2>Work Order</h2><p class="sub">Planning Upkeep &middot; Digital System</p>
+ <div class="sbx"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="sq" type="search" placeholder="Cari nomor WO / pekerjaan (tanpa login)" autocomplete="off" aria-label="Cari Work Order"></div>
+ <ul id="sres" class="sres" aria-live="polite"></ul>
+ <div class="or"><span>atau masuk</span></div>
  <label class="fld"><input id="em" type="email" placeholder=" " autocomplete="username"><span>Email</span></label>
  <label class="fld"><input id="pw" type="password" placeholder=" " autocomplete="current-password"><span>Password</span><button type="button" id="eye" tabindex="-1">Lihat</button></label>
  <button id="bIn" type="submit"><b class="t">MASUK</b><i class="sp"></i></button>
@@ -239,6 +259,7 @@ g('stage').setAttribute('data-th',localStorage.getItem('woTheme')||'light')}catc
 <script type="module">
 import {auth,signInWithEmailAndPassword,signOut,onAuthStateChanged,connect,collection,query,where,getCountFromServer} from "./firebase.js";
 import {ls} from "./util.js";
+import {findWO,recentWO} from "./public.js";
 const $=id=>document.getElementById(id);
 let db;
 const view=v=>{$('lf').hidden=v!=='login';$('home').hidden=v!=='home';$('boot').hidden=v!=='boot';$('stage').classList.toggle('home',v==='home');v==='home'?fx.stop():fx.start()};
@@ -303,6 +324,30 @@ async function stats(){
   const [all,done]=await Promise.all([getCountFromServer(col),getCountFromServer(query(col,where('status','==','closed')))]);
   const total=all.data().count,closed=done.data().count;      // status lama (draft/dibuat/dst) dihitung Open
   const s={total,closed,open:total-closed};ls(SK,JSON.stringify(s));paintStats(s)}catch(e){}
+}
+
+/* ---------- cari WO tanpa login ---------- */
+{const q=$('sq'),res=$('sres');let tm=0,seq=0,recent=null,items=[],pos=-1;
+ const li=(t,c)=>{const l=document.createElement('li'),m=document.createElement('div');m.className='msg';m.textContent=t;l.appendChild(m);return l};
+ const draw=(list,note)=>{res.textContent='';items=[];pos=-1;
+  if(note){res.appendChild(li(note));return}
+  list.forEach(w=>{const l=document.createElement('li'),a=document.createElement('a');a.href='work-order.html?wo='+encodeURIComponent(w.id);
+   const st=document.createElement('span');st.className='st '+w.status;st.textContent=w.status;
+   const b=document.createElement('b');b.textContent=w.no||'(tanpa nomor)';
+   const s=document.createElement('small');s.textContent=(w.descs[0]||'')+(w.descs.length>1?' (+'+(w.descs.length-1)+')':'')+(w.dept?' \u00b7 '+w.dept.replace(/^Agri - /,''):'');
+   a.append(st,b,s);l.appendChild(a);res.appendChild(l);items.push(a)})};
+ const err=e=>e&&e.code==='permission-denied'?'Pencarian tanpa login belum diaktifkan. Silakan masuk.':'Gagal mencari: '+((e&&(e.code||e.message))||'');
+ const run=async()=>{const v=q.value.trim(),n=++seq;
+  try{
+   if(v.length<2){if(!recent||Date.now()-recent.t>3e5){res.textContent='';res.appendChild(li('Memuat...'));recent={t:Date.now(),l:await recentWO(6)}}
+    if(n===seq)draw(recent.l,recent.l.length?'':'Belum ada Work Order.');return}
+   res.textContent='';res.appendChild(li('Mencari...'));
+   const l=await findWO(v);if(n===seq)draw(l,l.length?'':'Tidak ditemukan.');
+  }catch(e){recent=null;if(n===seq)draw([],err(e))}};
+ q.addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(run,350)});
+ q.addEventListener('focus',()=>{if(!res.children.length)run()});
+ q.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!items.length)return;pos=(pos+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;items.forEach((a,i)=>a.classList.toggle('on',i===pos))}
+  else if(e.key==='Enter'){e.preventDefault();if(pos>=0)items[pos].click();else if(items.length===1)items[0].click();else{clearTimeout(tm);run()}}});
 }
 $('lf').addEventListener('submit',async ev=>{
  ev.preventDefault();$('err').textContent='';
