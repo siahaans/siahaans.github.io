@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Work Order</title>
-<link rel="stylesheet" href="wo.css?v=10">
+<link rel="stylesheet" href="wo.css?v=11">
 </head>
 <body>
 <p id="ld" style="text-align:center;padding:30px">Memuat...</p>
@@ -95,9 +95,9 @@
   <div class="chk"><input type="checkbox" data-s><input class="ln" type="text" data-s></div>
  </div>
  <table class="sig">
-  <tr><th>Disetujui oleh,</th><th>Diperiksa oleh,</th><th>Dibuat oleh,</th></tr>
-  <tr><td class="s"></td><td class="s"></td><td class="s"></td></tr>
-  <tr><td class="r"><input type="text" data-s value="Manager" style="text-align:center"></td><td class="r"><input type="text" data-s style="text-align:center"></td><td class="r"><input type="text" data-s style="text-align:center"></td></tr>
+  <tr><th>Diketahui oleh,</th><th>Disetujui oleh,</th><th>Diperiksa oleh,</th><th>Dibuat oleh,</th></tr>
+  <tr><td class="s"></td><td class="s"></td><td class="s"></td><td class="s"></td></tr>
+  <tr><td class="r">RH/GM</td><td class="r">Manager Planning</td><td class="r" id="sgChk">Manager</td><td class="r">Planner</td></tr>
  </table>
 </div>
 
@@ -128,7 +128,7 @@
 <datalist id="dlUnit"></datalist><datalist id="dlImpl"></datalist>
 <datalist id="dlMat"></datalist>
 <div id="toast" hidden></div>
-<script type="module" src="wo.js?v=9"></script>
+<script type="module" src="wo.js?v=10"></script>
 <script>
 /* Nama file PDF saat cetak: "nomor WO - Pekerjaan/Desc" (browser memakai judul halaman sebagai nama file) */
 (function(){
