@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Work Order</title>
-<link rel="stylesheet" href="wo.css?v=9">
+<link rel="stylesheet" href="wo.css?v=10">
 </head>
 <body>
 <p id="ld" style="text-align:center;padding:30px">Memuat...</p>
@@ -42,7 +42,7 @@
 </div></div>
 <div class="tabs"><button type="button" id="tWo" class="on"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8"/></svg>Work Order</button><button type="button" id="tTl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v18H3zM16 2v4M8 2v4M3 10h18"/></svg>Timeline</button><button type="button" id="tSm"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>Summary</button><button type="button" id="tCs"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Costing</button></div>
 <div class="warn" id="mwarn" hidden>Master paddock tidak bisa dimuat. Luas Area diisi manual dan paddock tidak divalidasi.</div>
-<div class="wrap"><div class="paper">
+<div class="wrapo" id="wrapo"><div class="wrap"><div class="paper">
 
 <div class="hd">
  <div class="kv"><b>No</b>:<input type="text" data-s><b>PT</b>:<input type="text" data-s list="dlPT" data-fix="dlPT" autocomplete="off"><b>Department</b>:<input type="text" data-s list="dlDept" data-fix="dlDept" autocomplete="off"><b>Front</b>:<input type="text" data-s><b>Mandor Shift 1</b>:<input type="text" data-s><b>Mandor Shift 2</b>:<input type="text" id="mandor2"></div>
@@ -102,6 +102,8 @@
 </div>
 
 </div></div>
+<div id="ntcol" aria-label="Catatan per baris Operation"></div></div>
+<div id="ntprint"></div>
 <div id="tlv" class="tlwrap" hidden><div class="tlbox"><div id="tlp"></div></div></div>
 <div id="smv" class="tlwrap" hidden><div class="tlbox"><div id="smp"></div></div></div>
 <div id="csv" class="tlwrap" hidden><div class="tlbox"><div id="csp"></div></div></div>
@@ -118,10 +120,15 @@
   <button type="button" class="madd" id="uAdd"></button><div class="mnote" id="uNote"></div></div>
  <div class="mfoot"><button type="button" class="g" id="uCancel">Batal</button><button type="button" id="uOk">Simpan</button></div>
 </div></div>
+<div id="ndlg" class="mdlg" hidden><div class="mbox nbox" role="dialog" aria-modal="true" aria-labelledby="nTitle">
+ <div class="mhead"><div><div class="mkind">Catatan</div><h3 id="nTitle"></h3><div class="msub" id="nSub"></div></div><button type="button" class="mx" id="nX" aria-label="Tutup">&times;</button></div>
+ <div class="mbody"><textarea id="nTxt" rows="6" maxlength="500" placeholder="Tulis catatan untuk baris ini (shift &amp; tanggal sesuai baris Operation)"></textarea><div class="mnote" id="nCnt"></div></div>
+ <div class="mfoot"><button type="button" class="g" id="nDel" style="margin-right:auto">Hapus catatan</button><button type="button" class="g" id="nCancel">Batal</button><button type="button" id="nOk">Simpan</button></div>
+</div></div>
 <datalist id="dlUnit"></datalist><datalist id="dlImpl"></datalist>
 <datalist id="dlMat"></datalist>
 <div id="toast" hidden></div>
-<script type="module" src="wo.js?v=8"></script>
+<script type="module" src="wo.js?v=9"></script>
 <script>
 /* Nama file PDF saat cetak: "nomor WO - Pekerjaan/Desc" (browser memakai judul halaman sebagai nama file) */
 (function(){
