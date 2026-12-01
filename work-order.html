@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Work Order</title>
-<link rel="stylesheet" href="wo.css?v=12">
+<link rel="stylesheet" href="wo.css?v=13">
 </head>
 <body>
 <p id="ld" style="text-align:center;padding:30px">Memuat...</p>
@@ -36,11 +36,12 @@
 <div class="bar" id="actions"><span id="stat"></span><div class="grp end">
 <button class="tb ok" id="bSave" title="Simpan perubahan Work Order"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2zM17 21v-8H7v8M7 3v5h8"/></svg><span class="lb">Simpan</span></button>
 <button class="tb opt" id="bXls" title="Unduh sebagai file Excel (.xlsx)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18"/></svg><span class="lb">Export Excel</span></button>
+<button class="tb opt" id="bBp" title="Buat / buka BPPB" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12l2 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zM4 6h16M9 12h6M9 16h6"/></svg><span class="lb">BPPB</span></button>
 <button class="tb opt" onclick="window.print()" title="Cetak atau simpan sebagai PDF"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z"/></svg><span class="lb">Cetak / PDF</span></button>
 <i class="sep" id="sepC"></i>
 <button class="tb danger" id="bClose" title="Tutup WO. Setelah di-close tidak bisa diubah lagi."><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4L12 14.01l-3-3"/></svg><span class="lb">Close WO</span></button>
 </div></div>
-<div class="tabs"><button type="button" id="tWo" class="on"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8"/></svg>Work Order</button><button type="button" id="tTl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v18H3zM16 2v4M8 2v4M3 10h18"/></svg>Timeline</button><button type="button" id="tSm"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>Summary</button><button type="button" id="tCs"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Costing</button><button type="button" id="tBp"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12l2 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zM4 6h16M9 12h6M9 16h6"/></svg>BPPB</button></div>
+<div class="tabs"><button type="button" id="tWo" class="on"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8"/></svg>Work Order</button><button type="button" id="tTl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v18H3zM16 2v4M8 2v4M3 10h18"/></svg>Timeline</button><button type="button" id="tSm"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>Summary</button><button type="button" id="tCs"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Costing</button></div>
 <div class="warn" id="mwarn" hidden>Master paddock tidak bisa dimuat. Luas Area diisi manual dan paddock tidak divalidasi.</div>
 <div class="wrapo" id="wrapo"><div class="wrap"><div class="paper">
 
@@ -104,10 +105,10 @@
 </div></div>
 <div id="ntcol" aria-label="Catatan per baris Operation"></div><button type="button" id="bpside" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12l2 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zM4 6h16M12 10v6M9 13h6"/></svg><span></span></button></div>
 <div id="ntprint"></div>
+<div id="bpprint" hidden></div>
 <div id="tlv" class="tlwrap" hidden><div class="tlbox"><div id="tlp"></div></div></div>
 <div id="smv" class="tlwrap" hidden><div class="tlbox"><div id="smp"></div></div></div>
 <div id="csv" class="tlwrap" hidden><div class="tlbox"><div id="csp"></div></div></div>
-<div id="bpv" class="tlwrap" hidden><div class="tlbox"><div id="bpp"></div></div></div>
 </div>
 <div id="mdlg" class="mdlg" hidden><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="mTitle">
  <div class="mhead"><div><div class="mkind" id="mKind"></div><h3 id="mTitle"></h3><div class="msub" id="mSub"></div></div><button type="button" class="mx" id="mX" aria-label="Tutup">&times;</button></div>
@@ -121,6 +122,11 @@
   <button type="button" class="madd" id="uAdd"></button><div class="mnote" id="uNote"></div></div>
  <div class="mfoot"><button type="button" class="g" id="uCancel">Batal</button><button type="button" id="uOk">Simpan</button></div>
 </div></div>
+<div id="bdlg" class="mdlg" hidden><div class="mbox bbox" role="dialog" aria-modal="true" aria-labelledby="bTitle">
+ <div class="mhead bhead"><div class="bic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12l2 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zM4 6h16M9 12h6M9 16h6"/></svg></div><div class="bti"><div class="mkind">BPPB</div><h3 id="bTitle">Bukti Permintaan dan Pengeluaran Barang</h3><div class="msub" id="bSub"></div></div><button type="button" class="mx" id="bpX" aria-label="Tutup">&times;</button></div>
+ <div class="mbody bbody"><div id="bpp"></div></div>
+ <div class="mfoot"><span class="bhint">Perubahan tersimpan permanen setelah WO disimpan (tombol Simpan).</span><button type="button" class="g" id="bpClose">Tutup</button></div>
+</div></div>
 <div id="ndlg" class="mdlg" hidden><div class="mbox nbox" role="dialog" aria-modal="true" aria-labelledby="nTitle">
  <div class="mhead"><div><div class="mkind">Catatan</div><h3 id="nTitle"></h3><div class="msub" id="nSub"></div></div><button type="button" class="mx" id="nX" aria-label="Tutup">&times;</button></div>
  <div class="mbody"><textarea id="nTxt" rows="6" maxlength="500" placeholder="Tulis catatan untuk baris ini (shift &amp; tanggal sesuai baris Operation)"></textarea><div class="mnote" id="nCnt"></div></div>
@@ -129,7 +135,7 @@
 <datalist id="dlUnit"></datalist><datalist id="dlImpl"></datalist>
 <datalist id="dlMat"></datalist>
 <div id="toast" hidden></div>
-<script type="module" src="wo.js?v=11"></script>
+<script type="module" src="wo.js?v=12"></script>
 <script>
 /* Nama file PDF saat cetak: "nomor WO - Pekerjaan/Desc" (browser memakai judul halaman sebagai nama file) */
 (function(){
@@ -137,7 +143,6 @@
  function bersih(t){return t.replace(/[\\\/:*?"<>|]+/g,'-').replace(/\s+/g,' ').trim()}
  addEventListener('beforeprint',function(){
   var no=(document.querySelector('.kv input')||{}).value||'',ds=[];
-  if(document.body.dataset.tab==='bp'){var bn=(document.querySelector('#bpp [data-h=nomor]')||{}).value||'';document.title=bersih(['BPPB',bn.trim(),no.trim()].filter(Boolean).join(' - ')).slice(0,120);return}
   document.querySelectorAll('#op tbody [data-k=desc]').forEach(function(e){var d=e.value.trim();if(d&&ds.indexOf(d)<0)ds.push(d)});
   var t=bersih([no.trim(),ds.join(' + ')].filter(Boolean).join(' - '));
   document.title=(t||'Work Order').slice(0,120);
