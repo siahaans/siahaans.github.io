@@ -773,7 +773,7 @@ function mkForm(c){
   const f=(k,v,cl,ta)=>stat?'<div class="tx '+(cl||'')+'">'+esc(v)+'</div>':(ta?'<textarea rows="1" class="'+(cl||'')+'" data-b="'+k+'">'+esc(v)+'</textarea>':'<input class="'+(cl||'')+'" data-b="'+k+'" value="'+esc(v)+'">');
   const h=(k,v,cl,dt)=>stat?'<div class="tx '+(cl||'')+'">'+esc(dt&&v?bpFmtD(v):v)+'</div>':'<input'+(dt?' type="date"':'')+' class="'+(cl||'')+'" data-h="'+k+'" value="'+esc(v)+'">';
   const rows=d.rows&&d.rows.length?d.rows:[{}];
-  const rw=(r,i)=>'<tr><td class="bn">'+(i+1)+'</td><td>'+f('kode',r.kode)+'</td><td class="bl">'+f('nama',r.nama,'',1)+'</td><td>'+f('sat',r.sat,'c')+'</td><td>'+f('minta',r.minta,'c')+'</td><td>'+f('keluar',r.keluar,'c')+'</td><td>'+f('untuk',r.untuk,'c',1)+'</td><td>'+f('lokasi',r.lokasi,'c')+'</td><td>'+f('cat',r.cat,'',1)+'</td>'+(stat?'':'<td class="bx"><button type="button" class="bdel" title="Hapus baris" aria-label="Hapus baris">&times;</button></td>')+'</tr>';
+  const rw=(r,i)=>'<tr><td class="bn">'+(i+1)+'</td><td>'+f('kode',r.kode)+'</td><td class="bl">'+f('nama',r.nama,'',1)+'</td><td>'+f('sat',r.sat,'c')+'</td><td>'+f('minta',r.minta,'c',1)+'</td><td>'+f('keluar',r.keluar,'c')+'</td><td>'+f('untuk',r.untuk,'c',1)+'</td><td>'+f('lokasi',r.lokasi,'c')+'</td><td>'+f('cat',r.cat,'',1)+'</td>'+(stat?'':'<td class="bx"><button type="button" class="bdel" title="Hapus baris" aria-label="Hapus baris">&times;</button></td>')+'</tr>';
   return '<table class="bph"><colgroup><col style="width:23%"><col style="width:41%"><col style="width:13%"><col style="width:23%"></colgroup>'+
   '<tr><td class="bco">Merauke Sugar Group</td><td class="bttl" rowspan="3">'+c.title+'</td><td class="bk">Nomor</td><td>'+h('nomor',d.nomor)+'</td></tr>'+
   '<tr><td class="bco" rowspan="2">'+h('pt',d.pt,'ptc')+'</td><td class="bk">Tanggal</td><td>'+h('tanggal',d.tanggal,'','d')+'</td></tr>'+
@@ -870,9 +870,10 @@ const bs=mkForm({key:'bpps',label:'BPPS',title:'BUKTI PERMINTAAN DAN PENGELUARAN
  gen(){
   const rows=[];
   opRows().forEach((tr,i)=>{const o=opInfo(tr,i);if(!o||!o.codes.length)return;
-   let tot=0;getUnits(o.u).filter(e=>!e.x&&String(e.code||'').trim()).forEach(e=>{
-    if((e.estu||'HM')==='HM'){const h=nf(e.est);tot+=(h==null?0:h)*20}else tot+=50});
-   rows.push({kode:'Solar B50',nama:o.when,sat:'L',minta:tot?bpNumFmt(tot):'',keluar:'',untuk:o.codes.join('\n'),lokasi:o.lok,cat:''});
+   // satu baris per unit (urutan sama dengan kolom Untuk Keperluan): HM x 20, non-HM = 50
+   const us=getUnits(o.u).filter(e=>!e.x&&String(e.code||'').trim());
+   const jml=us.map(e=>{if((e.estu||'HM')==='HM'){const h=nf(e.est);return h==null?'':bpNumFmt(h*20)}return '50'});
+   rows.push({kode:'Solar B50',nama:o.when,sat:'L',minta:jml.join('\n'),keluar:'',untuk:us.map(e=>String(e.code).trim()).join('\n'),lokasi:o.lok,cat:''});
   });
   return rows;
  }});
