@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Work Order</title>
-<link rel="stylesheet" href="wo.css?v=14">
+<link rel="stylesheet" href="wo.css?v=15">
 </head>
 <body>
 <p id="ld" style="text-align:center;padding:30px">Memuat...</p>
@@ -37,6 +37,7 @@
 <button class="tb ok" id="bSave" title="Simpan perubahan Work Order"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2zM17 21v-8H7v8M7 3v5h8"/></svg><span class="lb">Simpan</span></button>
 <button class="tb opt" id="bXls" title="Unduh sebagai file Excel (.xlsx)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18"/></svg><span class="lb">Export Excel</span></button>
 <button class="tb opt" id="bBp" title="Buat / buka BPPB" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12l2 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zM4 6h16M9 12h6M9 16h6"/></svg><span class="lb">BPPB</span></button>
+<button class="tb opt" id="bBs" title="Buat / buka BPPS" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12l2 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zM4 6h16M9 12h6M9 16h6"/></svg><span class="lb">BPPS</span></button>
 <button class="tb opt" onclick="window.print()" title="Cetak atau simpan sebagai PDF"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z"/></svg><span class="lb">Cetak / PDF</span></button>
 <i class="sep" id="sepC"></i>
 <button class="tb danger" id="bClose" title="Tutup WO. Setelah di-close tidak bisa diubah lagi."><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4L12 14.01l-3-3"/></svg><span class="lb">Close WO</span></button>
@@ -103,9 +104,10 @@
 </div>
 
 </div></div>
-<div id="ntcol" aria-label="Catatan per baris Operation"></div><button type="button" id="bpside" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12l2 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zM4 6h16M12 10v6M9 13h6"/></svg><span></span></button></div>
+<div id="ntcol" aria-label="Catatan per baris Operation"></div><button type="button" id="bpside" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12l2 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zM4 6h16M12 10v6M9 13h6"/></svg><span></span></button><button type="button" id="bsside" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12l2 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zM4 6h16M12 10v6M9 13h6"/></svg><span></span></button></div>
 <div id="ntprint"></div>
 <div id="bpprint" hidden></div>
+<div id="bsprint" hidden></div>
 <div id="tlv" class="tlwrap" hidden><div class="tlbox"><div id="tlp"></div></div></div>
 <div id="smv" class="tlwrap" hidden><div class="tlbox"><div id="smp"></div></div></div>
 <div id="csv" class="tlwrap" hidden><div class="tlbox"><div id="csp"></div></div></div>
@@ -127,6 +129,11 @@
  <div class="mbody bbody"><div id="bpp"></div></div>
  <div class="mfoot"><span class="bhint">Perubahan tersimpan permanen setelah WO disimpan (tombol Simpan).</span><button type="button" class="g" id="bpClose">Tutup</button></div>
 </div></div>
+<div id="bsdlg" class="mdlg" hidden><div class="mbox bbox" role="dialog" aria-modal="true" aria-labelledby="bsTitle">
+ <div class="mhead bhead"><div class="bic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12l2 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zM4 6h16M9 12h6M9 16h6"/></svg></div><div class="bti"><div class="mkind">BPPS</div><h3 id="bsTitle">Bukti Permintaan dan Pengeluaran Solar</h3><div class="msub" id="bsSub"></div></div><button type="button" class="mx" id="bsX" aria-label="Tutup">&times;</button></div>
+ <div class="mbody bbody"><div id="bsp"></div></div>
+ <div class="mfoot"><span class="bhint">Perubahan tersimpan permanen setelah WO disimpan (tombol Simpan).</span><button type="button" class="g" id="bsClose">Tutup</button></div>
+</div></div>
 <div id="ndlg" class="mdlg" hidden><div class="mbox nbox" role="dialog" aria-modal="true" aria-labelledby="nTitle">
  <div class="mhead"><div><div class="mkind">Catatan</div><h3 id="nTitle"></h3><div class="msub" id="nSub"></div></div><button type="button" class="mx" id="nX" aria-label="Tutup">&times;</button></div>
  <div class="mbody"><textarea id="nTxt" rows="6" maxlength="500" placeholder="Tulis catatan untuk baris ini (shift &amp; tanggal sesuai baris Operation)"></textarea><div class="mnote" id="nCnt"></div></div>
@@ -135,7 +142,7 @@
 <datalist id="dlUnit"></datalist><datalist id="dlImpl"></datalist>
 <datalist id="dlMat"></datalist>
 <div id="toast" hidden></div>
-<script type="module" src="wo.js?v=12"></script>
+<script type="module" src="wo.js?v=13"></script>
 <script>
 /* Nama file PDF saat cetak: "nomor WO - Pekerjaan/Desc" (browser memakai judul halaman sebagai nama file) */
 (function(){
