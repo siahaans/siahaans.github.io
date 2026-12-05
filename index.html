@@ -45,6 +45,7 @@
 .card .err{min-height:16px;margin:0;text-align:center;font-size:12.5px;color:#ff8a9a}
 .ft{margin:0;text-align:center;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#55648f}
 #boot{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:14px;color:#8fa3d6;font-size:13px;letter-spacing:.14em;text-transform:uppercase}
+#boot button{padding:9px 22px;border-radius:10px;border:1px solid rgba(120,160,255,.45);background:rgba(120,160,255,.12);color:#cfe0ff;font:inherit;letter-spacing:0;text-transform:none;cursor:pointer}
 #boot i{width:34px;height:34px;border:3px solid rgba(120,160,255,.25);border-top-color:#6fb3ff;border-radius:50%;animation:rot .8s linear infinite}
 #stage.home::before{display:none}#stage.home .orb{animation:none;filter:blur(70px);opacity:.28}
 @media (prefers-reduced-motion:reduce){#stage::before,.card,.card::before,.logo,#bIn,.orb,#boot i{animation:none!important}}
@@ -160,7 +161,7 @@ a.app:hover{transform:translateY(-4px);border-color:var(--ac);box-shadow:0 18px 
 <body>
 <div id="stage">
 <canvas id="fx"></canvas><div class="orb o1"></div><div class="orb o2"></div>
-<div id="boot"><i></i><span>Memuat...</span></div>
+<div id="boot"><i></i><span id="bt">Memuat...</span><button id="bRetry" type="button" hidden>Coba lagi</button></div>
 <form id="lf" class="card" novalidate hidden>
  <div class="logo"><span>WO</span></div>
  <h2>Work Order</h2><p class="sub">Planning Upkeep &middot; Digital System</p>
@@ -250,7 +251,7 @@ const busy=b=>{$('bIn').disabled=b;$('bIn').classList.toggle('ld',b)};
  * Datanya hanya tampilan; akses sebenarnya tetap diperiksa Firebase + Firestore Rules. */
 const PK='woProfile',SK='woStats';
 const jget=k=>{try{return JSON.parse(ls(k)||'null')}catch(e){return null}};
-const forget=()=>{ls(PK,null);ls(SK,null)};
+const forget=()=>{ls(PK,null);ls(SK,null);ls('woStatsT',null);ls('woProf',null)};
 const paint=p=>{$('nm').textContent=p.nama||p.email;$('who').textContent=(p.role||'')+' \u00b7 '+p.email};
 const paintStats=s=>{if(!s)return;$('s_open').textContent=s.open;$('s_closed').textContent=s.closed;$('s_total').textContent=s.total;
  const pc=s.total?Math.round(s.closed/s.total*100):0;$('h_open').textContent=s.open;$('h_pct').textContent=pc+'%';$('ring').style.setProperty('--p',pc);
@@ -282,27 +283,44 @@ addEventListener('resize',()=>{if(!isM())setSheet(false)});
 document.addEventListener('pointermove',e=>{const g=e.target.closest&&e.target.closest('.gl');if(!g)return;const r=g.getBoundingClientRect();g.style.setProperty('--mx',(e.clientX-r.left)+'px');g.style.setProperty('--my',(e.clientY-r.top)+'px')},{passive:true});
 
 let shown=false;
+/* Catatan alasan keluar: ditulis SEBELUM signOut, dibaca halaman login (dan halaman WO di tab lain). */
+const why=w=>ls('woWhy',JSON.stringify({t:Date.now(),w}));
+/* Hanya jawaban "ditolak" dari server yang boleh mengeluarkan user. Timeout, jaringan, kuota habis, dll. TIDAK:
+ * sesi tetap hidup (logout di sini ikut mengeluarkan semua tab lain, termasuk WO yang sedang diisi). */
+const HARD=['permission-denied','unauthenticated'];
+const bootMsg=(m,retry)=>{$('bt').textContent=m;$('bRetry').hidden=!retry;document.querySelector('#boot i').hidden=retry};
 
-onAuthStateChanged(auth,async u=>{
- if(!u){forget();shown=false;busy(false);view('login');return}
+onAuthStateChanged(auth,u=>{
+ if(!u){
+  forget();shown=false;busy(false);view('login');
+  const w=jget('woWhy');ls('woWhy',null);
+  if(w&&Date.now()-w.t<6e5)$('err').textContent=w.w;      // tampilkan sekali: kenapa tadi keluar
+  return}
+ enter(u)});
+
+async function enter(u){
  let p=jget(PK);
  if(p&&p.uid!==u.uid){forget();p=null;if(shown){shown=false;view('boot')}}   // akun berbeda: jangan tampilkan data akun sebelumnya
  try{
   const c=await connect(u.uid);db=c.db;
-  if(!c.snap.exists()){forget();shown=false;await signOut(auth);say('Akun belum punya role. Buat dokumen users/'+u.uid+' di Firestore.');return}
+  if(!c.snap.exists()){why('Akun belum punya role. Buat dokumen users/'+u.uid+' di Firestore.');forget();shown=false;await signOut(auth);return}
   const me=c.snap.data();
   p={uid:u.uid,nama:me.nama||'',role:me.role||'',email:u.email||''};ls(PK,JSON.stringify(p));
-  paint(p);busy(false);view('home');shown=true;stats();
+  ls('woWhy',null);bootMsg('Memuat...',false);paint(p);busy(false);view('home');shown=true;stats();
  }catch(e){
-  if(shown&&e.code==='unavailable'){busy(false);return}      // offline: tetap pakai data tersimpan
-  forget();shown=false;await signOut(auth);say(e)
+  if(HARD.includes(e.code)){why('Akses ditolak oleh server ('+e.code+'). Login ulang; bila terus terjadi hubungi admin.');forget();shown=false;await signOut(auth);return}
+  busy(false);
+  if(shown)return;                                          // beranda sudah tampil dari data tersimpan: tetap pakai
+  view('boot');bootMsg('Koneksi bermasalah. Anda tetap login.',true);$('bt').title=e.code||'error'
  }
-});
+}
+$('bRetry').onclick=()=>{bootMsg('Memuat...',false);if(auth.currentUser)enter(auth.currentUser)};
 async function stats(){
+ if(Date.now()-(+ls('woStatsT')||0)<6e5&&jget(SK))return;      // hitungan diingat 10 menit (dihapus otomatis setelah simpan/close/hapus WO)
  try{const col=collection(db,'workOrders');
   const [all,done]=await Promise.all([getCountFromServer(col),getCountFromServer(query(col,where('status','==','closed')))]);
   const total=all.data().count,closed=done.data().count;      // status lama (draft/dibuat/dst) dihitung Open
-  const s={total,closed,open:total-closed};ls(SK,JSON.stringify(s));paintStats(s)}catch(e){}
+  const s={total,closed,open:total-closed};ls(SK,JSON.stringify(s));ls('woStatsT',String(Date.now()));paintStats(s)}catch(e){}
 }
 $('lf').addEventListener('submit',async ev=>{
  ev.preventDefault();$('err').textContent='';
@@ -323,7 +341,7 @@ const fx=(function(){const c=$('fx'),x=c.getContext('2d'),mq=matchMedia('(prefer
  document.addEventListener('visibilitychange',()=>{if(!on)return;if(document.hidden)cancelAnimationFrame(raf);else if(!mq.matches)loop()});
  rs();addEventListener('resize',()=>{rs();if(on&&mq.matches)draw(false)});
  return{start,stop}})();
-$('bOut').onclick=$('bOut2').onclick=()=>{forget();signOut(auth)};
+$('bOut').onclick=$('bOut2').onclick=()=>{forget();ls('woWhy',null);signOut(auth)};
 // tampilan awal: beranda langsung bila sudah pernah login di browser ini, selain itu layar "Memuat..." sampai status login jelas
 {const c=jget(PK);if(c){paint(c);paintStats(jget(SK));view('home');shown=true}else view('boot')}
 </script>
