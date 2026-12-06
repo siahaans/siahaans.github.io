@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Log Aktivitas</title>
+<link rel="stylesheet" href="base.css">
+<style>
+:root{--bg:#e9ebef;--paper:#fff;--ink:#111;--mute:#5b6270;--line:#c9cdd4;--head:#1f3a73;--grey:#f1f3f6;--inp:#fff;--ok:#1a7f4b;--bad:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#15171b;--paper:#1e2127;--ink:#e8e8e8;--mute:#9aa0aa;--line:#3a3f48;--head:#2c4f94;--grey:#262a31;--inp:#1e2127}}
+.top{max-width:1180px;margin:0 auto 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.paper{max-width:1180px;margin:0 auto;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:16px}
+.h1r{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+h1{margin:0 auto 0 0;font-size:20px}
+.tools{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr 1fr auto;gap:8px;margin-bottom:10px}
+.tools label{display:block;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.tools input,.tools select{margin-top:3px}
+.chip{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;padding:8px 12px;border:1px solid var(--head);background:var(--grey);border-radius:6px;font-size:13px}
+.chip span{margin-right:auto}
+table{border-collapse:collapse;width:100%;min-width:760px}
+td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top;font-size:13px}
+td.w{white-space:nowrap;color:var(--mute)}
+td.k div{margin:0 0 2px}
+td.k .more{color:var(--head);cursor:pointer;font-size:12px;background:none;border:0;padding:0}
+.bg{display:inline-block;padding:1px 9px;border-radius:999px;font-size:11px;font-weight:700;color:#fff;background:var(--head)}
+.bg.BARU{background:var(--ok)}.bg.CLOSE{background:#6e7781}.bg.HAPUS{background:var(--bad)}
+small.r{display:block;color:var(--mute);font-size:11px}
+#msg{margin:10px 0 0;color:var(--mute);font-size:13px}
+@media(max-width:760px){.tools{grid-template-columns:1fr 1fr}.tools .wide{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<p id="ld" style="text-align:center;padding:30px">Memuat...</p>
+<div id="app" hidden>
+ <div class="top"><span id="who"></span><button class="g" id="bHome">&larr; Beranda</button><button class="g" id="bWO">Work Order</button><button class="g" id="bOut">Keluar</button></div>
+ <div class="paper">
+  <div class="h1r"><h1>Log Aktivitas</h1><button class="g" id="bRef" title="Muat ulang dari server">&#8635; Muat ulang</button></div>
+  <div class="chip" id="chip" hidden><span id="chipT"></span><button class="g sm" id="bAll">Lihat semua log</button></div>
+  <div class="tools" id="tools">
+   <div class="wide"><label for="q">Cari (di data yang termuat)</label><input id="q" type="search" placeholder="nama, No WO, isi keterangan..." autocomplete="off"></div>
+   <div><label for="fAksi">Aksi</label><select id="fAksi"><option value="">Semua</option><option>BARU</option><option>SIMPAN</option><option>CLOSE</option><option>HAPUS</option></select></div>
+   <div><label for="fUser">Pelaku</label><select id="fUser"><option value="">Semua</option></select></div>
+   <div><label for="fFrom">Dari tanggal</label><input id="fFrom" type="date"></div>
+   <div><label for="fTo">Sampai tanggal</label><input id="fTo" type="date"></div>
+   <div><label for="fNo">No WO (tepat)</label><input id="fNo" type="text" placeholder="GPA_930" autocomplete="off"></div>
+  </div>
+  <div class="scroll"><table><thead><tr><th>Waktu</th><th>Pelaku</th><th>Aksi</th><th>No WO</th><th>Keterangan</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <p id="msg"></p>
+  <p><button class="g" id="bMore" hidden>Muat lagi</button></p>
+ </div>
+</div>
+<script type="module">
+import {auth,signOut,onAuthStateChanged,connect,collection,query,where,orderBy,limit,startAfter,getDocs} from "./firebase.js";
+import {ls} from "./util.js";
+const $=id=>document.getElementById(id);
+const PAGE=30,WO=new URLSearchParams(location.search).get('wo')||'';
+let db,rows=[],lastSnap=null,more=false,busy=false;
+
+onAuthStateChanged(auth,async u=>{
+ if(!u){location.replace('index.html');return}
+ $('who').textContent=u.email||'';
+ try{
+  const c=await connect(u.uid);db=c.db;
+  if(!c.snap.exists()||c.snap.data().role!=='admin'){$('ld').textContent='Halaman ini khusus admin.';return}
+  $('ld').hidden=true;$('app').hidden=false;load(true);
+ }catch(e){$('ld').textContent='Gagal terhubung: '+(e.code||e.message)}
+});
+
+/* satu query per muat: halaman biasa = 30 log terbaru (urut waktu, bisa rentang tanggal);
+ * bila memilih satu WO / mengetik No WO = log WO itu saja (maks 200), tanpa index tambahan */
+async function load(reset){
+ if(busy)return;busy=true;$('msg').textContent='Memuat...';
+ try{
+  const col=collection(db,'auditLogs'),no=$('fNo').value.trim();
+  $('chip').hidden=!WO;if(WO)$('chipT').textContent='Riwayat satu WO (log terbaru di atas)';
+  if(WO||no){
+   const s=await getDocs(query(col,where(WO?'woId':'no','==',WO||no),limit(200)));
+   rows=s.docs.map(d=>({id:d.id,...d.data()}));more=false;lastSnap=null;
+  }else{
+   if(reset){rows=[];lastSnap=null}
+   const c=[orderBy('t','desc')],f=$('fFrom').value,t=$('fTo').value;
+   if(f)c.push(where('t','>=',new Date(f+'T00:00:00')));
+   if(t)c.push(where('t','<=',new Date(t+'T23:59:59')));
+   if(lastSnap)c.push(startAfter(lastSnap));
+   c.push(limit(PAGE));
+   const s=await getDocs(query(col,...c));
+   s.docs.forEach(d=>rows.push({id:d.id,...d.data()}));
+   if(s.docs.length)lastSnap=s.docs[s.docs.length-1];
+   more=s.docs.length===PAGE;
+  }
+  rows.sort((a,b)=>tm(b)-tm(a));
+  const sel=$('fUser'),cur=sel.value,us=[...new Set(rows.map(r=>r.nama).filter(Boolean))].sort();
+  sel.textContent='';sel.append(new Option('Semua',''));us.forEach(n=>sel.append(new Option(n,n)));sel.value=us.includes(cur)?cur:'';
+  draw();
+ }catch(e){$('msg').textContent='Gagal memuat: '+(e.code||e.message)}
+ finally{busy=false}
+}
+const tm=r=>r.t&&r.t.toDate?r.t.toDate().getTime():0;
+
+function draw(){
+ const q=$('q').value.trim().toLowerCase(),a=$('fAksi').value,u=$('fUser').value;
+ const list=rows.filter(r=>(!a||r.aksi===a)&&(!u||r.nama===u)&&(!q||[r.nama,r.no,r.ket,r.aksi].join(' ').toLowerCase().includes(q)));
+ const tb=$('tb');tb.textContent='';
+ list.forEach(r=>{
+  const tr=document.createElement('tr'),td=(cl,t)=>{const c=document.createElement('td');if(cl)c.className=cl;if(t!=null)c.textContent=t;tr.append(c);return c};
+  td('w',tm(r)?new Date(tm(r)).toLocaleString('id-ID'):'');
+  const p=td('',r.nama||'');if(r.role){const s=document.createElement('small');s.className='r';s.textContent=r.role+(r.uid?' · '+r.uid.slice(0,6):'');p.append(s)}
+  const b=document.createElement('span');b.className='bg '+(r.aksi||'');b.textContent=r.aksi||'';td('').append(b);
+  td('',r.no||'');
+  const k=td('k'),kt=String(r.ket||''),ls_=/^(WO baru|Close dari Daftar WO|Hapus WO)/.test(kt)?[kt]:kt.split(' · '),N=4;   // ringkasan WO = satu baris; daftar perubahan = satu baris per perubahan
+  ls_.slice(0,N).forEach(x=>{const d=document.createElement('div');d.textContent=x;k.append(d)});
+  if(ls_.length>N){const bt=document.createElement('button');bt.type='button';bt.className='more';bt.textContent='+'+(ls_.length-N)+' lagi';
+   bt.onclick=()=>{bt.remove();ls_.slice(N).forEach(x=>{const d=document.createElement('div');d.textContent=x;k.append(d)})};k.append(bt)}
+  if(r.mode){const s=document.createElement('small');s.className='r';s.textContent='mode: '+r.mode;k.append(s)}
+  tb.append(tr);
+ });
+ $('msg').textContent=rows.length?(list.length===rows.length?rows.length+' log'+(more?' (ada lagi)':''):'Menampilkan '+list.length+' dari '+rows.length+' log yang termuat'+(more?' — klik “Muat lagi” untuk mencari lebih jauh':'')):'Belum ada log.';
+ $('bMore').hidden=!more;
+}
+['q','fAksi','fUser'].forEach(i=>$(i).addEventListener('input',draw));
+['fFrom','fTo'].forEach(i=>$(i).addEventListener('change',()=>load(true)));
+$('fNo').addEventListener('change',()=>load(true));
+$('bMore').onclick=()=>load(false);
+$('bRef').onclick=()=>load(true);
+$('bAll').onclick=()=>{location.href='log.html'};
+$('bHome').onclick=()=>{location.href='index.html'};
+$('bWO').onclick=()=>{location.href='work-order.html'};
+$('bOut').onclick=()=>{ls('woWhy',null);signOut(auth)};
+</script>
+</body>
+</html>
