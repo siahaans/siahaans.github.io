@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Approval</title>
+<link rel="stylesheet" href="base.css">
+<style>
+:root{--bg:#e9ebef;--paper:#fff;--ink:#111;--mute:#5b6270;--line:#c9cdd4;--head:#1f3a73;--grey:#f1f3f6;--inp:#fff;--ok:#1a7f4b;--bad:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#15171b;--paper:#1e2127;--ink:#e8e8e8;--mute:#9aa0aa;--line:#3a3f48;--head:#2c4f94;--grey:#262a31;--inp:#1e2127}}
+.top{max-width:1100px;margin:0 auto 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.paper{max-width:1100px;margin:0 auto;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:16px}
+.h1r{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+h1{margin:0 auto 0 0;font-size:20px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:6px 13px;display:inline-flex;align-items:center;gap:7px}
+.tabs button:hover{border-color:var(--head)}
+.tabs button.on{background:var(--head);border-color:var(--head);color:#fff}
+.ct{font-size:11px;font-weight:700;min-width:20px;padding:0 6px;border-radius:999px;background:var(--grey);color:var(--ink);text-align:center}
+.tabs button.on .ct{background:rgba(255,255,255,.25);color:#fff}
+.hint{margin:0 0 12px;padding:10px 12px;background:var(--grey);border-radius:6px;font-size:13px;line-height:1.5}
+table{border-collapse:collapse;width:100%;min-width:720px}
+td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;font-size:13px}
+td.w{white-space:nowrap;color:var(--mute)}
+td.act{text-align:right;white-space:nowrap;width:1%}
+td.act button{margin-left:6px}
+button.ok{background:var(--ok);border-color:var(--ok)}
+button.dg{background:var(--bad);border-color:var(--bad);color:#fff}
+small.r{display:block;color:var(--mute);font-size:11px}
+#msg{margin:10px 0 0;color:var(--mute);font-size:13px}
+</style>
+</head>
+<body>
+<p id="ld" style="text-align:center;padding:30px">Memuat...</p>
+<div id="app" hidden>
+ <div class="top"><span id="who"></span><button class="g" id="bHome">&larr; Beranda</button><button class="g" id="bWO">Work Order</button><button class="g" id="bLog">Log Aktivitas</button><button class="g" id="bOut">Keluar</button></div>
+ <div class="paper">
+  <div class="h1r"><h1>Approval</h1><button class="g" id="bRef" title="Muat ulang dari server">&#8635; Muat ulang</button></div>
+  <div class="tabs"><button id="tClose" class="on">Close menunggu finalisasi <span class="ct" id="cClose">-</span></button><button id="tTrash">WO terhapus <span class="ct" id="cTrash">-</span></button></div>
+  <p class="hint" id="hint"></p>
+  <div class="scroll"><table><thead><tr><th>WO</th><th id="thW">Waktu</th><th id="thO">Oleh</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
+  <p id="msg"></p>
+</div>
+</div>
+<div id="toast" hidden></div>
+<script type="module">
+import {auth,signOut,onAuthStateChanged,connect,collection,query,where,limit,getDocs,getDoc,doc,writeBatch,serverTimestamp,deleteField,getCountFromServer} from "./firebase.js?v=18";
+import {ls} from "./util.js";
+import * as A from "./audit.js";
+const $=id=>document.getElementById(id);
+const ICLOSE=8;                                   // posisi "Tanggal Closing WO" di array s (sama dengan wo.js)
+const TXT={
+ close:'WO yang sudah di-Close dan menunggu finalisasi. <b>Re-Open</b> membuka kembali WO supaya bisa diedit lagi. <b>Clear Close</b> menetapkan Close secara final: WO keluar dari daftar ini. WO yang di-Close sebelum fitur ini dianggap sudah final.',
+ trash:'WO yang dihapus dari Daftar WO. <b>Pulihkan</b> mengembalikan WO persis seperti saat dihapus. <b>Hapus Permanen</b> menghapus isinya selamanya dari sistem (tidak bisa dibatalkan); catatan siapa dan kapan tetap ada di Log Aktivitas.'};
+let db,me,tab='close',items=[],busy=false;
+const Q={close:()=>[collection(db,'workOrders'),where('approval','==','pending')],trash:()=>[collection(db,'trash')]};
+const nm=()=>me.nama||me.uid;
+const toast=t=>{const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{e.hidden=true},2600)};
+const tm=(x,k)=>x&&x[k]&&x[k].toDate?x[k].toDate().getTime():0;
+
+onAuthStateChanged(auth,async u=>{
+ if(!u){location.replace('index.html');return}
+ $('who').textContent=u.email||'';
+ try{
+  const c=await connect(u.uid);db=c.db;
+  if(!c.snap.exists()||c.snap.data().role!=='admin'){$('ld').textContent='Halaman ini khusus admin.';return}
+  me={uid:u.uid,...c.snap.data()};
+  $('ld').hidden=true;$('app').hidden=false;
+  counts();load();
+ }catch(e){$('ld').textContent='Gagal terhubung: '+(e.code||e.message)}
+});
+
+async function counts(){                          // jumlah di tab: 2 query hitung (murah)
+ for(const k of ['close','trash']){try{$(k==='close'?'cClose':'cTrash').textContent=(await getCountFromServer(query(...Q[k]()))).data().count}catch(e){}}
+}
+const bump=(k,d)=>{const e=$(k==='close'?'cClose':'cTrash'),n=parseInt(e.textContent,10);if(!isNaN(n))e.textContent=Math.max(0,n+d)};
+
+async function load(){
+ if(busy)return;busy=true;$('msg').textContent='Memuat...';
+ try{
+  const s=await getDocs(query(...Q[tab](),limit(100)));
+  items=s.docs.map(d=>({id:d.id,x:d.data()}));
+  const k=tab==='close'?'closedAt':'delAt';items.sort((a,b)=>tm(b.x,k)-tm(a.x,k));
+  draw();
+ }catch(e){$('msg').textContent='Gagal memuat: '+(e.code||e.message)}
+ finally{busy=false}
+}
+function setTab(t){
+ tab=t;$('tClose').classList.toggle('on',t==='close');$('tTrash').classList.toggle('on',t==='trash');
+ $('hint').innerHTML=TXT[t];$('thW').textContent=t==='close'?'Di-close':'Dihapus';$('thO').textContent=t==='close'?'Oleh':'Dihapus oleh';
+ items=[];$('tb').textContent='';load();
+}
+function draw(){
+ const tb=$('tb');tb.textContent='';
+ items.forEach(it=>{
+  const x=it.x,tr=document.createElement('tr'),td=(cl,t)=>{const c=document.createElement('td');if(cl)c.className=cl;if(t!=null)c.textContent=t;tr.append(c);return c};
+  td('',A.describe(x));
+  const t=tm(x,tab==='close'?'closedAt':'delAt');td('w',t?new Date(t).toLocaleString('id-ID'):'');
+  td('',tab==='close'?(x.closedBy||''):(x.delBy||''));
+  const a=td('act'),btn=(l,cl,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=l;if(cl)b.className=cl;b.onclick=()=>run(b,fn,it);a.append(b)};
+  if(tab==='close'){btn('Re-Open','g',reopen);btn('Clear Close','ok',finalize)}
+  else{btn('Pulihkan','ok',restore);btn('Hapus Permanen','dg',purge)}
+  tb.append(tr);
+ });
+ $('msg').textContent=items.length?items.length+' item'+(items.length>=100?' (maks 100 ditampilkan)':''):(tab==='close'?'Tidak ada Close yang menunggu finalisasi.':'Tidak ada WO terhapus.');
+}
+async function run(b,fn,it){
+ if(busy)return;busy=true;b.disabled=true;
+ try{if(await fn(it)){items=items.filter(z=>z.id!==it.id);draw();bump(tab,-1);ls('woStatsT',null)}}
+ catch(e){alert('Gagal: '+(e.code||e.message)+(e.code==='permission-denied'?'\nDitolak server. Pastikan Rules terbaru sudah di-Publish di Firebase.':''))}
+ finally{busy=false;b.disabled=false}
+}
+const logOf=(bt,aksi,it,kt)=>bt.set(doc(collection(db,'auditLogs')),A.entry(me,serverTimestamp(),aksi,it.id,it.x.no,kt+' · '+A.describe(it.x)));
+
+/* Close menunggu -> buka kembali */
+async function reopen(it){
+ if(!confirm('Re-Open WO '+(it.x.no||'')+'?\nWO terbuka lagi dan bisa diedit; Tanggal Closing dikosongkan.'))return false;
+ const x=it.x,s=Array.isArray(x.s)?x.s.slice():null,bt=writeBatch(db);
+ if(s&&s.length>ICLOSE)s[ICLOSE]='';
+ const u={status:'open',approval:deleteField(),closedAt:deleteField(),closedBy:deleteField(),updatedAt:serverTimestamp(),updatedBy:nm()};
+ if(s)u.s=s;
+ bt.update(doc(db,'workOrders',it.id),u);logOf(bt,'REOPEN',it,'Re-Open');
+ await bt.commit();toast('WO dibuka kembali');return true;
+}
+/* Close menunggu -> final */
+async function finalize(it){
+ if(!confirm('Clear Close WO '+(it.x.no||'')+'?\nClose menjadi final dan WO keluar dari daftar ini.'))return false;
+ const bt=writeBatch(db);
+ bt.update(doc(db,'workOrders',it.id),{approval:deleteField()});logOf(bt,'FINAL',it,'Clear Close');
+ await bt.commit();toast('Close sudah final');return true;
+}
+/* WO terhapus -> kembali ke Daftar WO (id sama, isi sama) */
+async function restore(it){
+ if(!confirm('Pulihkan WO '+(it.x.no||'')+' ke Daftar WO?'))return false;
+ const sn=await getDoc(doc(db,'trash',it.id));                        // isi terbaru: bila sudah diproses admin lain, jangan menimpa
+ if(!sn.exists()){toast('Sudah diproses admin lain');items=items.filter(z=>z.id!==it.id);draw();counts();return false}
+ const d={...sn.data()};delete d.delAt;delete d.delBy;delete d.delUid;d.updatedAt=serverTimestamp();d.updatedBy=nm();
+ const bt=writeBatch(db);
+ bt.set(doc(db,'workOrders',it.id),d);bt.delete(doc(db,'trash',it.id));logOf(bt,'PULIH',it,'Pulihkan WO');
+ await bt.commit();toast('WO dipulihkan');return true;
+}
+/* WO terhapus -> hilang selamanya */
+async function purge(it){
+ if(!confirm('HAPUS PERMANEN WO '+(it.x.no||'')+'?\nIsi WO (baris, realisasi, BPPB/BPPS, catatan) hilang selamanya dan TIDAK bisa dipulihkan.'))return false;
+ const bt=writeBatch(db);
+ bt.delete(doc(db,'trash',it.id));logOf(bt,'HAPUS_PERMANEN',it,'Hapus permanen (isi WO dihapus selamanya)');
+ await bt.commit();toast('WO dihapus permanen');return true;
+}
+$('tClose').onclick=()=>{if(tab!=='close')setTab('close')};
+$('tTrash').onclick=()=>{if(tab!=='trash')setTab('trash')};
+$('bRef').onclick=()=>{counts();load()};
+$('bHome').onclick=()=>{location.href='index.html'};
+$('bWO').onclick=()=>{location.href='work-order.html'};
+$('bLog').onclick=()=>{location.href='log.html'};
+$('bOut').onclick=()=>{ls('woWhy',null);signOut(auth)};
+$('hint').innerHTML=TXT.close;
+</script>
+</body>
+</html>
