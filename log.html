@@ -23,7 +23,7 @@ td.w{white-space:nowrap;color:var(--mute)}
 td.k div{margin:0 0 2px}
 td.k .more{color:var(--head);cursor:pointer;font-size:12px;background:none;border:0;padding:0}
 .bg{display:inline-block;padding:1px 9px;border-radius:999px;font-size:11px;font-weight:700;color:#fff;background:var(--head)}
-.bg.BARU{background:var(--ok)}.bg.CLOSE{background:#6e7781}.bg.HAPUS{background:var(--bad)}
+.bg.BARU,.bg.PULIH{background:var(--ok)}.bg.CLOSE,.bg.FINAL{background:#6e7781}.bg.HAPUS,.bg.HAPUS_PERMANEN{background:var(--bad)}.bg.REOPEN{background:#b26a00}
 small.r{display:block;color:var(--mute);font-size:11px}
 #msg{margin:10px 0 0;color:var(--mute);font-size:13px}
 @media(max-width:760px){.tools{grid-template-columns:1fr 1fr}.tools .wide{grid-column:1/-1}}
@@ -38,7 +38,7 @@ small.r{display:block;color:var(--mute);font-size:11px}
   <div class="chip" id="chip" hidden><span id="chipT"></span><button class="g sm" id="bAll">Lihat semua log</button></div>
   <div class="tools" id="tools">
    <div class="wide"><label for="q">Cari (di data yang termuat)</label><input id="q" type="search" placeholder="nama, No WO, isi keterangan..." autocomplete="off"></div>
-   <div><label for="fAksi">Aksi</label><select id="fAksi"><option value="">Semua</option><option>BARU</option><option>SIMPAN</option><option>CLOSE</option><option>HAPUS</option></select></div>
+   <div><label for="fAksi">Aksi</label><select id="fAksi"><option value="">Semua</option><option value="BARU">BARU</option><option value="SIMPAN">SIMPAN</option><option value="CLOSE">CLOSE</option><option value="HAPUS">HAPUS</option><option value="PULIH">PULIH</option><option value="REOPEN">RE-OPEN</option><option value="FINAL">CLEAR CLOSE</option><option value="HAPUS_PERMANEN">HAPUS PERMANEN</option></select></div>
    <div><label for="fUser">Pelaku</label><select id="fUser"><option value="">Semua</option></select></div>
    <div><label for="fFrom">Dari tanggal</label><input id="fFrom" type="date"></div>
    <div><label for="fTo">Sampai tanggal</label><input id="fTo" type="date"></div>
@@ -53,6 +53,7 @@ small.r{display:block;color:var(--mute);font-size:11px}
 import {auth,signOut,onAuthStateChanged,connect,collection,query,where,orderBy,limit,startAfter,getDocs} from "./firebase.js";
 import {ls} from "./util.js";
 const $=id=>document.getElementById(id);
+const AL={REOPEN:'RE-OPEN',FINAL:'CLEAR CLOSE',HAPUS_PERMANEN:'HAPUS PERMANEN'};     // nama tampilan aksi
 const PAGE=30,WO=new URLSearchParams(location.search).get('wo')||'';
 let db,rows=[],lastSnap=null,more=false,busy=false;
 
@@ -105,9 +106,9 @@ function draw(){
   const tr=document.createElement('tr'),td=(cl,t)=>{const c=document.createElement('td');if(cl)c.className=cl;if(t!=null)c.textContent=t;tr.append(c);return c};
   td('w',tm(r)?new Date(tm(r)).toLocaleString('id-ID'):'');
   const p=td('',r.nama||'');if(r.role){const s=document.createElement('small');s.className='r';s.textContent=r.role+(r.uid?' · '+r.uid.slice(0,6):'');p.append(s)}
-  const b=document.createElement('span');b.className='bg '+(r.aksi||'');b.textContent=r.aksi||'';td('').append(b);
+  const b=document.createElement('span');b.className='bg '+(r.aksi||'');b.textContent=AL[r.aksi]||r.aksi||'';td('').append(b);
   td('',r.no||'');
-  const k=td('k'),kt=String(r.ket||''),ls_=/^(WO baru|Close dari Daftar WO|Hapus WO)/.test(kt)?[kt]:kt.split(' · '),N=4;   // ringkasan WO = satu baris; daftar perubahan = satu baris per perubahan
+  const k=td('k'),kt=String(r.ket||''),ls_=/^(WO baru|Close dari Daftar WO|Hapus|Pulihkan WO|Re-Open|Clear Close)/.test(kt)?[kt]:kt.split(' · '),N=4;   // ringkasan WO = satu baris; daftar perubahan = satu baris per perubahan
   ls_.slice(0,N).forEach(x=>{const d=document.createElement('div');d.textContent=x;k.append(d)});
   if(ls_.length>N){const bt=document.createElement('button');bt.type='button';bt.className='more';bt.textContent='+'+(ls_.length-N)+' lagi';
    bt.onclick=()=>{bt.remove();ls_.slice(N).forEach(x=>{const d=document.createElement('div');d.textContent=x;k.append(d)})};k.append(bt)}
