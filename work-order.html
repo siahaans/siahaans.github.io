@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Work Order</title>
-<link rel="stylesheet" href="wo.css?v=19">
+<link rel="stylesheet" href="wo.css?v=21">
 </head>
 <body>
 <p id="ld" style="text-align:center;padding:30px">Memuat...</p>
@@ -31,7 +31,7 @@
     <button type="button" class="pclr" id="fClr">Semua tanggal</button>
    </div></div>
  </div>
- <div class="flt-foot"><span id="fCount"></span><span class="fact" id="fAct"></span><button type="button" class="flt-reset" id="fReset">&#10005; Reset</button></div>
+ <div class="flt-foot"><span id="fCount"></span><span class="fact" id="fAct"></span><button type="button" class="flt-xl" id="bXd" title="Unduh WO yang tampil di daftar sebagai Excel datar (1 baris = 1 aktivitas) untuk crosscheck"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 11l5 5 5-5M4 21h16"/></svg><span class="lb">Excel Data</span></button><button type="button" class="flt-reset" id="fReset">&#10005; Reset</button></div>
 </div>
 <table id="lt"><colgroup><col style="width:29%"><col style="width:11%"><col style="width:8%"><col style="width:8%"><col style="width:7%"><col style="width:12%"><col style="width:25%"></colgroup><thead><tr><th>No WO - Pekerjaan</th><th>Forecast Start</th><th>Department</th><th>Mandor</th><th>Status</th><th>Diubah</th><th>Aksi</th></tr></thead><tbody></tbody></table><p id="lmsg"></p><p style="text-align:center;margin:10px 0 0"><button class="g" id="lMore" hidden>Muat lagi</button></p></div></div>
 <div id="formv" hidden>
@@ -145,7 +145,7 @@
 <datalist id="dlUnit"></datalist><datalist id="dlImpl"></datalist>
 <datalist id="dlMat"></datalist>
 <div id="toast" hidden></div>
-<script type="module" src="wo.js?v=19"></script>
+<script type="module" src="wo.js?v=21"></script>
 <script>
 /* Nama file PDF saat cetak: "nomor WO - Pekerjaan/Desc" (browser memakai judul halaman sebagai nama file) */
 (function(){
