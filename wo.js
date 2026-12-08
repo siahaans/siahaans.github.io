@@ -1,6 +1,6 @@
 import {auth,signInWithEmailAndPassword,signOut,onAuthStateChanged,connect,doc,getDoc,setDoc,addDoc,collection,query,orderBy,limit,startAfter,getDocs,serverTimestamp,deleteField,deleteDoc,writeBatch} from "./firebase.js?v=18";   // ?v= : cegah browser memakai firebase.js lama (tanpa writeBatch) dari cache
 import {ls} from "./util.js";
-import {loadPaddocks,searchPaddocks,getPaddock,fmtLuas} from "./paddock.js";
+import {loadPaddocks,searchPaddocks,getPaddock,fmtLuas,basisOf,luasFor,basisWarn,basisRank,basisLow,TS} from "./paddock.js?v=24";
 import {loadOps,searchOps,getOpByCode,getOpByDesc,opsForDept,normDept,DEPTS as OP_DEPTS} from "./operation.js";
 import {loadUnits,unitsOf,getUnit} from "./unit.js";
 
@@ -519,16 +519,47 @@ function warnAll(){
 const nk=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const numStr=n=>n==null?'':String(Math.round(n*10000)/10000).replace('.',',');
 function nameMatch(q){const k=nk(q);if(!k)return[];const ex=master.filter(it=>nk(it.paddock)===k);return ex.length?ex:master.filter(it=>nk(it.paddock).includes(k))}
-function cand(q){let r=searchPaddocks(master,q);if(!r.length)r=nameMatch(q);return r}
+/* Master = semua PID (lahan) + data tanam. Department menentukan urutan saran & luas otomatis:
+ * Upkeep -> luas tertanam (terkunci), LD/Planting -> sisa belum tanam, Road & Drainage -> Dirt Road Area / net.
+ * Pilihan yang tidak lazim tetap boleh, hanya diberi tanda kuning. */
+const basis=()=>basisOf(deptVal());
+function cand(q){
+ let r=searchPaddocks(master,q);if(!r.length)r=nameMatch(q);
+ const b=basis(),t=nk(q),sc=it=>{const p=nk(it.paddock);return p===t?0:p.startsWith(t)?1:2};
+ return r.map((it,i)=>({it,i,s:sc(it),k:it.ts?basisRank(it,b):0})).sort((a,c)=>a.s-c.s||a.k-c.k||a.i-c.i).map(x=>x.it);
+}
+function padLabel(it){
+ if(!it.ts)return [it.paddock,[it.varietas,it.luas!=null?fmtLuas(it.luas)+' Ha':''].filter(Boolean).join(' \u00b7 ')];
+ const b=basis(),v=luasFor(it,b),f=n=>fmtLuas(n)+' Ha';
+ const x=b==='tanam'?(it.tanam>0?f(it.tanam)+' tertanam':'belum ada tanaman'):b==='sisa'?(it.ts!=='full'&&it.sisa>0.005?'sisa '+f(it.sisa):'tanam ulang \u00b7 net '+f(v)):b==='road'?(it.road>0?'jalan '+f(it.road):'net '+f(v)):(v!=null?f(v):'');
+ return [it.paddock,[TS[it.ts],x,it.varList.slice(0,2).join('/')].filter(Boolean).join(' \u00b7 ')];
+}
+// kunci Luas Area hanya bila nilainya = luas tertanam (Upkeep / tanpa department); selain itu bisa diubah
+function padLock(tr,it,setVal){
+ const inp=tr.querySelector('[data-k=paddock]'),lu=tr.querySelector('.luas'),b=basis();
+ if(!it.ts){if(setVal)lu.value=numStr(it.luas);lu.readOnly=true;return}
+ const v=numStr(luasFor(it,b));
+ if(setVal)lu.value=v;
+ if(lu.value===v)lu.dataset.auto=v;else delete lu.dataset.auto;
+ lu.readOnly=(b==='tanam'||b==='auto')&&it.tanam>0&&it.ts!=='chk'&&lu.value===v;
+ const w=basisWarn(it,b);inp.classList.toggle('warn',!!w);inp.title=w;
+}
 function resolvePad(tr){
  const inp=tr.querySelector('[data-k=paddock]'),lu=tr.querySelector('.luas'),val=inp.value.trim();
- inp.classList.remove('bad');inp.title='';
+ inp.classList.remove('bad','warn');inp.title='';
  if(!master)return;
- if(!val){lu.value='';return}
+ if(!val){lu.value='';delete lu.dataset.auto;lu.readOnly=true;return}
  let it=getPaddock(master,val);
  if(!it){const m=nameMatch(val);if(m.length===1)it=m[0]}   // koreksi otomatis jika hanya 1 paddock yang cocok
- if(it){inp.value=it.paddock;lu.value=numStr(it.luas)}
- else{inp.classList.add('bad');inp.title='Paddock tidak ditemukan di master';lu.value=''}
+ if(it){inp.value=it.paddock;padLock(tr,it,true)}
+ else{inp.classList.add('bad');inp.title='Paddock tidak ditemukan di master';lu.value='';delete lu.dataset.auto;lu.readOnly=false}
+}
+// Department berubah: Luas Area yang masih otomatis ikut dihitung ulang; yang sudah diubah manual dibiarkan
+function padDept(){
+ if(!master)return;
+ opRows().forEach(tr=>{const p=tr.querySelector('[data-k=paddock]').value.trim(),lu=tr.querySelector('.luas');if(!p)return;const it=getPaddock(master,p);if(!it)return;
+  padLock(tr,it,lu.value===''||lu.value===lu.dataset.auto)});
+ calc();
 }
 /* ---------- master Op Code / Desc: saling mengisi ---------- */
 function setOp(tr,it){
@@ -575,7 +606,7 @@ function deptCheck(tr){
  if(ci.classList.contains('bad')&&!ci.dataset.dw)return;
  ci.classList.toggle('bad',!!m);ci.title=m;if(m)ci.dataset.dw='1';else delete ci.dataset.dw;
 }
-S()[2].addEventListener('change',()=>opRows().forEach(deptCheck));
+S()[2].addEventListener('change',()=>{opRows().forEach(deptCheck);padDept()});
 // tanda tangan "Diperiksa oleh": Manager (nama department tanpa awalan "Agri - ")
 function sigSync(){const d=S()[2].value.trim().replace(/^Agri\s*-\s*/i,'');$('sgChk').textContent=d?'Manager ('+d+')':'Manager'}
 ['input','change','blur'].forEach(e=>S()[2].addEventListener(e,sigSync));
@@ -599,7 +630,7 @@ const ac=document.createElement('div');ac.id='ac';ac.hidden=true;document.body.a
 let acIn=null,acKind=null,acItems=[],acIdx=0;
 const AC={
  paddock:{ready:()=>!!master,find:cand,onFocus:true,w:260,none:'Tidak ada paddock yang cocok',
-  label:it=>[it.paddock,[it.varietas,it.luas!=null?fmtLuas(it.luas)+' Ha':''].filter(Boolean).join(' \u00b7 ')],
+  label:padLabel,cls:it=>it.ts?'ts-'+it.ts+(basisLow(it,basis())?' lo':''):'',
   pick:(tr,it)=>{tr.querySelector('[data-k=paddock]').value=it.paddock;resolvePad(tr)}},
  code:{ready:()=>!!ops,find:q=>searchOps(opsList(),q),w:440,none:()=>'Tidak ada Op Code yang cocok'+(deptOn()?' di '+deptVal():''),label:it=>[it.code,deptOn()?it.desc:it.desc+(it.dept?' \u00b7 '+it.dept.replace(/^Agri - /,''):'')],pick:(tr,it)=>{setOp(tr,it);deptCheck(tr)}},
  desc:{ready:()=>!!ops,find:q=>searchOps(opsList(),q),w:440,none:()=>'Tidak ada Desc yang cocok'+(deptOn()?' di '+deptVal():''),label:it=>[it.desc,it.code],pick:(tr,it)=>{setOp(tr,it);deptCheck(tr)}}
@@ -614,6 +645,7 @@ function acShow(inp){
  if(!acItems.length){const n=document.createElement('div');n.className='more';n.textContent=typeof cfg.none==='function'?cfg.none():cfg.none;ac.appendChild(n)}
  acItems.forEach((it,i)=>{
   const d=document.createElement('div');d.className='it';d.dataset.i=i;
+  if(cfg.cls){const c=cfg.cls(it);if(c)d.className+=' '+c}
   const lb=cfg.label(it),b=document.createElement('b');b.textContent=lb[0];
   const sp=document.createElement('span');sp.textContent=lb[1];
   d.append(b,sp);ac.appendChild(d);
@@ -705,7 +737,9 @@ function loadMaster(){
   opEl.querySelectorAll('.luas').forEach(e=>{e.readOnly=true});
   warnUpdate();
   if(me&&cur.mode!=='view')opRows().forEach(tr=>{
-   if(tr.querySelector('[data-k=paddock]').value.trim()&&!tr.querySelector('.luas').value)resolvePad(tr);
+   const p=tr.querySelector('[data-k=paddock]').value.trim();if(!p)return;
+   if(!tr.querySelector('.luas').value)resolvePad(tr);
+   else{const it=getPaddock(l,p);if(it)padLock(tr,it,false);else tr.querySelector('.luas').readOnly=false}   // WO lama: nilai tidak diubah
   });
   calc();
  },()=>{
