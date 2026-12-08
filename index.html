@@ -162,51 +162,60 @@ a.app:hover{transform:translateY(-4px);border-color:var(--ac);box-shadow:0 18px 
 #home:not([data-area=agri]) .ag{display:none!important}
 .pn>*{animation:up .7s cubic-bezier(.2,.9,.2,1) both}.pn>:nth-child(2){animation-delay:.07s}.pn>:nth-child(3){animation-delay:.14s}.pn>:nth-child(4){animation-delay:.2s}.pn>:nth-child(5){animation-delay:.26s}
 .sub2 a{color:var(--ac);text-decoration:none;font-weight:700}.sub2 a:hover{text-decoration:underline}
-.gate{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;perspective:1600px}
-.gbox{position:relative;display:block;overflow:hidden;border-radius:26px;aspect-ratio:1.4/1;color:#fff;text-decoration:none;background:#2b3a22;isolation:isolate;transform-style:preserve-3d;
- border:1px solid rgba(255,255,255,.3);box-shadow:var(--sh);transition:transform .3s cubic-bezier(.2,.9,.2,1),box-shadow .3s;will-change:transform}
-.gbox:hover,.gbox:focus-visible{box-shadow:0 30px 70px rgba(0,0,0,.38)}.gbox:focus-visible{outline:3px solid var(--ac);outline-offset:3px}
-.gbox img,.gbox video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform 6s cubic-bezier(.2,.7,.2,1),opacity .6s}
+.gate{display:flex;width:100%;height:100vh;height:100dvh;background:#0b100a;overflow:hidden}
+.gbox{position:relative;flex:1 1 0;min-width:0;display:block;overflow:hidden;color:#fff;text-decoration:none;background:#1c2617;isolation:isolate;transition:flex-grow .85s cubic-bezier(.2,.9,.2,1)}
+.gbox+.gbox::before{content:"";position:absolute;left:0;top:0;bottom:0;width:1px;z-index:5;background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.45) 50%,rgba(255,255,255,0))}
+.gbox:focus-visible{outline:3px solid #fff;outline-offset:-8px}
+.gbox img,.gbox video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;scale:1.04;translate:calc(var(--mx,0)*-18px) calc(var(--my,0)*-12px);transition:scale 7s cubic-bezier(.2,.7,.2,1),translate .8s ease-out,opacity .7s}
 .gbox video{opacity:0}.gbox.play video{opacity:1}
-.gbox:hover img,.gbox:hover video,.gbox.play img,.gbox.play video{transform:scale(1.06)}
+.gbox:hover img,.gbox:hover video,.gbox.play img,.gbox.play video{scale:1.12}
 .gbox i{position:absolute;pointer-events:none}
-.gshade{inset:0;background:linear-gradient(180deg,rgba(10,16,8,.62) 0,rgba(10,16,8,.16) 40%,rgba(0,0,0,0) 56%,rgba(0,0,0,.22) 100%);transition:opacity .5s}.gbox:hover .gshade{opacity:.85}
-.gsheen{top:-60%;left:-40%;width:50%;height:220%;transform:rotate(18deg) translateX(-220%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent)}
-.gbox:hover .gsheen{animation:gsh 1.2s cubic-bezier(.2,.7,.2,1)}@keyframes gsh{to{transform:rotate(18deg) translateX(360%)}}
-.gring{inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
-.gspin{right:16px;bottom:14px;width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;opacity:0;animation:gro 1s linear infinite;transition:opacity .3s}
+.gshade{inset:0;z-index:1;background:linear-gradient(180deg,rgba(6,10,5,.55) 0,rgba(6,10,5,.1) 32%,rgba(0,0,0,0) 55%,rgba(0,0,0,.4) 100%)}
+.gshade::after{content:"";position:absolute;inset:0;opacity:0;transition:opacity .7s;background:radial-gradient(ellipse 70% 55% at 50% 50%,rgba(6,12,6,.42),rgba(6,12,6,.2) 70%,rgba(6,12,6,.12))}
+.gbox::after{content:"";position:absolute;inset:0;z-index:2;background:#060a05;opacity:0;transition:opacity .7s;pointer-events:none}
+.gsheen{z-index:3;top:-60%;left:-60%;width:40%;height:220%;transform:rotate(16deg) translateX(-260%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.16),transparent)}
+.gbox:hover .gsheen{animation:gsh 1.6s cubic-bezier(.2,.7,.2,1)}@keyframes gsh{to{transform:rotate(16deg) translateX(520%)}}
+.gspin{z-index:5;right:22px;bottom:22px;width:20px;height:20px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;opacity:0;animation:gro 1s linear infinite;transition:opacity .3s}
 .gbox.load .gspin{opacity:1}@keyframes gro{to{transform:rotate(360deg)}}
-.ghead{position:absolute;top:22px;left:0;right:0;z-index:2;text-align:center;transform:translateZ(60px);pointer-events:none;transform-origin:50% 0}
-.gshade::after{content:"";position:absolute;inset:0;opacity:0;transition:opacity .6s;background:radial-gradient(ellipse 70% 60% at 50% 50%,rgba(6,12,6,.5),rgba(6,12,6,.28) 70%,rgba(6,12,6,.18))}
-/* kursor: judul di tengah saat diam, naik & mengecil saat disentuh kursor */
+.ghead{position:absolute;top:14%;left:0;right:0;z-index:4;text-align:center;pointer-events:none;transform-origin:50% 0;transition:top .75s cubic-bezier(.2,.9,.2,1),scale .75s cubic-bezier(.2,.9,.2,1)}
+.gbadge{display:grid;place-items:center;width:72px;height:72px;margin:0 auto 12px;border-radius:50%;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.gbadge svg{width:36px;height:36px}
+.ghead b{display:block;font-size:clamp(24px,2.6vw,40px);font-weight:800;letter-spacing:.04em;text-shadow:0 3px 18px rgba(0,0,0,.5)}
+.ghead b::after{content:"";display:block;width:44px;height:2px;margin:14px auto 0;background:rgba(255,255,255,.75);transition:width .6s cubic-bezier(.2,.9,.2,1)}
+/* kursor: judul di tengah saat diam; sisi yang disentuh melebar, judul naik, sisi lain menyempit & redup */
 @media(hover:hover){
- .ghead{top:calc(50% - 60px);transition:top .65s cubic-bezier(.2,.9,.2,1),scale .65s cubic-bezier(.2,.9,.2,1),transform .25s ease-out}
- .ghead b{font-size:31px}
+ .ghead{top:calc(50% - 70px)}
  .gshade::after{opacity:1}
- .gbox:hover .ghead,.gbox:focus-visible .ghead{top:20px;scale:.8}
+ .gbox:hover .ghead,.gbox:focus-visible .ghead{top:9%;scale:.86}
+ .gbox:hover .ghead b::after,.gbox:focus-visible .ghead b::after{width:96px}
  .gbox:hover .gshade::after,.gbox:focus-visible .gshade::after{opacity:0}
+ .gate:hover .gbox:hover,.gbox:focus-visible{flex-grow:1.55}
+ .gate:hover .gbox:not(:hover){flex-grow:.8}
+ .gate:hover .gbox:not(:hover)::after{opacity:.5}
 }
-.gbadge{display:grid;place-items:center;width:66px;height:66px;margin:0 auto 10px;border-radius:50%;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.5);
- -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 10px 26px rgba(0,0,0,.25);transition:transform .4s}
-.gbadge svg{width:34px;height:34px}.gbox:hover .gbadge{transform:translateY(-3px) scale(1.06)}
-.ghead b{display:block;font-size:26px;letter-spacing:.02em;text-shadow:0 2px 14px rgba(0,0,0,.45)}
+/* layar sentuh: video yang sedang berputar sedikit membesar, yang lain redup */
+@media(hover:none){.gbox.play{flex-grow:1.35}.gate:has(.play) .gbox:not(.play)::after{opacity:.4}}
 .chero{position:relative;overflow:hidden;min-height:220px;border-radius:22px;color:#fff;display:flex;align-items:flex-end;padding:22px 24px;border:1px solid rgba(255,255,255,.3);box-shadow:var(--sh)}
 .chero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
 .chero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(14,40,20,.85),rgba(14,40,20,.35) 65%,rgba(0,0,0,0))}
 .chero small{font-size:11px;letter-spacing:.12em;text-transform:uppercase;opacity:.85}.chero h2{margin:6px 0 4px;font-size:24px;line-height:1.2}.chero p{margin:0 0 14px;opacity:.9;font-size:13px}
 .chero .acts{display:flex;gap:8px}.chero .pill{background:#fff;color:#1d3320;border:0}
-@media(max-width:700px){.gate{grid-template-columns:1fr;gap:14px}.ghead b{font-size:22px}.gbadge{width:56px;height:56px}.chero{min-height:180px;padding:18px}.chero h2{font-size:20px}}
-/* gerbang benar-benar bersih: hanya dua kotak di tengah layar (tanpa menu, sapaan, user, tombol) */
-#home[data-area=gate]{display:flex;flex-direction:column;padding:24px;overflow-y:auto}
+@media(max-width:700px){.chero{min-height:180px;padding:18px}.chero h2{font-size:20px}}
+/* gerbang benar-benar bersih: hanya dua pilihan, layar terbelah penuh (tanpa menu, sapaan, user, tombol) */
+#home[data-area=gate]{padding:0;overflow:hidden}
 #home[data-area=gate] .side,#home[data-area=gate] .mnav,#home[data-area=gate] .sheet,#home[data-area=gate] .top,#pGate>.sec{display:none!important}
-#home[data-area=gate] .main{height:auto;flex:none;margin:auto 0;width:100%;align-items:center;overflow:visible;padding:0}
-#pGate{width:min(1240px,100%,calc((100vh - 64px)*2.8 + 26px))}
-#pGate .gate{gap:26px;animation:none}
-#pGate .gbox{animation:gin .9s cubic-bezier(.2,.9,.2,1) both}#pGate .gbox+.gbox{animation-delay:.12s}
-@keyframes gin{from{opacity:0;transform:translateY(26px) scale(.97)}}
-@media(max-width:700px){#home[data-area=gate]{padding:16px;min-height:100vh;min-height:100dvh}#pGate{width:100%}#pGate .gate{gap:16px}}
-@media(prefers-reduced-motion:reduce){#pGate .gbox{animation:none}}
-@media(prefers-reduced-motion:reduce){.gbox img,.gbox video{transition:none}.gbox:hover img,.gbox.play img,.gbox:hover video,.gbox.play video{transform:none}.pn>*{animation:none}}
+#home[data-area=gate] .main{height:100%;margin:0;padding:0;overflow:hidden}
+#pGate{width:100%;height:100%}#pGate>.gate{animation:none}
+#pGate .gbox{animation:gin 1.1s ease both}#pGate .gbox+.gbox{animation-delay:.15s}
+@keyframes gin{from{opacity:0}}
+@media(max-width:700px){
+ #home[data-area=gate]{padding:0;height:100vh;height:100dvh;min-height:0}
+ .gate{flex-direction:column}
+ .gbox+.gbox::before{right:0;bottom:auto;width:auto;height:1px;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.45) 50%,rgba(255,255,255,0))}
+ .ghead b{font-size:24px}.gbadge{width:58px;height:58px}.gbadge svg{width:30px;height:30px}
+}
+@media(prefers-reduced-motion:reduce){#pGate .gbox{animation:none}.gbox{transition:none}}
+@media(prefers-reduced-motion:reduce){.gbox img,.gbox video{transition:none}.gbox:hover img,.gbox.play img,.gbox:hover video,.gbox.play video{scale:1.04}.pn>*{animation:none}}
 </style>
 <link rel="stylesheet" href="wallpaper.css">
 </head>
@@ -417,15 +426,14 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
  const hover=matchMedia('(hover:hover)').matches,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
  const cn=navigator.connection,lite=!!(cn&&(cn.saveData||/2g|3g/.test(cn.effectiveType||'')));
  boxes.forEach(b=>{
-  const v=b.querySelector('video'),hd=b.querySelector('.ghead');let want=false;
+  const v=b.querySelector('video');let want=false;
   const play=b.play=()=>{if(still)return;want=true;if(!v.src){b.classList.add('load');v.src=b.dataset.v;v.addEventListener('playing',()=>b.classList.remove('load'),{once:true})}
    v.play().then(()=>{if(want)b.classList.add('play')}).catch(()=>b.classList.remove('load'))};
   b.stop=()=>{want=false;b.classList.remove('play');setTimeout(()=>{if(!want&&v.src)v.pause()},600)};
   if(!hover)return;
   b.addEventListener('pointerenter',play);
-  b.addEventListener('pointerleave',()=>{b.stop();b.style.transform='';hd.style.transform=''});
-  b.addEventListener('pointermove',e=>{const r=b.getBoundingClientRect(),px=(e.clientX-r.left)/r.width-.5,py=(e.clientY-r.top)/r.height-.5;
-   b.style.transform='rotateY('+(px*7)+'deg) rotateX('+(-py*7)+'deg) translateY(-6px)';hd.style.transform='translateZ(60px) translate('+(px*10)+'px,'+(py*8)+'px)'});
+  b.addEventListener('pointerleave',()=>{b.stop();b.style.removeProperty('--mx');b.style.removeProperty('--my')});
+  b.addEventListener('pointermove',e=>{const r=b.getBoundingClientRect();b.style.setProperty('--mx',((e.clientX-r.left)/r.width-.5).toFixed(3));b.style.setProperty('--my',((e.clientY-r.top)/r.height-.5).toFixed(3))});
  });
  /* HP / layar sentuh: satu video saja yang berputar, bergantian tiap 10 detik (1 putaran) di antara kotak yang terlihat.
   * Tidak diputar otomatis bila mode hemat data / koneksi lambat. */
