@@ -201,7 +201,7 @@ export function simulate(G0, opt = {}) {
  function assign(fr, from, init) {
   if (!inWin(now)) { at(dayOf(now) * 1440 + 1440, () => assign(fr, from)); fr.hs.forEach(h => open(h, 'off', { p: from })); return }
   const p = init ? P.find(p => p.st === 'todo' && !p.fronts.length) || pick(fr, from) : pick(fr, from);
-  if (!p) { fr.p = -1; fr.hs.forEach(h => { h.p = -1; open(h, 'idle', { p: -1 }) }); return }
+  if (!p) { fr.p = -1; fr.hs.forEach(h => { h.p = -1; open(h, 'idle', { p: from }) }); return }      // parkir di paddock terakhir
   fr.p = p.i; p.fronts.push(fr.id); p.harv.push(...fr.hs);
   const dur = reloc(from, p.i) / num(G.hv.road, 8) * 60;
   fr.hs.forEach(h => {
