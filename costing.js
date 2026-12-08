@@ -12,7 +12,7 @@
  *  Realisasi dibandingkan dengan "target s.d. hari ini" (rencana baris yang sudah jatuh tempo atau sudah direalisasi).
  */
 import { SHIFTS, fmt, dayInfo } from './timeline.js';
-import { num, has, okIso, pk, clean, matsOf } from './util.js';
+import { num, has, okIso, pk, clean, matsOf, matAct, satAct } from './util.js?v=22';
 
 export const rp = n => (n < 0 ? '-' : '') + 'Rp ' + Math.round(Math.abs(n || 0)).toLocaleString('id-ID');
 
@@ -67,9 +67,13 @@ export function buildCosting(o) {
     }
     // material
     if (ms.length) it.ma = ms.map(m => {
-      const k = String(m.mat || '').trim() || '(material)', price = pup.get(pk(k)), e = has(m.real);
-      if (price == null) miss.ma.add(k); names.mats.add(k);
-      const q = { name: k, sat: m.sat || '', dosis: String(m.dosis || '').trim(), qP: num(m.keb), qR: num(m.real), price: price || 0, e, costP: num(m.keb) * (price || 0), costR: num(m.real) * (price || 0) };
+      // biaya rencana = harga material rencana; biaya realisasi = harga material yang benar-benar dipakai (pengganti / di luar rencana)
+      const kP = String(m.mat || '').trim(), kR = matAct(m) || '(material)', k = kP || kR, e = has(m.real), alt = !!m.x || pk(kR) !== pk(k);
+      const pP = m.x ? 0 : pup.get(pk(k)), pR = pup.get(pk(kR)), qP = m.x ? 0 : num(m.keb);
+      if (!m.x && pP == null) miss.ma.add(k); if ((e || alt) && pR == null) miss.ma.add(kR);
+      if (!m.x) names.mats.add(k); if (alt) names.mats.add(kR);
+      const price = (alt && e ? pR : pP) || 0;
+      const q = { name: m.x ? kR + ' (di luar rencana)' : (alt ? k + ' \u2192 ' + kR : k), sat: satAct(m), dosis: String(m.dosis || '').trim(), qP, qR: num(m.real), price, e, costP: qP * (pP || 0), costR: num(m.real) * (pR || 0) };
       add('ma', q.costP, q.costR, e, due);
       return q;
     });

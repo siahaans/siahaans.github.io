@@ -135,7 +135,9 @@ body[data-v=list] #nav{max-width:1000px}
 .mtab .del{background:none;border:0;color:#b3261e;font-size:18px;padding:0 6px}
 .mtab .ro{padding:0 4px}
 .madd{margin-top:4px;background:none;color:var(--head);border:1px dashed var(--head);border-radius:6px;width:100%;padding:7px}
-.mbox.real .madd{display:none}
+.mbox.real .madd{display:block}
+.mbox.real:not(.ubox){width:min(780px,100%)}
+.mbox .mtab input.alt{border-color:#d9822b;background:#fff6ea;box-shadow:inset 3px 0 0 #d9822b}
 .mempty{padding:18px;text-align:center;color:var(--mute);font-size:12.5px}
 .mnote{margin-top:8px;font-size:11px;color:var(--mute)}
 .mnote.warn2{color:#b06a00}

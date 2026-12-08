@@ -19,6 +19,11 @@ export const okIso = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
 export const pk = s => String(s || '').trim().toUpperCase();
 export const clean = s => String(s || '').trim().replace(/\s*-\s*\d{5,}$/, '').replace(/\s{2,}/g, ' ');   // buang kode di belakang desc
 
-// material per baris: format baru rows[i].mats = [{mat,dosis,keb,real,sat}], format lama vnama/vnik/vest/vhk
-export const matsOf = r => Array.isArray(r.mats) ? r.mats.filter(m => has(m.mat) || has(m.keb) || has(m.real))
+// material per baris: format baru rows[i].mats = [{mat,dosis,keb,real,sat, rmat,rsat,x}], format lama vnama/vnik/vest/vhk
+// rmat/rsat = material/satuan aktual bila diganti (kosong = sama dengan rencana); x = material di luar rencana
+export const matsOf = r => Array.isArray(r.mats) ? r.mats.filter(m => has(m.mat) || has(m.rmat) || has(m.keb) || has(m.real))
   : (has(r.vnama) || num(r.vest) || has(r.vhk) ? [{ mat: r.vnama, dosis: r.vnik, keb: r.vest, real: r.vhk, sat: '' }] : []);
+
+// nama & satuan material yang benar-benar dipakai (pengganti bila ada)
+export const matAct = m => String((m && (m.rmat || m.mat)) || '').trim();
+export const satAct = m => (m && (m.rsat || m.sat)) || '';
