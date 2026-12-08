@@ -1,6 +1,6 @@
 /* panen.js — halaman Simulasi Rencana Panen (input, hasil, Gantt, peta animasi). Tanpa baca/tulis Firestore. */
 import { auth, onAuthStateChanged } from "./firebase.js";
-import { DEF, derive, check, simulate, monteCarlo } from "./panen-sim.js?v=1";
+import { DEF, derive, check, simulate, monteCarlo } from "./panen-sim.js?v=2";
 
 const $ = id => document.getElementById(id), LS = 'panenSim';
 onAuthStateChanged(auth, u => { if (!u) location.replace('index.html'); else $('who').textContent = u.email || '' });
@@ -248,118 +248,232 @@ function mcShow() {
 }
 
 /* ---------- peta animasi ---------- */
+/* Sprite tampak atas dirender dari model 3D yang sama dengan video gerbang (menghadap kanan; sisi kanan arah jalan = bawah).
+ * [x, y, w, h, pusatX, pusatY, piksel per meter] di panen-sprites.webp */
+const SPR = { harvester: [0, 0, 205, 84, 125.1, 27.6, 16], haul: [0, 86, 181, 46, 88, 22.7, 16], haulL: [0, 134, 181, 46, 88, 22.7, 16], truck: [0, 182, 160, 43, 86.4, 21.1, 16], truckL: [0, 227, 160, 43, 86.4, 21.1, 16], mill: [207, 0, 354, 252, 177, 126, 3] };
+const SHEET = new Image(); SHEET.src = 'panen-sprites.webp?v=1';
+const SPOUT = { x: -4.8, y: 3.2 };                  // posisi haul-out terhadap harvester (m, lokal): di bawah corong elevator
 const map = (() => {
- const cv = $('map'), cx = cv.getContext('2d'); let r = null, L = null, t = 0, play = false, raf = 0, last = 0, cw = 0, ch = 0, cols = {};
+ const cv = $('map'), cx = cv.getContext('2d'), DPR = () => devicePixelRatio || 1;
+ let r = null, L = null, t = 0, play = false, raf = 0, last = 0, cw = 0, ch = 0, cols = {}, pats = null, Z = 1, VX = 0, VY = 0, hits = [];
  const find = (segs, t) => { let lo = 0, hi = segs.length - 1, a = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (segs[m][0] <= t) { a = m; lo = m + 1 } else hi = m - 1 } return a < 0 ? null : segs[a] };
  const frac = (s, t) => { const u = s[1] > s[0] ? Math.min(1, Math.max(0, (t - s[0]) / (s[1] - s[0]))) : 1, f0 = s[4] ?? 0, f1 = s[5] ?? 1; return f0 + (f1 - f0) * u };
- const lerp = (a, b, u) => a && b ? { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u } : a || b;
- /* tata letak skematik: satu lajur per rute, jarak dari pabrik = sumbu mendatar (sesuai skala);
-  * kotak paddock di atas/bawah jalan lajur, ukuran ∝ √luas, juring mendatar (panjang kotak = panjang juring). */
+ const lerp = (a, b, u) => a && b ? { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, a: Math.atan2(b.y - a.y, b.x - a.x) } : a || b;
+ const C = k => cols[k] || (cols[k] = css(k)), dark = () => matchMedia('(prefers-color-scheme:dark)').matches;
+ const UM = () => Math.min(2.9, Math.max(1.8, Math.min(cw, ch) / 190)) / Math.sqrt(Z);   // piksel dunia per meter untuk kendaraan (membesar pelan saat zoom)
+ const rot = (p, a, dx, dy, k) => ({ x: p.x + (dx * Math.cos(a) - dy * Math.sin(a)) * k, y: p.y + (dx * Math.sin(a) + dy * Math.cos(a)) * k, a });
+
+ /* tata letak skematik: satu lajur per rute, jarak dari pabrik = sumbu jalan (sesuai skala).
+  * Layar lebar: pabrik di kiri, lajur mendatar. Layar sempit (HP): pabrik di atas, lajur tegak.
+  * Kotak paddock di sisi jalan lajur, ukuran ∝ √luas, juring selalu mendatar (panjang kotak = panjang juring);
+  * titik bongkar di ujung juring (headland) yang menghadap jalan. Dihitung dalam koordinat (u = sepanjang jalan, v = melintang). */
+ const vert = n => cw < 640 && n <= 3;
  function layout() {
-  const P = r.pad, rt = [...new Set(P.map(p => p.rute))].sort(), n = rt.length, top = 26, bot = 14, lh = (ch - top - bot) / n;
-  const mill = { x: 30, y: top + (ch - top - bot) / 2 }, xb = mill.x + 30, big = Math.max(26, Math.min(84, lh / 2 - 22));
+  const P = r.pad, rt = [...new Set(P.map(p => p.rute))].sort(), n = rt.length, V = vert(n), UL = V ? ch : cw, VL = V ? cw : ch;
+  const M = V ? { x: cw / 2, y: 66 } : { x: 62, y: 0 }, u0 = V ? M.y + 58 : M.x + 62, a0 = 30, a1 = V ? 12 : 18, lh = (VL - a0 - a1) / n;
+  if (!V) M.y = a0 + (VL - a0 - a1) / 2;
+  const big = Math.max(34, Math.min(130, lh / 2 - (V ? 22 : 30)));
   const med = [...P.map(p => Math.sqrt(p.luas))].sort((a, b) => a - b)[P.length >> 1] || 1, k = big * .85 / med;
-  const B = P.map(p => { const sz = Math.min(big, Math.max(24, Math.sqrt(p.luas) * k)), asp = Math.min(3, Math.max(.35, p.L / (p.W || 1))), w = Math.min(sz * Math.sqrt(asp), big * 1.8), h = Math.min(sz / Math.sqrt(asp), big);
-   return { p, w, h, li: rt.indexOf(p.rute), nv: Math.max(4, Math.min(22, Math.round(h / 4))) } });
-  const mw = Math.max(...B.map(b => b.w)), dmax = Math.max(...P.map(p => p.jarak), .1), X = d => xb + 22 + mw / 2 + d / dmax * (cw - xb - 22 - mw - 12);
-  const placed = [];
-  rt.forEach((_, li) => { const ly = top + lh * (li + .5), side = { '-1': [], '1': [] };
+  const B = P.map(p => { const sz = Math.min(big, Math.max(26, Math.sqrt(p.luas) * k)), asp = Math.min(3, Math.max(.35, p.L / (p.W || 1))); let w = sz * Math.sqrt(asp), h = sz / Math.sqrt(asp);
+   if (V) { w = Math.min(w, big); h = Math.min(h, big * 1.6) } else { w = Math.min(w, big * 1.8); h = Math.min(h, big) }
+   return { p, w, h, li: rt.indexOf(p.rute), eu: V ? h : w, ev: V ? w : h, nv: Math.max(4, Math.min(24, Math.round(h / 4))) } });
+  const me = Math.max(...B.map(b => b.eu)), dmax = Math.max(...P.map(p => p.jarak), .1), U = d => u0 + 34 + me / 2 + d / dmax * (UL - u0 - 34 - me - 14);
+  const XY = (u, v) => V ? { x: v, y: u } : { x: u, y: v }, placed = [];
+  rt.forEach((_, li) => { const lv = a0 + lh * (li + .5), side = { '-1': [], '1': [] };
    B.filter(b => b.li === li).sort((a, c) => a.p.jarak - c.p.jarak).forEach(b => {
-    let x = X(b.p.jarak), best = null;
-    for (const sd of [-1, 1]) { const last = side[sd][side[sd].length - 1], nx = last ? Math.max(x, last.x + last.w / 2 + b.w / 2 + 14) : x; if (!best || nx - x < best.nx - x - .5) best = { sd, nx } }
-    b.x = Math.min(best.nx, cw - b.w / 2 - 6); b.sd = best.sd; b.ly = ly; b.y = ly + best.sd * (b.h / 2 + 12);
-    const hit = () => placed.some(o => Math.abs(o.x - b.x) < (o.w + b.w) / 2 + 8 && Math.abs(o.y - b.y) < (o.h + b.h) / 2 + 20);
-    for (let lv = 0; lv < 4 && hit(); lv++) b.y += b.sd * (b.h + 22);          // layar sempit: tumpuk menjauhi jalan
+    const u = U(b.p.jarak); let best = null;
+    for (const sd of [-1, 1]) { const last = side[sd][side[sd].length - 1], nu = last ? Math.max(u, last.u + last.eu / 2 + b.eu / 2 + 26) : u; if (!best || nu - u < best.nu - u - .5) best = { sd, nu } }
+    b.u = Math.min(best.nu, UL - b.eu / 2 - 8); b.sd = best.sd; b.lv = lv; b.v = lv + best.sd * (b.ev / 2 + (V ? 26 : 16));
+    const hit = () => placed.some(o => Math.abs(o.u - b.u) < (o.eu + b.eu) / 2 + 22 && Math.abs(o.v - b.v) < (o.ev + b.ev) / 2 + 26);
+    for (let lv2 = 0; lv2 < 4 && hit(); lv2++) b.u = Math.min(b.u + b.eu + 26, UL - b.eu / 2 - 8);
+    if (hit()) for (let lv2 = 0; lv2 < 4 && hit(); lv2++) b.v += b.sd * (b.ev + 28);
     placed.push(b); side[best.sd].push(b);
-    b.ramp = { x: b.x - b.w / 2 - 5, y: b.y }; b.lane = { x: b.ramp.x, y: ly };
+    Object.assign(b, XY(b.u, b.v));
+    if (V) { const sx = -b.sd; b.ramp = { x: b.x + sx * (b.w / 2 + 3), y: b.y }; b.pad = { x: b.ramp.x + sx * 11, y: b.y }; b.lane = { x: lv, y: b.y }; b.lj = { x: lv, y: u0 } }
+    else { b.ramp = { x: b.x - b.w / 2 - 3, y: b.y }; b.pad = { x: b.ramp.x - 11, y: b.y }; b.lane = { x: b.pad.x, y: lv }; b.lj = { x: u0, y: lv } }
    });
   });
-  return { B, mill, xb, rt, lh, top, paths: new Map() };
+  const exit = V ? { x: M.x, y: M.y + 38 } : { x: M.x + 40, y: M.y }, tj = V ? { x: M.x, y: u0 } : { x: u0, y: M.y };
+  return { B, mill: M, V, rt, exit, tj, paths: new Map() };
  }
- /* jalur jalan (polyline) antar titik: pabrik → simpang → lajur rute → cabang paddock */
- const route = a => { const b = L.B[a], M = L.mill; return [{ x: M.x + 14, y: M.y }, { x: L.xb, y: M.y }, { x: L.xb, y: b.ly }, b.lane, b.ramp] };
+ /* jalur jalan (polyline): pabrik → simpang → lajur rute → cabang ke titik bongkar */
+ /* parkir di pabrik: truk (bongkar/menunggu) dan harvester cadangan */
+ const parkT = (i, um, bd) => { const M = L.mill; return L.V ? { x: M.x + 66 + (bd ? 3 : i % 3) * 3.8 * um, y: M.y - 8 + (bd ? 0 : Math.floor(i / 3)) * 11 * um } : { x: M.x + 30 + (bd ? 3 : i % 3) * 3.8 * um, y: M.y + 48 + (bd ? 0 : Math.floor(i / 3)) * 11 * um } };
+ const parkH = (j, um) => { const M = L.mill; return L.V ? { x: M.x - 66 - j * 6 * um, y: M.y + 2 } : { x: M.x - 44 + j * 6 * um, y: M.y + 66 } };
+ const route = a => { const b = L.B[a]; return [L.exit, L.tj, b.lj, b.lane, b.pad] };
+ const ang = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
  function pathOf(a, b) {
   const key = a + '>' + b; if (L.paths.has(key)) return L.paths.get(key); let pts;
   if (a < 0) pts = route(b); else if (b < 0) pts = route(a).reverse();
-  else if (L.B[a].li === L.B[b].li) pts = [L.B[a].ramp, L.B[a].lane, L.B[b].lane, L.B[b].ramp];
+  else if (L.B[a].li === L.B[b].li) pts = [L.B[a].pad, L.B[a].lane, L.B[b].lane, L.B[b].pad];
   else pts = [...route(a).reverse(), ...route(b).slice(1)];
   const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
   const o = { pts, cum }; L.paths.set(key, o); return o;
  }
- const along = (a, b, u) => { const { pts, cum } = pathOf(a, b), d = cum[cum.length - 1] * u; let i = 1; while (i < cum.length - 1 && cum[i] < d) i++; const s = cum[i] - cum[i - 1] || 1; return lerp(pts[i - 1], pts[i], (d - cum[i - 1]) / s) };
+ const along = (a, b, u) => { const { pts, cum } = pathOf(a, b), d = cum[cum.length - 1] * Math.min(1, Math.max(0, u)); let i = 1; while (i < cum.length - 1 && cum[i] < d - 1e-9) i++; const s = cum[i] - cum[i - 1] || 1; return lerp(pts[i - 1], pts[i], (d - cum[i - 1]) / s) };
  const prog = (b, t) => { let c = 0; for (const [a, z, amt] of b.p.pieces) c += t >= z ? amt : t > a ? amt * (t - a) / (z - a) : 0; return Math.min(1, c / (b.p.ton || 1)) };
- function hPos(h, t, grp) {
+
+ /* posisi harvester: memotong juring bolak-balik (beberapa harvester = juring bersebelahan), pindah = ikut jalan */
+ /* beberapa harvester di satu paddock: paddock dibagi pita mendatar, tiap harvester menyisir pitanya bolak-balik */
+ const bands = (b, k) => { const nb = Math.max(1, Math.round(b.nv / k)); return { nb, bh: b.h / k, rh: b.h / k / nb } };
+ const gCache = new Map();
+ function grpAt(t) { if (gCache.has(t)) return gCache.get(t); const g = {}; r.units.hv.forEach(h => { const s = find(h.segs, t); if (s && s[2] !== 'move' && s[3]?.p >= 0) (g[s[3].p] = g[s[3].p] || []).push(h.id) }); if (gCache.size > 400) gCache.clear(); gCache.set(t, g); return g }
+ function hPos(h, t) {
   const s = find(h.segs, t); if (!s) return null; const m = s[3] || {};
-  if (s[2] === 'move') { if (m.p < 0) return L.B[m.to] && { ...L.B[m.to].ramp }; return along(m.p, m.to, frac(s, t)) }
+  if (s[2] === 'move') { if (m.p < 0) return L.B[m.to] && { ...L.B[m.to].ramp, a: 0 }; return along(m.p, m.to, frac(s, t)) }
   const b = L.B[m.p]; if (!b) return null;
-  const g = grp ? grp[m.p] : [h.id], k = g.length || 1, j = Math.max(0, g.indexOf(h.id)), R0 = prog(b, t) * b.nv, pass = Math.min(Math.floor(R0 / k), Math.ceil(b.nv / k) - 1), u = Math.min(1, R0 / k - pass);
-  const row = Math.min(b.nv - 1, pass * k + j), dir = pass % 2 === 0, x = b.x - b.w / 2 + (dir ? u : 1 - u) * b.w, y = b.y - b.h / 2 + (row + .5) * b.h / b.nv;
-  return { x, y };
+  const g = grpAt(t)[m.p] || [h.id], k = g.length, j = Math.max(0, g.indexOf(h.id)), { nb, bh, rh } = bands(b, k), R0 = prog(b, t) * nb, pass = Math.min(Math.floor(R0), nb - 1), u = Math.min(1, R0 - pass);
+  const dir = pass % 2 === 0, x = b.x - b.w / 2 + (dir ? u : 1 - u) * b.w, y = b.y - b.h / 2 + j * bh + (pass + .5) * rh;
+  return { x, y, a: dir ? 0 : Math.PI };
  }
+ function patterns() {
+  const mk = (base, line, speck, step, n) => { const c = document.createElement('canvas'); c.width = c.height = 48; const g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, 48, 48);
+   let s = 11; const R = () => (s = s * 16807 % 2147483647) / 2147483647;
+   if (line) { g.fillStyle = line; for (let y = 0; y < 48; y += step) g.fillRect(0, y, 48, 1) }
+   g.fillStyle = speck; for (let i = 0; i < n; i++) { g.globalAlpha = .25 + R() * .45; g.fillRect(R() * 48 | 0, R() * 48 | 0, 1 + (R() * 2 | 0), 1) } return cx.createPattern(c, 'repeat') };
+  const D = dark();
+  return { ground: mk(D ? '#1b2119' : '#dfe5d0', null, D ? '#283124' : '#c9d3b8', 0, 260), cane: mk(D ? '#2f5a22' : '#5f9b3d', D ? '#22441a' : '#3f7a2a', D ? '#4f8a3a' : '#8cc263', 4, 160), stub: mk(D ? '#5a4c30' : '#cdb987', D ? '#4a3e27' : '#ab9562', D ? '#7a6a48' : '#e6d9ae', 4, 140) };
+ }
+ function spr(n, x, y, a, k, al = 1) {
+  const f = SPR[n]; cx.save(); cx.translate(x, y); cx.rotate(a); cx.globalAlpha = al;
+  if (SHEET.naturalWidth) { const s = k / f[6]; cx.drawImage(SHEET, f[0], f[1], f[2], f[3], -f[4] * s, -f[5] * s, f[2] * s, f[3] * s) }
+  else { cx.fillStyle = '#2c6a23'; cx.fillRect(-5 * k, -1.3 * k, 10 * k, 2.6 * k) }
+  cx.restore();
+ }
+ const pill = (x, y, txt, o = {}) => {                     // label ukuran layar tetap (dipanggil setelah transform layar)
+  cx.font = (o.b ? '700 ' : '600 ') + (o.fs || 11) + 'px Arial'; let w = cx.measureText(txt).width + (o.dot ? 20 : 12);
+  if (o.sub) { cx.font = '600 10px Arial'; w = Math.max(w, cx.measureText(o.sub).width + 22); cx.font = (o.b ? '700 ' : '600 ') + (o.fs || 11) + 'px Arial' }
+  const h = (o.bar != null ? 22 : 18) + (o.sub ? 14 : 0); if (x < -w / 2 || x > cw + w / 2 || y < -h || y > ch + h) return null; x = Math.min(Math.max(x, w / 2 + 3), cw - w / 2 - 3); const x0 = x - w / 2, y0 = y - h / 2;
+  cx.fillStyle = o.bg || (dark() ? 'rgba(30,33,39,.92)' : 'rgba(255,255,255,.94)'); cx.shadowColor = 'rgba(0,0,0,.18)'; cx.shadowBlur = 6; cx.beginPath(); cx.roundRect(x0, y0, w, h, 9); cx.fill(); cx.shadowColor = 'transparent';
+  if (o.dot) { cx.fillStyle = o.dot; cx.beginPath(); cx.arc(x0 + 10, y0 + 9, 4, 0, 7); cx.fill() }
+  cx.fillStyle = o.fg || C('--ink'); cx.textAlign = 'left'; cx.fillText(txt, x0 + (o.dot ? 17 : 6), y0 + 13);
+  if (o.bar != null) { cx.fillStyle = dark() ? '#3a3f48' : '#e3e6ea'; cx.fillRect(x0 + 6, y0 + 16, w - 12, 3); cx.fillStyle = o.bar >= .999 ? C('--s-cut') : C('--acc'); cx.fillRect(x0 + 6, y0 + 16, (w - 12) * o.bar, 3) }
+  if (o.sub) { const yy = y0 + h - 7; cx.fillStyle = o.subDot || C('--mute'); cx.beginPath(); cx.arc(x0 + 10, yy - 3.5, 3.5, 0, 7); cx.fill(); cx.fillStyle = C('--mute'); cx.font = '600 10px Arial'; cx.fillText(o.sub, x0 + 17, yy) }
+  return { x0, y0, w, h };
+ };
+ const fits = (rs, x, y, w, h) => !rs.some(q => Math.abs(q.x - x) < (q.w + w) / 2 + 4 && Math.abs(q.y - y) < (q.h + h) / 2 + 3);
+ const toS = p => ({ x: (p.x - VX) * Z, y: (p.y - VY) * Z });
  function draw() {
-  if (!r) return; cx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); cx.clearRect(0, 0, cw, ch);
-  const C = k => cols[k] || (cols[k] = css(k)), inWin = t - Math.floor(t / 1440) * 1440 < r.W;
-  // jalan: batang dari pabrik, lajur per rute, cabang ke titik bongkar tiap paddock
-  cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.strokeStyle = C('--road'); cx.lineWidth = 4; cx.beginPath();
-  const ys = L.B.map(b => b.ly); cx.moveTo(L.mill.x + 14, L.mill.y); cx.lineTo(L.xb, L.mill.y); cx.moveTo(L.xb, Math.min(L.mill.y, ...ys)); cx.lineTo(L.xb, Math.max(L.mill.y, ...ys));
-  L.rt.forEach((nm, li) => { const bs = L.B.filter(b => b.li === li); if (!bs.length) return; const ly = bs[0].ly; cx.moveTo(L.xb, ly); cx.lineTo(Math.max(...bs.map(b => b.lane.x)), ly) });
-  L.B.forEach(b => { cx.moveTo(b.lane.x, b.lane.y); cx.lineTo(b.ramp.x, b.ramp.y) }); cx.stroke();
-  cx.font = '600 10.5px Arial'; cx.fillStyle = C('--mute'); cx.textAlign = 'left';
-  L.rt.forEach((nm, li) => { const b = L.B.find(b => b.li === li); if (b && L.rt.length > 1) cx.fillText('Rute ' + nm, L.xb + 6, b.ly - 5) });
-  cx.textAlign = 'center';
-  // paddock
-  cx.font = '600 11px Arial'; cx.textAlign = 'center';
+  if (!r || !L) return; const dp = DPR(); pats = pats || patterns(); hits = [];
+  cx.setTransform(dp, 0, 0, dp, 0, 0); cx.clearRect(0, 0, cw, ch);
+  cx.setTransform(dp * Z, 0, 0, dp * Z, -VX * Z * dp, -VY * Z * dp);
+  const inWin = t - Math.floor(t / 1440) * 1440 < r.W, um = UM(), D = dark();
+  cx.fillStyle = pats.ground; cx.fillRect(VX, VY, cw / Z, ch / Z);
+  // jalan tanah: tepi gelap + badan terang
+  const road = (w, c) => { cx.strokeStyle = c; cx.lineWidth = w; cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.beginPath();
+   const k = L.V ? 'x' : 'y', o = L.V ? 'y' : 'x', js = [L.tj, ...L.B.map(b => b.lj)], lo = Math.min(...js.map(p => p[k])), hi = Math.max(...js.map(p => p[k]));
+   cx.moveTo(L.exit.x, L.exit.y); cx.lineTo(L.tj.x, L.tj.y); cx.moveTo(L.V ? lo : L.tj.x, L.V ? L.tj.y : lo); cx.lineTo(L.V ? hi : L.tj.x, L.V ? L.tj.y : hi);
+   L.rt.forEach((nm, li) => { const bs = L.B.filter(b => b.li === li); if (bs.length) { const j = bs[0].lj, e = Math.max(...bs.map(b => b.lane[o])); cx.moveTo(j.x, j.y); cx.lineTo(L.V ? j.x : e, L.V ? e : j.y) } });
+   L.B.forEach(b => { cx.moveTo(b.lane.x, b.lane.y); cx.lineTo(b.pad.x, b.pad.y) }); cx.stroke() };
+  road(9, D ? '#4a4235' : '#bba985'); road(5.5, D ? '#5d5444' : '#dccfb1');
+  // paddock: tebu (pola juring) + bagian sudah dipanen (tunggul)
   L.B.forEach(b => {
-   const f = prog(b, t), x0 = b.x - b.w / 2, y0 = b.y - b.h / 2, rh = b.h / b.nv;
-   cx.fillStyle = C('--field'); cx.fillRect(x0, y0, b.w, b.h);
-   const done = f * b.nv, full = Math.floor(done); cx.fillStyle = C('--fieldcut'); cx.fillRect(x0, y0, b.w, full * rh);
-   if (full < b.nv) { const u = done - full, dir = full % 2 === 0; cx.fillRect(dir ? x0 : x0 + b.w * (1 - u), y0 + full * rh, b.w * u, rh) }
-   cx.strokeStyle = 'rgba(40,70,20,.22)'; cx.lineWidth = 1; cx.beginPath(); for (let i = 1; i < b.nv; i++) { cx.moveTo(x0 + 1, y0 + i * rh); cx.lineTo(x0 + b.w - 1, y0 + i * rh) } cx.stroke();
-   cx.strokeStyle = C('--mute'); cx.lineWidth = 1; cx.strokeRect(x0 + .5, y0 + .5, b.w - 1, b.h - 1);
-   cx.font = '600 11px Arial'; cx.fillStyle = C('--ink'); cx.fillText(b.p.nama + ' (' + nf(b.p.jarak, 1) + ' km)' + (f >= .999 ? ' ✓' : f > 0 ? ' · ' + Math.round(f * 100) + '%' : ''), b.x, b.sd < 0 ? y0 - 6 : y0 + b.h + 13);
-   cx.fillStyle = C('--ink'); cx.beginPath(); cx.moveTo(b.ramp.x, b.ramp.y - 5); cx.lineTo(b.ramp.x + 5, b.ramp.y); cx.lineTo(b.ramp.x, b.ramp.y + 5); cx.lineTo(b.ramp.x - 5, b.ramp.y); cx.fill();
+   const f = prog(b, t), x0 = b.x - b.w / 2, y0 = b.y - b.h / 2, k = (grpAt(t)[b.p.i] || []).length || 1, { nb, bh, rh } = bands(b, k), done = f * nb, full = Math.floor(done);
+   cx.save(); cx.shadowColor = 'rgba(0,0,0,.22)'; cx.shadowBlur = 8 * Z * dp; cx.shadowOffsetX = 2 * dp; cx.shadowOffsetY = 3 * dp;
+   cx.fillStyle = pats.cane; cx.beginPath(); cx.roundRect(x0, y0, b.w, b.h, 2.5); cx.fill(); cx.restore();
+   cx.save(); cx.beginPath(); cx.roundRect(x0, y0, b.w, b.h, 2.5); cx.clip(); cx.fillStyle = pats.stub;
+   for (let j = 0; j < k; j++) { const yb = y0 + j * bh; cx.fillRect(x0, yb, b.w, full * rh); if (full < nb) { const u = done - full, d = full % 2 === 0; cx.fillRect(d ? x0 : x0 + b.w * (1 - u), yb + full * rh, b.w * u, rh) } }
+   cx.restore();
+   cx.strokeStyle = D ? '#1d3814' : '#3c6e26'; cx.lineWidth = 1 / Z; cx.beginPath(); cx.roundRect(x0, y0, b.w, b.h, 2.5); cx.stroke();
+   // titik bongkar (lantai kerikil)
+   cx.fillStyle = D ? '#5c5a55' : '#b8b2a4'; cx.strokeStyle = D ? '#77746c' : '#8f897b'; cx.lineWidth = .8 / Z; cx.beginPath(); L.V ? cx.roundRect(b.pad.x - 9, b.pad.y - 7, 18, 13, 2) : cx.roundRect(b.pad.x - 7, b.pad.y - 9, 13, 18, 2); cx.fill(); cx.stroke();
   });
   // pabrik
-  const M = L.mill; cx.fillStyle = C('--ink'); cx.fillRect(M.x - 14, M.y - 8, 28, 16); cx.fillRect(M.x + 4, M.y - 20, 6, 12); cx.fillStyle = C('--soft'); cx.fillRect(M.x - 9, M.y - 3, 5, 5); cx.fillRect(M.x + 1, M.y - 3, 5, 5);
-  cx.fillStyle = C('--ink'); cx.font = '600 11px Arial'; cx.fillText('Pabrik', M.x, M.y + 22);
-  // unit
-  const grp = {}; r.units.hv.forEach(h => { const s = find(h.segs, t); if (s && s[2] !== 'move' && s[3]?.p >= 0) (grp[s[3].p] = grp[s[3].p] || []).push(h.id) });
-  const hp = r.units.hv.map(h => hPos(h, t, grp)), q = {}, slot = (key) => (q[key] = (q[key] || 0) + 1) - 1;
-  r.units.tr.forEach(k => { const s = find(k.segs, t); if (!s) return; const m = s[3] || {}; let p;
-   if (s[2] === 'to_ramp') p = along(m.from >= 0 ? m.from : -1, m.p, frac(s, t));
-   else if (s[2] === 'to_mill') p = along(m.p, -1, frac(s, t));
-   else if (s[2] === 'load') { const b = L.B[m.p], i = slot('k' + m.p); p = b && { x: b.ramp.x - 12 - (i % 3) * 12, y: b.ramp.y - b.sd * (10 + Math.floor(i / 3) * 8) } }
-   else { const i = slot('mill'); p = { x: M.x - 8 + (i % 4) * 11, y: M.y + 30 + Math.floor(i / 4) * 8 } }
-   if (!p) return; cx.fillStyle = s[2] === 'to_mill' ? C('--ink') : C('--paper'); cx.strokeStyle = C('--ink'); cx.lineWidth = 1.5; cx.fillRect(p.x - 5, p.y - 3, 10, 6); cx.strokeRect(p.x - 5, p.y - 3, 10, 6) });
-  r.units.ho.forEach(o => { const s = find(o.segs, t); if (!s) return; const m = s[3] || {}, h = r.units.hv[o.h], fc = C('--f' + (h.f % 8 + 1)); let p, loaded = false;
-   if (s[2] === 'fill') { const a = hp[o.h]; p = a && { x: a.x + 8, y: a.y + 7 }; loaded = true }
-   else if (s[2] === 'wait_h') { const a = hp[o.h], i = slot('w' + o.h); p = a && { x: a.x - 10 - i * 8, y: a.y + 7 } }
-   else if (s[2] === 'to_ramp') { p = lerp(hPos(h, s[0], null) || L.B[m.p]?.ramp, L.B[m.p]?.ramp, frac(s, t)); loaded = true }
-   else if (s[2] === 'wait_tr' || s[2] === 'tip') { const b = L.B[m.p], i = s[2] === 'tip' ? -1 : slot('r' + m.p); p = b && { x: b.ramp.x - 8 - (i + 1) * 8, y: b.ramp.y + 9 }; loaded = true }
-   else if (s[2] === 'to_harv') p = m.to >= 0 && m.to !== m.p ? along(m.p, m.to, frac(s, t)) : lerp(L.B[m.p]?.ramp, hPos(h, s[1], null) || L.B[m.p]?.ramp, frac(s, t));
-   else if (s[2] === 'move') p = m.p >= 0 && m.to >= 0 ? along(m.p, m.to, frac(s, t)) : null;
-   if (!p) return; cx.lineWidth = 1.5; cx.strokeStyle = C('--ink'); cx.fillStyle = loaded ? fc : C('--paper'); cx.fillRect(p.x - 3, p.y - 3, 6, 6); cx.strokeRect(p.x - 3, p.y - 3, 6, 6) });
-  const lab = []; r.units.hv.forEach((h, i) => { const p = hp[i]; if (!p) return; const s = find(h.segs, t), st = s ? s[2] : 'idle';
-   cx.globalAlpha = st === 'off' || st === 'idle' ? .45 : 1;
-   if (st === 'wait_ho' || st === 'wait_tr' || st === 'quota') { cx.strokeStyle = C(ST[st][1]); cx.lineWidth = 3; cx.beginPath(); cx.arc(p.x, p.y, 10, 0, 7); cx.stroke() }
-   cx.fillStyle = C('--f' + (h.f % 8 + 1)); cx.strokeStyle = C('--ink'); cx.lineWidth = 1.5; cx.beginPath(); cx.roundRect ? cx.roundRect(p.x - 6, p.y - 4, 12, 8, 2) : cx.rect(p.x - 6, p.y - 4, 12, 8); cx.fill(); cx.stroke();
-   cx.globalAlpha = 1; const lx = p.x + 9, ly = p.y + 3.5; if (!lab.some(q => Math.abs(q.x - lx) < 18 && Math.abs(q.y - ly) < 10)) { lab.push({ x: lx, y: ly }); cx.fillStyle = C('--ink'); cx.font = '600 10px Arial'; cx.textAlign = 'left'; cx.fillText('H' + (i + 1), lx, ly); cx.textAlign = 'center' } });
-  if (!inWin) { cx.fillStyle = 'rgba(10,20,40,.10)'; cx.fillRect(0, 0, cw, ch); cx.fillStyle = C('--mute'); cx.textAlign = 'right'; cx.font = '600 12px Arial'; cx.fillText('Di luar jam kerja', cw - 10, 18); cx.textAlign = 'center' }
+  const M = L.mill, mk = 0.95 / Math.sqrt(Z) * Math.max(1, Z * .8);
+  cx.save(); cx.shadowColor = 'rgba(0,0,0,.25)'; cx.shadowBlur = 6 * dp; spr('mill', M.x, M.y, 0, mk); cx.restore();
+
+  // ---- unit ----
+  const grp = grpAt(t), hp = r.units.hv.map(h => hPos(h, t)), drawQ = [], cnt = {};
+  const add = (n, p, a, extra) => drawQ.push({ n, x: p.x, y: p.y, a, ...extra });
+  const slot = key => (cnt[key] = (cnt[key] || 0) + 1) - 1;
+  // truk
+  r.units.tr.forEach(k => { const s = find(k.segs, t); if (!s) return; const m = s[3] || {}, b = L.B[m.p];
+   if (s[2] === 'to_ramp') { const p = along(m.from >= 0 ? m.from : -1, m.p, frac(s, t)); add('truck', p, p.a) }
+   else if (s[2] === 'to_mill') { const p = along(m.p, -1, frac(s, t)); add('truckL', p, p.a) }
+   else if (s[2] === 'load' && b) { const i = slot('k' + m.p); if (i === 0) add('truck', { x: b.pad.x, y: b.pad.y }, ang(b.pad, b.lane), { tag: 'k' + m.p });
+    else if (i < 3) { const a = ang(b.lj, b.lane); add('truck', rot(b.lane, a, -6 / um - i * 11.5, 0, um), a, { tag: 'k' + m.p }) } }
+   else { const i = slot('mill'); if (i < 6) add(s[2] === 'unload' ? 'truckL' : 'truck', parkT(i, um), -Math.PI / 2, { tag: 'mill' }) } });
+  // haul-out
+  r.units.ho.forEach(o => { const s = find(o.segs, t); if (!s) return; const m = s[3] || {}, h = r.units.hv[o.h], b = L.B[m.p];
+   if (s[2] === 'fill') { const a = hp[o.h]; a && add('haulL', rot(a, a.a, SPOUT.x, SPOUT.y, um), a.a, { f: h.f }) }
+   else if (s[2] === 'wait_h') { const a = hp[o.h], i = slot('w' + o.h); slot('W' + m.p); if (a && i < 1) { slot('Wd' + m.p); add('haul', rot(a, a.a, -14, SPOUT.y, um), a.a, { f: h.f }) } }
+   else if (s[2] === 'to_ramp' && b) { const a0 = hPos(h, s[0]) || b.ramp, p = lerp(a0, b.ramp, frac(s, t)); add('haulL', p, p.a, { f: h.f }) }
+   else if ((s[2] === 'wait_tr' || s[2] === 'tip') && b) { const a = ang(b.pad, b.lane), inw = Math.sign(b.x - b.ramp.x) || 1;
+    if (s[2] === 'tip') add('haulL', rot(b.pad, a, 0, 4.2 * (L.V ? 1 : -b.sd), um), a, { f: h.f });
+    else { const i = slot('r' + m.p); if (i < 3) add('haulL', { x: b.ramp.x + inw * 6 * um, y: b.ramp.y + (i - 1) * 3.8 * um }, inw > 0 ? Math.PI : 0, { f: h.f, tag: 'r' + m.p }) } }
+   else if (s[2] === 'to_harv' && b) { const p = m.to >= 0 && m.to !== m.p ? along(m.p, m.to, frac(s, t)) : lerp(b.ramp, hPos(h, s[1]) || b.ramp, frac(s, t)); add('haul', p, p.a, { f: h.f }) }
+   else if (s[2] === 'move' && m.p >= 0 && m.to >= 0) { const p = along(m.p, m.to, frac(s, t)); add('haul', p, p.a, { f: h.f }) } });
+  // harvester (digambar terakhir, di atas haul-out)
+  r.units.hv.forEach((h, i) => { let p = hp[i]; const s = find(h.segs, t);
+   if (!p) { if (!s || (s[3]?.p ?? -1) >= 0) return; const j = slot('park'); if (j >= 3) return; p = { ...parkH(j, um), a: -Math.PI / 2 } }
+   add('harvester', p, p.a || 0, { f: h.f, h: i, st: s ? s[2] : 'idle' }) });
+  cx.save(); cx.shadowColor = 'rgba(0,0,0,.35)'; cx.shadowBlur = 3 * dp; cx.shadowOffsetX = 2 * dp; cx.shadowOffsetY = 2.5 * dp;
+  drawQ.forEach(q => {
+   if (q.n === 'harvester') { cx.shadowColor = 'transparent'; cx.fillStyle = C('--f' + (q.f % 8 + 1)); cx.globalAlpha = .22; cx.beginPath(); cx.ellipse(q.x, q.y, 8.5 * um, 5.5 * um, q.a, 0, 7); cx.fill(); cx.globalAlpha = 1; cx.shadowColor = 'rgba(0,0,0,.35)' }
+   spr(q.n, q.x, q.y, q.a, um, q.st === 'off' || q.st === 'idle' ? .6 : 1);
+  });
+  cx.restore();
+  // ---- lapisan layar: cincin status, label, lencana antrean ----
+  cx.setTransform(dp, 0, 0, dp, 0, 0);
+  const pulse = .5 + .5 * Math.sin(performance.now() / 260);
+  drawQ.filter(q => q.n === 'harvester').forEach(q => { const s = toS(q);
+   if (q.st === 'wait_ho' || q.st === 'wait_tr' || q.st === 'quota') { cx.strokeStyle = C(ST[q.st][1]); cx.lineWidth = 2; cx.globalAlpha = .5 + .5 * pulse; cx.beginPath(); cx.arc(s.x, s.y, (2.6 + .6 * pulse) * UM() * Z + 2, 0, 7); cx.stroke(); cx.globalAlpha = 1 }
+   hits.push({ hv: 1, x: s.x, y: s.y, r: 16, html: '<b>Harvester H' + (q.h + 1) + ' · Front ' + (q.f + 1) + '</b>' + ST[q.st || 'idle'][0] + (grp && Object.keys(grp).find(p => grp[p].includes(q.h)) != null ? ' · paddock ' + esc(r.pad[+Object.keys(grp).find(p => grp[p].includes(q.h))].nama) : '') }) });
+  // label paddock (+ harvester yang sedang di sana); label tidak saling menimpa
+  const pr = [];
+  const rng = ids => { const o = []; ids.forEach(i => { const l = o[o.length - 1]; if (l && i === l[1] + 1) l[1] = i; else o.push([i, i]) }); return o.map(([a, b]) => 'H' + (a + 1) + (b > a ? (b > a + 1 ? '–' : ', ') + 'H' + (b + 1) : '')).join(', ') };
+  L.B.forEach(b => { const up = L.V || b.sd < 0, f = prog(b, t), s = toS({ x: b.x, y: up ? b.y - b.h / 2 : b.y + b.h / 2 }), y = s.y + (up ? -16 : 16);
+   const lb = b.p.nama + ' · ' + nf(b.p.jarak, 1) + ' km' + (f >= .999 ? '  ✓' : f > 0 ? '  ' + Math.round(f * 100) + '%' : ''), ids = (grp[b.p.i] || []).slice().sort((a, c) => a - c);
+   const sub = ids.length ? rng(ids) : '', ph = 22 + (sub ? 14 : 0); cx.font = '700 11px Arial'; let pw = cx.measureText(lb).width + 12; cx.font = '600 10px Arial'; if (sub) pw = Math.max(pw, cx.measureText(sub).width + 22);
+   let py = y + (sub ? (up ? -7 : 7) : 0); for (let k = 0; k < 4 && !fits(pr, s.x, py, pw, ph); k++) py += (up ? -1 : 1) * (ph + 4); pr.push({ x: s.x, y: py, w: pw, h: ph });
+   pill(s.x, py, lb, { bar: f, b: 1, sub, subDot: sub ? C('--f' + (r.units.hv[ids[0]].f % 8 + 1)) : '' });
+   hits.push({ x: toS(b).x, y: toS(b).y, w: b.w * Z / 2, h: b.h * Z / 2, html: '<b>Paddock ' + esc(b.p.nama) + '</b>' + nf(f * 100) + '% · ' + nf(f * b.p.ton) + ' / ' + nf(b.p.ton) + ' t<br>' + nf(b.p.luas, 1) + ' ha · ' + nf(b.p.rows) + ' juring · efisiensi putar ' + nf(b.p.eff * 100) + '%<br>Mulai ' + (b.p.start != null ? when(b.p.start, 1) : '–') + ' · selesai ' + (b.p.end != null ? when(b.p.end, 1) : '–') }) });
+  // label harvester (hindari tumpang tindih)
+  // label harvester: zoom dekat = per unit; tampilan penuh = satu label per paddock ("H4–H6")
+  if (Z >= 1.5) { const lab = []; drawQ.filter(q => q.n === 'harvester').forEach(q => { const s = toS(q), x = s.x + 14, y = s.y - 14; if (lab.some(o => Math.abs(o.x - x) < 34 && Math.abs(o.y - y) < 16)) return; lab.push({ x, y }); pill(x + 12, y, 'H' + (q.h + 1), { dot: C('--f' + (q.f % 8 + 1)), fs: 10.5 }) }) }
+  else { drawQ.filter(q => q.n === 'harvester' && q.st === 'move').forEach(q => { const s = toS(q); pill(s.x + 26, s.y - 12, 'H' + (q.h + 1), { dot: C('--f' + (q.f % 8 + 1)), fs: 10.5 }) }) }
+  // lencana antrean: "+N" bila unit menunggu lebih banyak dari yang digambar
+  const badge = (key, shown, p, txt) => { const n = cnt[key] || 0; if (n > shown) { const s = toS(p); pill(s.x, s.y, '+' + (n - shown), { bg: C('--head'), fg: '#fff', fs: 10.5, b: 1 }); hits.push({ x: s.x, y: s.y, r: 14, html: '<b>' + n + ' ' + txt + '</b>' }) } };
+  L.B.forEach((b, i) => { const inw = Math.sign(b.x - b.ramp.x) || 1, a = ang(b.lj, b.lane); badge('r' + i, 3, { x: b.ramp.x + inw * 6 * UM(), y: b.ramp.y + 2 * 3.8 * UM() + 6 }, 'haul-out menunggu truk di titik bongkar ' + esc(b.p.nama)); badge('k' + i, 3, rot(b.lane, a, -6 / UM() - 3 * 11.5, 0, UM()), 'truk di titik bongkar ' + esc(b.p.nama) + ' (dimuat / menunggu)') });
+  L.B.forEach((b, i) => badge('W' + i, cnt['Wd' + i] || 0, { x: b.x - b.w / 2 + 16 / Z, y: b.y - b.h / 2 + 11 / Z }, 'haul-out kosong menunggu giliran di harvester (paddock ' + esc(b.p.nama) + ')'));
+  badge('park', 3, parkH(3, UM()), 'harvester cadangan (tidak kebagian paddock)');
+  badge('mill', 6, parkT(3, UM(), 1), 'truk di pabrik (bongkar / menunggu dikirim)');
+  const ms = toS({ x: M.x, y: M.y - 126 * mk / 3 - 12 }); pill(ms.x, ms.y, 'Pabrik', { b: 1 });
+  L.rt.forEach((nm, li) => { const b = L.B.find(b => b.li === li); if (b && L.rt.length > 1) { const s = toS(L.V ? { x: b.lj.x + 2, y: b.lj.y + 22 } : { x: b.lj.x + 4, y: b.lj.y }); cx.font = '700 10.5px Arial'; cx.fillStyle = C('--mute'); cx.textAlign = 'left'; cx.fillText('RUTE ' + nm, s.x + 6, s.y - 9) } });
+  if (!inWin) { cx.fillStyle = D ? 'rgba(0,0,10,.35)' : 'rgba(15,25,60,.22)'; cx.fillRect(0, 0, cw, ch); pill(cw - 70, 18, '☾ Di luar jam kerja', { b: 1 }) }
+  cx.textAlign = 'center';
   $('clock').textContent = when(t); $('tSl').value = Math.round(t / Math.max(r.end, 1) * 1000); gcur(t);
  }
- function size() { if (r) { const n = new Set(r.pad.map(p => p.rute)).size; cv.style.height = Math.max(innerWidth < 820 ? 320 : 380, Math.min(900, n * 210)) + 'px' } const b = cv.getBoundingClientRect(); cw = b.width; ch = b.height; cv.width = Math.round(cw * devicePixelRatio); cv.height = Math.round(ch * devicePixelRatio); if (r) { L = layout(); draw() } }
+ function fit() { Z = 1; VX = 0; VY = 0 }
+ function clampView() { Z = Math.min(6, Math.max(1, Z)); const m = Z > 1.01 ? 60 : 0; VX = Math.min(Math.max(-m, VX), cw - cw / Z + m); VY = Math.min(Math.max(-m, VY), ch - ch / Z + m); cv.style.touchAction = Z > 1.01 ? 'none' : 'pan-y'; cv.style.cursor = Z > 1.01 ? 'grab' : 'default' }
+ function zoomTo(f, wx, wy) { Z *= f; clampView(); VX = wx - cw / 2 / Z; VY = wy - ch / 2 / Z; clampView(); draw() }
+ function zoomAt(f, sx, sy) { const wx = VX + sx / Z, wy = VY + sy / Z; Z *= f; clampView(); VX = wx - sx / Z; VY = wy - sy / Z; clampView(); draw() }
+ function size() { if (r) { const n = new Set(r.pad.map(p => p.rute)).size, w = cv.getBoundingClientRect().width; cv.style.height = (w < 640 && n <= 3 ? Math.max(560, Math.min(960, 260 + r.pad.length * 70)) : Math.max(innerWidth < 820 ? 380 : 520, Math.min(1000, n * 280))) + 'px' } const b = cv.getBoundingClientRect(); cw = b.width; ch = b.height; cv.width = Math.round(cw * DPR()); cv.height = Math.round(ch * DPR()); if (r) { L = layout(); fit(); clampView(); draw() } }
  function loop(ts) { if (!play) return; const dt = Math.min(.1, (ts - (last || ts)) / 1000); last = ts; t += dt * +$('spd').value; if (t >= r.end) { t = r.end; setPlay(false) } draw(); if (play) raf = requestAnimationFrame(loop) }
  function setPlay(v) { play = v; last = 0; const b = $('bPlay'); b.querySelector('span').textContent = v ? 'Jeda' : 'Putar'; b.querySelector('path').setAttribute('d', v ? 'M7 4h4v16H7zM14 4h4v16h-4z' : 'M7 4l13 8-13 8z'); if (v) { if (t >= r.end) t = 0; raf = requestAnimationFrame(loop) } else cancelAnimationFrame(raf) }
  $('bPlay').onclick = () => r && setPlay(!play);
  $('tSl').oninput = e => { if (!r) return; t = e.target.value / 1000 * r.end; draw() };
- new ResizeObserver(() => size()).observe(cv);
- matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => { cols = {}; draw() });
- cv.onmousemove = e => { if (!L) return; const bb = cv.getBoundingClientRect(), x = e.clientX - bb.left, y = e.clientY - bb.top, b = L.B.find(b => Math.abs(x - b.x) <= b.w / 2 && Math.abs(y - b.y) <= b.h / 2);
-  if (!b) return hideTip(); const f = prog(b, t), p = b.p; showTip(e, '<b>Paddock ' + esc(p.nama) + '</b>' + nf(f * 100) + '% · ' + nf(f * p.ton) + ' / ' + nf(p.ton) + ' t<br>' + nf(p.luas, 1) + ' ha · ' + nf(p.rows) + ' juring · efisiensi putar ' + nf(p.eff * 100) + '%<br>Mulai ' + (p.start != null ? when(p.start, 1) : '–') + ' · selesai ' + (p.end != null ? when(p.end, 1) : '–')) };
+ $('zIn').onclick = () => zoomTo(1.6, VX + cw / 2 / Z, VY + ch / 2 / Z); $('zOut').onclick = () => zoomAt(1 / 1.5, cw / 2, ch / 2); $('zFit').onclick = () => { fit(); clampView(); draw() };
+ cv.addEventListener('wheel', e => { if (!r || !(e.ctrlKey || e.metaKey || Z > 1.01)) return; e.preventDefault(); const b = cv.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * .0015), e.clientX - b.left, e.clientY - b.top) }, { passive: false });
+ let drag = null;
+ cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, vx: VX, vy: VY, mv: 0 }; if (Z > 1.01) { cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing' } });
+ cv.addEventListener('pointermove', e => { if (drag && Z > 1.01) { drag.mv = Math.max(drag.mv, Math.hypot(e.clientX - drag.x, e.clientY - drag.y)); VX = drag.vx - (e.clientX - drag.x) / Z; VY = drag.vy - (e.clientY - drag.y) / Z; clampView(); draw(); return }
+  const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, h = hits.find(o => o.r ? Math.hypot(o.x - x, o.y - y) <= o.r : Math.abs(o.x - x) <= o.w && Math.abs(o.y - y) <= o.h);
+  h ? showTip(e, h.html) : hideTip() });
+ const up = e => { if (!drag) return; const click = drag.mv < 5 && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5; drag = null; clampView();
+  if (click && L && e.type === 'pointerup') { const bb = cv.getBoundingClientRect(), x = VX + (e.clientX - bb.left) / Z, y = VY + (e.clientY - bb.top) / Z, b = L.B.find(b => Math.abs(x - b.x) <= b.w / 2 + 6 && Math.abs(y - b.y) <= b.h / 2 + 6);
+   if (b) { const z = Math.min(6, Math.max(Z * 1.6, Math.min(cw / (b.w + 160), ch / (b.h + 140)))); zoomTo(z / Z, b.x, b.y) } } };
+ cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
  cv.onmouseleave = hideTip;
+ new ResizeObserver(() => size()).observe(cv);
+ matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => { cols = {}; pats = null; draw() });
+ SHEET.onload = () => draw();
  return {
-  load(res) { const keep = r && t <= res.end ? t : 0; r = res; t = keep; size(); if (!cw) return;
-   $('mlg').innerHTML = [...Array(Math.min(num(G.front), 8)).keys()].map(i => '<span><i style="background:var(--f' + (i + 1) + ');border:1.5px solid var(--ink)"></i>Harvester front ' + (i + 1) + '</span>').join('') + '<span><i style="background:var(--f1);border:1.5px solid var(--ink);width:8px;height:8px"></i>Haul-out berisi (kotak putih = kosong)</span><span><i style="background:var(--ink);width:14px;height:8px"></i>Truk berisi (putih = kosong)</span><span><i style="background:var(--fieldcut)"></i>Sudah dipanen</span><span><i style="border:3px solid var(--s-who);border-radius:50%;background:none"></i>Menunggu haul-out</span><span><i style="border:3px solid var(--s-wtr);border-radius:50%;background:none"></i>Menunggu truk</span>' },
+  load(res) { const keep = r && t <= res.end ? t : 0; r = res; t = keep; gCache.clear(); size(); if (!cw) return;
+   const ic = (n, w) => { const f = SPR[n], s = w / f[2]; return '<i class="si" style="width:' + w + 'px;height:' + Math.round(f[3] * s) + 'px;background:url(panen-sprites.webp?v=1) ' + (-f[0] * s) + 'px ' + (-f[1] * s) + 'px/' + 561 * s + 'px ' + 272 * s + 'px"></i>' };
+   $('mlg').innerHTML = '<span>' + ic('harvester', 40) + 'Harvester</span><span>' + ic('haulL', 34) + 'Haul-out isi</span><span>' + ic('haul', 34) + 'Haul-out kosong</span><span>' + ic('truckL', 30) + 'Truk isi</span><span>' + ic('truck', 30) + 'Truk kosong</span>' +
+    [...Array(Math.min(num(G.front), 8)).keys()].map(i => '<span><i style="background:var(--f' + (i + 1) + ');border-radius:50%"></i>Front ' + (i + 1) + '</span>').join('') +
+    '<span><i style="background:var(--fieldcut)"></i>Sudah dipanen</span><span><i style="border:2.5px solid var(--s-who);border-radius:50%;background:none"></i>Menunggu haul-out</span><span><i style="border:2.5px solid var(--s-wtr);border-radius:50%;background:none"></i>Menunggu truk</span><span><i style="background:var(--head);border-radius:6px;width:18px"></i>+N = unit menunggu lainnya</span>' },
   seek(x) { if (!r) return; t = Math.max(0, Math.min(r.end, x)); draw(); $('map').scrollIntoView({ behavior: 'smooth', block: 'center' }) }
  };
 })();

@@ -64,7 +64,11 @@ table{border-collapse:collapse;width:100%}
 .note{border-left:4px solid var(--s-wtr);background:var(--soft);padding:9px 12px;border-radius:8px;font-size:13px;margin-bottom:10px}
 .note.ok{border-color:var(--s-cut)}.note.who{border-color:var(--s-who)}.note.q{border-color:var(--s-quota)}
 .mapw{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--soft)}
-#map{display:block;width:100%;height:440px;touch-action:pan-y}
+#map{display:block;width:100%;height:520px;touch-action:pan-y}
+.mz{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;gap:4px}
+.mz button{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:700 16px Arial,sans-serif;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.mz button:hover{border-color:var(--head)}
+.lg .si{display:inline-block;border-radius:0;background-repeat:no-repeat;vertical-align:middle;margin-right:6px}
 .ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
 .ctl input[type=range]{flex:1 1 240px;accent-color:var(--head)}
 .ctl select{height:30px;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink);padding:0 6px;font:12px Arial,sans-serif}
@@ -90,6 +94,7 @@ table{border-collapse:collapse;width:100%}
 .mc{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .prog{height:6px;background:var(--soft);border-radius:4px;overflow:hidden;flex:1 1 160px}.prog i{display:block;height:100%;background:var(--head);width:0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:640px){.mz{left:auto;top:auto;right:10px;bottom:10px}}
 @media(max-width:820px){.two{grid-template-columns:1fr}#map{height:360px}.bar h1 small{display:none}}
 </style>
 </head>
@@ -163,8 +168,8 @@ table{border-collapse:collapse;width:100%}
   <div class="kpis" id="kpis"></div>
   <div class="note" id="note"></div>
   <div class="card">
-   <h2>Peta simulasi <small>skematik: jarak dari pabrik sesuai input, posisi antar rute perkiraan</small></h2>
-   <div class="mapw"><canvas id="map" aria-label="Peta animasi posisi harvester, haul-out, dan truk"></canvas></div>
+   <h2>Peta simulasi <small>skematik · klik paddock untuk memperbesar, seret untuk geser, ⤢ untuk kembali</small></h2>
+   <div class="mapw"><canvas id="map" aria-label="Peta animasi posisi harvester, haul-out, dan truk"></canvas><div class="mz"><button id="zIn" title="Perbesar">+</button><button id="zOut" title="Perkecil">−</button><button id="zFit" title="Tampilkan semua">⤢</button></div></div>
    <div class="ctl">
     <button class="tb pri" id="bPlay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span>Putar</span></button>
     <select id="spd" title="Kecepatan putar"><option value="2">1 detik = 2 menit</option><option value="10" selected>1 detik = 10 menit</option><option value="30">1 detik = 30 menit</option><option value="90">1 detik = 1,5 jam</option></select>
@@ -196,6 +201,6 @@ table{border-collapse:collapse;width:100%}
  </div>
 </div>
 <div class="tip" id="tip" hidden></div>
-<script type="module" src="panen.js?v=1"></script>
+<script type="module" src="panen.js?v=2"></script>
 </body>
 </html>
