@@ -6,7 +6,7 @@ import {loadUnits,unitsOf,getUnit} from "./unit.js";
 
 const $=id=>document.getElementById(id);
 let db;
-const mods={},MV={'export-excel':20};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
+const mods={},MV={'export-excel':22,summary:22,costing:22,audit:22};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
 let me=null,cur={id:null,status:'open',mode:'plan'},master=null,ops=null,padFail=false,opsFail=false,luasRO=true,sel=-1;
 const MAXR=100;
 const isR=(...r)=>r.includes(me.role)||me.role==='admin';
@@ -143,8 +143,13 @@ function calcUK(){
 document.getElementById('uk').addEventListener('input',calcUK);
 
 /* ---------- material: banyak material per baris, diisi lewat pop-up ---------- */
-// data per baris: [{mat,sat,dosis,keb,real}] disimpan di rows[i].mats; kolom lama vnik/vnama/vest/vhk tetap diisi (teks bertumpuk) untuk modul lain
+// data per baris: [{mat,sat,dosis,keb,real, rmat,rsat, x}] disimpan di rows[i].mats; kolom lama vnik/vnama/vest/vhk tetap diisi (teks bertumpuk) untuk modul lain
+//   mat/sat/dosis/keb = RENCANA;  real = jumlah terpakai
+//   rmat/rsat         = material/satuan AKTUAL bila berbeda dari rencana (kosong = sama dengan rencana)
+//   x=true            = material DI LUAR RENCANA (hanya punya realisasi: rmat, rsat, real)
 const SATS=['','L','ml','Kg','gr','Unit'];
+const ME=()=>({mat:'',sat:'',dosis:'',keb:'',real:'',rmat:'',rsat:'',x:false});
+const mSame=(a,b)=>String(a||'').trim().toLowerCase()===String(b||'').trim().toLowerCase();
 const nf=s=>{const x=parseFloat(String(s==null?'':s).replace(',','.'));return isFinite(x)?x:null};
 const nTxt=x=>x==null||x===''?'':String(Math.round(x*1000)/1000).replace('.',',');
 function matsFrom(r){
@@ -164,19 +169,29 @@ function matsOut(ms){
 }
 function setMats(u,ms){
  u.dataset.mats=JSON.stringify(ms);
- const c=u.querySelectorAll('td.mc'),L=f=>ms.map(m=>{const x=f(m);return x===''?'\u00a0':x}).join('\n');
- c[0].textContent=ms.length?L(m=>m.dosis):'';
- c[1].textContent=ms.length?L(m=>m.mat):'';
- c[2].textContent=ms.length?L(m=>withSat(m.keb,m.sat)):'';
- c[3].textContent=ms.some(m=>String(m.real).trim())?L(m=>withSat(m.real,m.sat)):'';
- c[3].classList.toggle('can',ms.length>0);
+ const c=u.querySelectorAll('td.mc'),col=[[],[],[],[]];let anyR=false;
+ ms.forEach(m=>{
+  // nama pengganti ditaruh di kolom Material (lebar) agar kolom Realisasi tetap angka & baris tetap sejajar:
+  //   "↳ Urea" = pengganti material di atasnya, "+ Dolomit" = material tambahan di luar rencana
+  const alt=!m.x&&m.rmat&&!mSame(m.rmat,m.mat),hasR=String(m.real||'').trim()!==''||!!m.rmat;if(hasR)anyR=true;
+  const r=hasR?(withSat(m.real,m.rsat||m.sat)||'\u2013'):'',L=(a,b,c2,d)=>{col[0].push(a);col[1].push(b);col[2].push(c2);col[3].push(d)};
+  if(m.x){L('','+ '+(m.rmat||'?'),'',r);return}
+  L(m.dosis,m.mat,withSat(m.keb,m.sat),alt?'':r);
+  if(alt)L('','\u21b3 '+m.rmat,'',r);
+ });
+ const tx=a=>a.map(x=>x===''||x==null?'\u00a0':x).join('\n');
+ c[0].textContent=ms.length?tx(col[0]):'';
+ c[1].textContent=ms.length?tx(col[1]):'';
+ c[2].textContent=ms.length?tx(col[2]):'';
+ c[3].textContent=anyR?tx(col[3]):'';
+ c[3].classList.toggle('can',ms.some(m=>!m.x));
 }
 const openOf=i=>{const tr=opRows()[i];return tr?nf(tr.querySelector('.open').value):null};
 // Total Kebutuhan = Dosis x Target Open (luas) baris itu
 function recalcMats(){
  ukRows().forEach((u,i)=>{
   const ms=getMats(u);if(!ms.length)return;const o=openOf(i);let ch=false;
-  ms.forEach(m=>{const d=nf(m.dosis),k=d!=null&&o!=null?nTxt(d*o):'';if(k!==m.keb){m.keb=k;ch=true}});
+  ms.forEach(m=>{if(m.x)return;const d=nf(m.dosis),k=d!=null&&o!=null?nTxt(d*o):'';if(k!==m.keb){m.keb=k;ch=true}});
   if(ch)setMats(u,ms);
  });
 }
@@ -185,10 +200,10 @@ function matCalc(){
  recalcMats();
  const g=new Map();
  ukRows().forEach(u=>getMats(u).forEach(m=>{
-  const name=String(m.mat||'').trim();if(!name)return;
-  const key=name.toLowerCase()+'|'+m.sat;
-  if(!g.has(key))g.set(key,{name:name,sat:m.sat,keb:0,real:0,hasR:false});
-  const x=g.get(key);x.keb+=nf(m.keb)||0;const rv=nf(m.real);if(rv!=null){x.real+=rv;x.hasR=true}
+  const at=(nm,sat)=>{const name=String(nm||'').trim();if(!name)return null;const key=name.toLowerCase()+'|'+(sat||'');
+   if(!g.has(key))g.set(key,{name:name,sat:sat||'',keb:0,real:0,hasR:false});return g.get(key)};
+  if(!m.x){const p=at(m.mat,m.sat);if(p)p.keb+=nf(m.keb)||0}
+  const rv=nf(m.real);if(rv!=null){const q=at(m.rmat||m.mat,m.rsat||m.sat);if(q){q.real+=rv;q.hasR=true}}
  }));
  const a=[...g.values()];
  $('u_vnama').textContent=a.map(x=>x.name).join('\n');
@@ -200,8 +215,8 @@ let mCur=null;   // {i, kind:'plan'|'real', list:[...]}
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function mOpen(i,kind){
  const u=ukRows()[i],tr=opRows()[i];if(!u||!tr)return;
- const list=getMats(u);
- if(kind==='plan'&&!list.length)list.push({mat:'',sat:'',dosis:'',keb:'',real:''});
+ const list=getMats(u).map(m=>Object.assign(ME(),m));
+ if(kind==='plan'&&!list.some(m=>!m.x))list.unshift(ME());
  mCur={i:i,kind:kind,list:list};
  const q=s=>tr.querySelector(s).value.trim(),o=openOf(i);
  $('mKind').textContent=kind==='plan'?'Rencana Material':'Realisasi Material';
@@ -209,9 +224,10 @@ function mOpen(i,kind){
  $('mSub').textContent=[q('[data-k=code]'),q('[data-k=paddock]')&&'Paddock '+q('[data-k=paddock]'),'Target Open '+(o!=null?nTxt(o):'\u2013'),u.querySelector('.uk2').value].filter(Boolean).join(' \u00b7 ');
  document.querySelector('.mbox').classList.toggle('real',kind==='real');
  // daftar nama material yang sudah dipakai di WO ini (untuk saran ketik)
- const names=new Set();ukRows().forEach(x=>getMats(x).forEach(m=>{if(m.mat)names.add(m.mat)}));
+ const names=new Set();ukRows().forEach(x=>getMats(x).forEach(m=>{if(m.mat)names.add(m.mat);if(m.rmat)names.add(m.rmat)}));
  $('dlMat').innerHTML=[...names].sort().map(n=>'<option value="'+esc(n)+'">').join('');
- fillCopy('m',i,kind,u=>getMats(u).filter(m=>m.mat||m.dosis),'material');
+ fillCopy('m',i,kind,u=>getMats(u).filter(m=>!m.x&&(m.mat||m.dosis)),'material');
+ $('mAdd').textContent=kind==='plan'?'+ Tambah Material':'+ Tambah Material di Luar Rencana';
  mDraw();$('mdlg').hidden=false;
  const f=$('mTab').querySelector('input:not([readonly])');if(f)f.focus();
 }
@@ -219,47 +235,62 @@ function mDraw(){
  const {kind,list}=mCur,o=openOf(mCur.i),th=$('mTab').tHead,tb=$('mTab').tBodies[0];
  const plan=kind==='plan';
  th.innerHTML=plan?'<tr><th>Material</th><th style="width:78px">Satuan</th><th style="width:90px">Dosis / ha</th><th style="width:110px">Total Kebutuhan</th><th style="width:30px"></th></tr>'
-  :'<tr><th>Material</th><th style="width:110px">Kebutuhan</th><th style="width:130px">Realisasi</th></tr>';
+  :'<tr><th style="width:170px">Rencana</th><th>Material Aktual</th><th style="width:84px">Satuan</th><th style="width:110px">Realisasi</th><th style="width:30px"></th></tr>';
  tb.innerHTML='';
+ let shown=0;
+ const satSel=(f,val)=>'<td><select data-f="'+f+'">'+SATS.map(x=>'<option'+(x===(val||'')?' selected':'')+' value="'+x+'">'+(x||'–')+'</option>').join('')+'</select></td>';
  list.forEach((m,k)=>{
+  if(plan&&m.x)return;
+  shown++;
   const tr=document.createElement('tr');
   if(plan){
-   tr.innerHTML='<td><input data-f="mat" list="dlMat" placeholder="Nama material" value="'+esc(m.mat)+'"></td>'+
-    '<td><select data-f="sat">'+SATS.map(s=>'<option'+(s===m.sat?' selected':'')+' value="'+s+'">'+(s||'\u2013')+'</option>').join('')+'</select></td>'+
+   tr.innerHTML='<td><input data-f="mat" list="dlMat" placeholder="Nama material" value="'+esc(m.mat)+'"></td>'+satSel('sat',m.sat)+
     '<td><input data-f="dosis" class="num" inputmode="decimal" placeholder="0" value="'+esc(m.dosis)+'"></td>'+
     '<td><input class="num keb" readonly tabindex="-1"></td>'+
     '<td><button type="button" class="del" title="Hapus material">&times;</button></td>';
    const upd=()=>{const d=nf(m.dosis);tr.querySelector('.keb').value=d!=null&&o!=null?withSat(nTxt(d*o),m.sat):''};
-   tr.querySelectorAll('[data-f]').forEach(e=>e.addEventListener('input',()=>{m[e.dataset.f]=e.value;upd()}));
-   tr.querySelector('.del').onclick=()=>{list.splice(k,1);mDraw()};
+   tr.querySelectorAll('[data-f]').forEach(e=>e.addEventListener(e.tagName==='SELECT'?'change':'input',()=>{m[e.dataset.f]=e.value;upd()}));
+   tr.querySelector('.del').onclick=()=>{
+    if((String(m.real||'').trim()||m.rmat)&&!confirm('Material ini sudah punya realisasi. Hapus beserta realisasinya?'))return;
+    list.splice(k,1);mDraw();
+   };
    upd();
   }else{
-   tr.innerHTML='<td class="ro"><b>'+esc(m.mat||'(tanpa nama)')+'</b></td><td class="ro">'+esc(withSat(m.keb,m.sat)||'\u2013')+'</td>'+
-    '<td><input data-f="real" class="num" inputmode="decimal" placeholder="'+esc(m.sat||'0')+'" value="'+esc(m.real)+'"></td>';
-   tr.querySelector('input').addEventListener('input',e=>{m.real=e.target.value});
+   const lab=m.x?'<i>Di luar rencana</i>':'<b>'+esc(m.mat||'(tanpa nama)')+'</b><br><span class="msub">Kebutuhan '+esc(withSat(m.keb,m.sat)||'–')+'</span>';
+   tr.innerHTML='<td class="ro">'+lab+'</td>'+
+    '<td><input data-f="rmat" list="dlMat" autocomplete="off" placeholder="'+esc(m.x?'Nama material':(m.mat||'Nama material'))+'" value="'+esc(m.rmat)+'"></td>'+
+    satSel('rsat',m.rsat||m.sat)+
+    '<td><input data-f="real" class="num" inputmode="decimal" placeholder="0" value="'+esc(m.real)+'"></td>'+
+    '<td>'+(m.x?'<button type="button" class="del" title="Hapus material">&times;</button>':'')+'</td>';
+   const nm=tr.querySelector('[data-f=rmat]'),mark=()=>{const v=nm.value.trim(),alt=!m.x&&v&&!mSame(v,m.mat);nm.classList.toggle('alt',!!alt);nm.title=alt?'Material diganti dari rencana ('+(m.mat||'-')+')':''};
+   tr.querySelectorAll('input[data-f]').forEach(e=>e.addEventListener('input',()=>{m[e.dataset.f]=e.value;if(e===nm)mark()}));
+   tr.querySelector('select').addEventListener('change',e=>{m.rsat=e.target.value});
+   const del=tr.querySelector('.del');if(del)del.onclick=()=>{list.splice(k,1);mDraw()};
+   mark();
   }
   tb.appendChild(tr);
  });
- $('mTab').hidden=!list.length;
- $('mEmpty').hidden=!!list.length;
- $('mEmpty').textContent=plan?'Belum ada material. Klik "+ Tambah Material".':'Belum ada rencana material di baris ini. Isi Rencana terlebih dahulu.';
+ $('mTab').hidden=!shown;
+ $('mEmpty').hidden=!!shown;
+ $('mEmpty').textContent=plan?'Belum ada material. Klik "+ Tambah Material".':'Belum ada rencana material di baris ini. Jika ada material yang dipakai, klik "+ Tambah Material di Luar Rencana".';
  const n=$('mNote');n.classList.toggle('warn2',plan&&o==null);
- n.textContent=plan?(o==null?'Target Open baris ini belum diisi, jadi Total Kebutuhan belum bisa dihitung.':'Total Kebutuhan = Dosis/ha \u00d7 Target Open ('+nTxt(o)+').'):'Isi jumlah material yang benar-benar terpakai di lapangan.';
- $('mOk').disabled=!plan&&!list.length;
+ n.textContent=plan?(o==null?'Target Open baris ini belum diisi, jadi Total Kebutuhan belum bisa dihitung.':'Total Kebutuhan = Dosis/ha × Target Open ('+nTxt(o)+').')
+  :'Isi jumlah material yang benar-benar terpakai. Kolom "Material Aktual" yang dikosongkan dianggap sama dengan rencana. Jika material diganti, ketik/pilih material pengganti beserta satuannya. Material yang tidak ada di rencana: klik "+ Tambah Material di Luar Rencana".';
+ $('mOk').disabled=false;
 }
 function mClose(){$('mdlg').hidden=true;mCur=null}
-$('mAdd').onclick=()=>{mCur.list.push({mat:'',sat:'',dosis:'',keb:'',real:''});mDraw();const ins=$('mTab').querySelectorAll('input[data-f=mat]');if(ins.length)ins[ins.length-1].focus()};
+$('mAdd').onclick=()=>{const x=mCur.kind==='real';mCur.list.push(Object.assign(ME(),{x:x}));mDraw();const rows=$('mTab').tBodies[0].rows,l=rows[rows.length-1],f=l&&l.querySelector('input:not([readonly])');if(f)f.focus()};
 $('mCopyBtn').onclick=()=>{
  if(!mCur||mCur.kind!=='plan')return;
  const u=ukRows()[+$('mCopySel').value];if(!u)return;
  const list=mCur.list;
- for(let k=list.length-1;k>=0;k--)if(!String(list[k].mat||'').trim()&&!String(list[k].dosis||'').trim())list.splice(k,1);
+ for(let k=list.length-1;k>=0;k--)if(!list[k].x&&!String(list[k].mat||'').trim()&&!String(list[k].dosis||'').trim())list.splice(k,1);
  const key=m=>String(m.mat||'').trim().toLowerCase()+'|'+(m.sat||'');
- const have=new Set(list.map(key));let add=0,skip=0;
- getMats(u).filter(m=>m.mat||m.dosis).forEach(m=>{
-  const c={mat:m.mat,sat:m.sat||'',dosis:m.dosis||'',keb:'',real:''};
+ const have=new Set(list.filter(m=>!m.x).map(key));let add=0,skip=0;
+ getMats(u).filter(m=>!m.x&&(m.mat||m.dosis)).forEach(m=>{
+  const c=Object.assign(ME(),{mat:m.mat,sat:m.sat||'',dosis:m.dosis||''});
   if(have.has(key(c))){skip++;return}
-  have.add(key(c));list.push(c);add++;
+  have.add(key(c));const xi=list.findIndex(z=>z.x);list.splice(xi<0?list.length:xi,0,c);add++;
  });
  mDraw();
  $('mCopyMsg').textContent=add+' material disalin'+(skip?', '+skip+' dilewati (sudah ada)':'')+'. Cek Dosis lalu Simpan.';
@@ -269,15 +300,28 @@ $('mdlg').addEventListener('mousedown',e=>{if(e.target===$('mdlg'))mClose()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mCur)mClose()});
 $('mOk').onclick=()=>{
  const u=ukRows()[mCur.i];if(!u)return mClose();
- const ms=mCur.list.map(m=>({mat:String(m.mat||'').trim(),sat:m.sat||'',dosis:String(m.dosis||'').trim(),keb:m.keb||'',real:String(m.real||'').trim()}))
-  .filter(m=>m.mat||m.dosis||m.real);
- setMats(u,ms);mClose();calcUK();
+ const t=s=>String(s==null?'':s).trim();let out=[];
+ if(mCur.kind==='plan'){
+  out=mCur.list.filter(m=>!m.x).map(m=>Object.assign(ME(),m,{mat:t(m.mat),sat:m.sat||'',dosis:t(m.dosis),keb:m.keb||'',real:t(m.real),rmat:t(m.rmat),rsat:m.rsat||'',x:false}))
+   .filter(m=>m.mat||m.dosis||m.real||m.rmat).concat(mCur.list.filter(m=>m.x));
+ }else{
+  for(const m of mCur.list){
+   const n=Object.assign(ME(),m,{rmat:t(m.rmat),rsat:m.rsat||'',real:t(m.real)});
+   if(!m.x){if(mSame(n.rmat,n.mat))n.rmat='';if(n.rsat===n.sat)n.rsat='';if(!n.rmat&&!n.real)n.rsat='';out.push(n);continue}
+   if(!n.rmat&&!n.real)continue;                                        // baris luar rencana yang kosong dibuang
+   if(!n.rmat){alert('Isi nama material untuk material di luar rencana.');const b=[...$('mTab').querySelectorAll('input[data-f=rmat]')].find(e=>!e.value.trim());if(b){b.classList.add('bad');b.focus()}return}
+   out.push(Object.assign(n,{mat:'',sat:'',dosis:'',keb:'',x:true}));
+  }
+ }
+ // field realisasi baru hanya disimpan bila terisi: material biasa tetap berformat lama (dokumen ringkas, tanpa perubahan palsu di log)
+ out=out.map(m=>{const o=Object.assign({},m);if(!o.x)delete o.x;if(!o.rmat)delete o.rmat;if(!o.rsat)delete o.rsat;return o});
+ setMats(u,out);mClose();calcUK();
 };
 // klik kolom material: Dosis/Material/Kebutuhan = Isi Rencana, Total Realisasi = Isi Realisasi (hanya mode Realisasi)
 ukBody.addEventListener('click',e=>{
  const td=e.target.closest('td.mc');if(!td||!paper.classList.contains('on'))return;
  const i=ukRows().indexOf(td.parentElement);if(i<0)return;
- if(td.classList.contains('mr')){if(paper.classList.contains('real')&&getMats(ukRows()[i]).length)mOpen(i,'real');}
+ if(td.classList.contains('mr')){if(paper.classList.contains('real'))mOpen(i,'real');}
  else mOpen(i,'plan');
 });
 

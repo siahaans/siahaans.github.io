@@ -14,7 +14,7 @@
  *   exportData({docs: [{id, no, pt, dept, front, m1, m2, start, end, close, closed, by, at, rows}], filename})
  */
 import { SHIFTS, STATUS, cardLines, pillText, fmt, dayInfo } from './timeline.js';
-import { has, okIso, pk, matsOf } from './util.js';
+import { has, okIso, pk, matsOf, matAct, satAct } from './util.js?v=22';
 
 /* ================= ZIP (tanpa kompresi) ================= */
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -443,8 +443,11 @@ function dataColumns(nU, nM) {
     add('m', P + 'Nama', 20, g(m => m.mat));
     add('m', P + 'Dosis', 8, g(m => nv(m.dosis)), 'n');
     add('m', P + 'Kebutuhan', 10, g(m => nv(m.keb)), 'n');
-    add('m', P + 'Realisasi', 10, g(m => nv(m.real)), 'n');
     add('m', P + 'Satuan', 8, g(m => m.sat));
+    add('m', P + 'Material Aktual', 18, g(m => m.x || (m.rmat && pk(m.rmat) !== pk(m.mat)) ? matAct(m) : ''));
+    add('m', P + 'Realisasi', 10, g(m => nv(m.real)), 'n');
+    add('m', P + 'Satuan Real', 8, g(m => has(m.real) ? satAct(m) : ''));
+    add('m', P + 'Luar Rencana', 8, g(m => m.x ? 'Ya' : ''));
   }
   [['MP 1', 'm'], ['MP 2', 'p']].forEach(([P, c]) => {
     add('s', P + ' NIK', 10, e => e.r[c + 'nik']);

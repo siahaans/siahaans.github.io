@@ -3,7 +3,7 @@
 const HL=['No WO','PT','Department','Front','Mandor Shift 1','Forecast Start','Forecast End','Tanggal Open','Tanggal Closing','Lampiran: Peta Rencana Kerja','Lampiran lain (centang)','Lampiran lain (teks)'];
 const RL={code:'Op Code',desc:'Desc',paddock:'Paddock',luas:'Luas',hk:'Jumlah HK',uom:'Jlh Realisasi',open:'Open',close:'Close',shift:'Shift',date:'Tanggal',note:'Catatan',
  mnik:'MP kiri NIK',mnama:'MP kiri Nama',mjab:'MP kiri Jabatan',mhk:'MP kiri Est HK',pnik:'MP kanan NIK',pnama:'MP kanan Nama',pjab:'MP kanan Jabatan',phk:'MP kanan Est HK'};
-const ML={mat:'Material',dosis:'Dosis',keb:'Kebutuhan',real:'Real',sat:'Satuan'};
+const ML={mat:'Material',dosis:'Dosis',keb:'Kebutuhan',real:'Real',sat:'Satuan',rmat:'Material Aktual',rsat:'Satuan Aktual',x:'Luar Rencana'};
 const UL={code:'Unit',impl:'Implement',jlh:'Jumlah',est:'Est',estu:'Satuan Est',rcode:'Real Unit',rimpl:'Real Implement',rjlh:'Real Jumlah',rhm:'Real HM',rhmu:'Satuan Real',rout:'Output',ruom:'Satuan Output',x:'Luar rencana'};
 const FL={pt:'PT',nomor:'Nomor',tanggal:'Tanggal',nowo:'No WO',kirim:'Kirim'};
 
@@ -22,8 +22,9 @@ export function diffWO(A,B){
   a=Array.isArray(a)?a:[];b=Array.isArray(b)?b:[];
   for(let j=0;j<Math.max(a.length,b.length);j++){
    const p=a[j],r=b[j],t=n+' '+nm+' '+(j+1);
-   if(!p){out.push(t+' ditambah'+(r&&r[key]?' ('+q(r[key])+')':''));continue}
-   if(!r){out.push(t+' dihapus'+(p[key]?' ('+q(p[key])+')':''));continue}
+   const nmOf=o=>o&&(o[key]||o['r'+key]);   // nama rencana, atau nama aktual (rmat/rcode) untuk item di luar rencana
+   if(!p){out.push(t+' ditambah'+(nmOf(r)?' ('+q(nmOf(r))+')':''));continue}
+   if(!r){out.push(t+' dihapus'+(nmOf(p)?' ('+q(nmOf(p))+')':''));continue}
    for(const k in L)if(ch(p[k],r[k]))add(t+' '+L[k],p[k],r[k]);
   }
  };

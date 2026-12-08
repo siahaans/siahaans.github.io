@@ -12,9 +12,11 @@
  *  - "Sesuai" = selisih dalam toleransi (%).
  */
 import { SHIFTS, fmt, dayInfo } from './timeline.js';
-import { num, has, okIso, pk, matsOf } from './util.js';
+import { num, has, okIso, pk, matsOf, matAct, satAct } from './util.js?v=22';
 
 const matName = m => (String(m.mat || '').trim() || '(material)') + (m.sat ? ' (' + m.sat + ')' : '');
+// realisasi dicatat atas material yang benar-benar dipakai (pengganti / di luar rencana)
+const matNameR = m => (matAct(m) || '(material)') + (satAct(m) ? ' (' + satAct(m) + ')' : '');
 const DOWL = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
 export const SM = {
@@ -65,9 +67,9 @@ export function buildSummary(o) {
     ent(WO.pad, String(r.paddock || '').trim() || '(tanpa paddock)', 'open', 'close');
     if (num(r.unik) > 0 || has(r.unama)) ent(WO.unit, String(r.ukode || '').trim() || '(unit)', 'unik', 'unama');
     ms.forEach(m => {
-      const name = matName(m), k = pk(name); let e = WO.mat.get(k);
-      if (!e) { e = Object.assign(z(), { name, dosis: '' }); WO.mat.set(k, e); }
-      accM(e, m); if (!e.dosis && has(m.dosis)) e.dosis = String(m.dosis).trim();
+      const get = name => { const k = pk(name); let e = WO.mat.get(k); if (!e) { e = Object.assign(z(), { name, dosis: '' }); WO.mat.set(k, e); } return e; };
+      if (!m.x) { const e = get(matName(m)), pv = num(m.keb); if (planned) { e.p += pv; if (due) e.pTD += pv; } if (!e.dosis && has(m.dosis)) e.dosis = String(m.dosis).trim(); }
+      if (has(m.real)) { const e = get(matNameR(m)); e.r += num(m.real); e.hr = true; }
     });
   });
   const groups = [...gm.values()];
@@ -115,12 +117,10 @@ export function buildSummary(o) {
     g.units = grp(r => String(r.ukode || '').trim() || '(unit)', 'unik', 'unama');
     g.mats = (() => {
       const m = new Map();
+      const get = k => { const e = m.get(pk(k)) || { name: k, p: 0, r: 0, hr: false, dosis: '' }; m.set(pk(k), e); return e; };
       g.rows.forEach(x => x.ms.forEach(mt => {
-        const k = matName(mt), e = m.get(pk(k)) || { name: k, p: 0, r: 0, hr: false, dosis: '' };
-        if (x.planned) e.p += num(mt.keb);
-        e.r += num(mt.real); e.hr = e.hr || has(mt.real);
-        if (!e.dosis && has(mt.dosis)) e.dosis = String(mt.dosis).trim();
-        m.set(pk(k), e);
+        if (!mt.x) { const e = get(matName(mt)); if (x.planned) e.p += num(mt.keb); if (!e.dosis && has(mt.dosis)) e.dosis = String(mt.dosis).trim(); }
+        if (has(mt.real)) { const e = get(matNameR(mt)); e.r += num(mt.real); e.hr = true; }
       }));
       return [...m.values()].map(e => Object.assign(e, { c: cmp(e.p, e.r, e.hr, tol, late) })).filter(e => e.c.s !== 'none');
     })();
