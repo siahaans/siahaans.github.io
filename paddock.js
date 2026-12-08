@@ -1,6 +1,12 @@
 /* paddock.js - "otak" master data paddock
- * Sumber data : paddock.csv (4 kolom: Paddock, Varietas, Status Paddock, Luasan (Ha))
- * Dipakai oleh: master-paddock.html (lihat + edit) dan work-order.html (autocomplete)
+ * Dua sumber data:
+ *  - paddock-master.csv : SEMUA paddock (lahan) di PT — PID, Farm, Block, Subsidiary, Project,
+ *                         Net Area, Dirt Road Area, Area Useless. Satu baris = satu PID.
+ *  - paddock.csv        : DATA TANAM (4 kolom: Paddock, Varietas, Status Paddock, Luasan (Ha)) —
+ *                         luasan yang ada tanamannya; dipakai untuk upkeep.
+ * loadPaddocks() menggabungkan keduanya: tiap PID punya net area, luas tertanam (jumlah baris tanam),
+ * sisa belum tanam, dan status tanam yang DIHITUNG (bukan diketik): full / part / none / chk.
+ * Dipakai oleh: master-paddock.html (lihat + edit) dan work-order.html (autocomplete + luas otomatis)
  *
  * Aturan data:
  *  - Paddock bersifat UNIK: satu paddock = satu item.
@@ -24,7 +30,7 @@ const CSV_URL = 'paddock.csv';
 const CACHE_KEY = 'paddockCsvCache';
 const PEND_KEY = 'paddockCsvPending';   // hasil edit terakhir yang mungkin belum tayang di GitHub Pages
 const PEND_MS = 15 * 60 * 1000;
-let _t = null, _p = null;
+let _p = null;
 
 const r4 = n => Math.round(n * 10000) / 10000; // hindari selisih desimal floating point
 const pk = s => String(s == null ? '' : s).trim().toLowerCase();
@@ -159,43 +165,179 @@ const build = text => groupRows(parseSource(text).rows);
 
 // Hasil edit yang baru di-commit ke GitHub bisa terlambat tayang di GitHub Pages;
 // simpan sementara supaya halaman lain di browser ini langsung memakai data terbaru.
-export function setPendingCsv(text) {
-  ls(PEND_KEY, JSON.stringify({ text, t: Date.now() }));
-  ls(CACHE_KEY, text);
+function loader(url, cacheKey, pendKey) {
+  let t = null;
+  const readPend = () => { try { const p = JSON.parse(ls(pendKey) || 'null'); return p && p.text ? p : null; } catch (e) { return null; } };
+  return {
+    setPending(text) { ls(pendKey, JSON.stringify({ text, t: Date.now() })); ls(cacheKey, text); t = Promise.resolve(text); },
+    // Ambil teks CSV. Hasil disimpan di memori; jika offline memakai cache terakhir.
+    load(force) {
+      if (t && !force) return t;
+      t = (async () => {
+        let text;
+        try {
+          const r = await fetch(url, { cache: 'no-cache' });
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          text = await r.text();
+          ls(cacheKey, text);
+          const pend = readPend();
+          if (pend) {
+            if (pend.text === text || Date.now() - pend.t >= PEND_MS) lsDel(pendKey);
+            else text = pend.text;
+          }
+        } catch (e) {
+          const pend = readPend();
+          text = pend ? pend.text : ls(cacheKey);
+          if (!text) { t = null; throw e; }
+        }
+        return text;
+      })();
+      return t;
+    }
+  };
 }
-function readPend() {
-  try { const p = JSON.parse(ls(PEND_KEY) || 'null'); return p && p.text ? p : null; } catch (e) { return null; }
+const TANAM = loader(CSV_URL, CACHE_KEY, PEND_KEY), LAHAN = loader('paddock-master.csv', 'padMasterCache', 'padMasterPending');
+export const setPendingCsv = text => { TANAM.setPending(text); _p = null; };
+export const loadCsvText = force => TANAM.load(force);
+export const setPendingMaster = text => { LAHAN.setPending(text); _p = null; };
+export const loadMasterText = force => LAHAN.load(force);
+
+/* ---------- master lahan (paddock-master.csv) ---------- */
+const MKEYS = {
+  pid: ['pid', 'paddock', 'kodepaddock', 'paddockid'],
+  farm: ['farm'], block: ['block', 'blok'],
+  subsidiary: ['subsidiary', 'pt', 'perusahaan'], project: ['project', 'proyek'],
+  net: ['netarea', 'netareaha', 'luasnet', 'luasnetha', 'netha'],
+  road: ['dirtroadarea', 'dirtroadareaha', 'roadarea', 'luasjalan'],
+  useless: ['areauseless', 'areauselessha', 'uselessarea']
+};
+export const MFIELDS = ['farm', 'block', 'subsidiary', 'project', 'net', 'road', 'useless'];
+const MNUM = { net: 1, road: 1, useless: 1 };
+export function mapMasterHeader(h) {
+  const m = {};
+  h.forEach((x, i) => { const n = norm(x); for (const k in MKEYS) if (m[k] === undefined && MKEYS[k].includes(n)) m[k] = i; });
+  return m;
+}
+export function parseMaster(text) {
+  text = String(text == null ? '' : text);
+  const bom = text.charCodeAt(0) === 0xFEFF, body = bom ? text.slice(1) : text;
+  const delim = detectDelim(body, [';', ',', '\t']), eol = body.indexOf('\r\n') > -1 ? '\r\n' : '\n', trail = /\n$/.test(body);
+  const table = parseCSV(body, delim);
+  const meta = { delim, eol, bom, trail, header: ['PID', 'Farm', 'Block', 'Subsidiary', 'Project', 'Net Area (Ha)', 'Dirt Road Area (Ha)', 'Area Useless (Ha)'], map: { pid: 0, farm: 1, block: 2, subsidiary: 3, project: 4, net: 5, road: 6, useless: 7 }, ncols: 8, decimal: delim === ';' ? ',' : '.' };
+  if (!table.length) return { meta, rows: [] };
+  const hm = mapMasterHeader(table[0]), has = hm.pid !== undefined, data = has ? table.slice(1) : table;
+  if (has) { meta.map = hm; meta.header = table[0].slice(); meta.ncols = Math.max(table[0].length, 1); }
+  const get = (r, k) => (meta.map[k] === undefined ? '' : String(r[meta.map[k]] == null ? '' : r[meta.map[k]]).trim());
+  const rows = data.map(r => {
+    const raw = r.slice(); while (raw.length < meta.ncols) raw.push('');
+    const o = { raw, pid: get(r, 'pid') };
+    MFIELDS.forEach(k => { o[k] = MNUM[k] ? toNum(get(r, k)) : get(r, k); });
+    return o;
+  }).filter(o => o.pid);
+  return { meta, rows };
+}
+// Baris master baru/ubahan; sel yang nilainya tidak berubah ditulis persis seperti aslinya.
+export function makeMasterRow(meta, v, src) {
+  const raw = src ? src.raw.slice() : new Array(meta.ncols).fill('');
+  while (raw.length < meta.ncols) raw.push('');
+  const o = { raw, pid: String(v.pid || '').trim() };
+  const put = (k, val) => { if (meta.map[k] !== undefined) raw[meta.map[k]] = val; };
+  if (!src || src.pid !== o.pid) put('pid', o.pid);
+  MFIELDS.forEach(k => {
+    const val = MNUM[k] ? (v[k] == null || v[k] === '' ? null : Number(v[k])) : String(v[k] == null ? '' : v[k]).trim();
+    o[k] = val;
+    if (!src || src[k] !== val) put(k, MNUM[k] ? fmtCell(val, meta) : val);
+  });
+  return o;
+}
+/* Edit master = {key, v:{pid,...}, del}; key = PID lama (huruf kecil); tidak ditemukan = baris baru di akhir. */
+export function applyMasterEdits(rows, edits, meta) {
+  let out = rows.slice();
+  for (const e of edits) {
+    const i = out.findIndex(r => pk(r.pid) === e.key);
+    if (e.del) { if (i > -1) out.splice(i, 1); continue; }
+    const nr = makeMasterRow(meta, e.v, i > -1 ? out[i] : null);
+    if (i > -1) out[i] = nr; else out.push(nr);
+  }
+  return out;
 }
 
-// Ambil teks CSV. Hasil disimpan di memori; jika offline memakai cache terakhir.
-export function loadCsvText(force) {
-  if (_t && !force) return _t;
-  _t = (async () => {
-    let text;
-    try {
-      const r = await fetch(CSV_URL, { cache: 'no-cache' });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      text = await r.text();
-      ls(CACHE_KEY, text);
-      const pend = readPend();
-      if (pend) {
-        if (pend.text === text || Date.now() - pend.t >= PEND_MS) lsDel(PEND_KEY);
-        else text = pend.text;
-      }
-    } catch (e) {
-      const pend = readPend();
-      text = pend ? pend.text : ls(CACHE_KEY);
-      if (!text) { _t = null; throw e; }
-    }
-    return text;
-  })();
-  return _t;
+/* ---------- gabungan lahan + tanam ---------- */
+export const TS = { full: 'Tertanam penuh', part: 'Sebagian', none: 'Belum tanam', chk: 'Perlu dicek' };
+export const FULL_MIN = 0.98, OVER_MAX = 1.02;
+export function tanamStatus(net, tan, inMaster) {
+  if (!inMaster) return 'chk';                               // ada tanaman, tapi PID tidak ada di master
+  if (tan > (net || 0) * OVER_MAX + 0.005) return 'chk';     // luas tanam melebihi net area
+  if (!(tan > 0)) return 'none';
+  return tan >= net * FULL_MIN ? 'full' : 'part';
 }
+export function checkReason(it) {
+  if (it.ts !== 'chk') return '';
+  if (!it.inMaster) return 'Ada data tanam, tapi PID tidak ada di master lahan';
+  return 'Luas tanam ' + fmtLuas(it.tanam) + ' Ha melebihi net area ' + fmtLuas(it.net) + ' Ha';
+}
+export function combine(mRows, tItems) {
+  const tm = new Map(tItems.map(it => [pk(it.paddock), it])), out = [];
+  for (const m of mRows) {
+    const t = tm.get(pk(m.pid)); if (t) tm.delete(pk(m.pid));
+    out.push(mkItem(m, t));
+  }
+  tm.forEach(t => out.push(mkItem(null, t)));
+  return out.sort((a, b) => a.paddock.localeCompare(b.paddock, 'id', { numeric: true }));
+}
+function mkItem(m, t) {
+  const it = t ? Object.assign({}, t) : { paddock: m.pid, rows: [], varList: [], statList: [], varietas: '', status: '', luas: null };
+  it.inMaster = !!m; it.m = m || null;
+  if (m) { it.paddock = m.pid; MFIELDS.forEach(k => { it[k] = m[k]; }); }
+  it.tanam = r4(it.rows.reduce((s, r) => s + (r.luas || 0), 0));
+  it.ts = tanamStatus(it.net, it.tanam, it.inMaster);
+  it.sisa = it.inMaster && it.net != null ? Math.max(0, r4(it.net - it.tanam)) : null;
+  it._k = [it.paddock, ...it.varList, ...it.statList].join(' ').toLowerCase();
+  return it;
+}
+
+/* ---------- luas otomatis di WO menurut Department ----------
+ * tanam : Upkeep & Manuring            -> luas tertanam
+ * sisa  : Land Development / Planting  -> sisa belum tanam (net bila sudah penuh)
+ * road  : Road & Drainage Maintenance  -> Dirt Road Area (net bila kosong)
+ * auto  : Department kosong / lain     -> tertanam bila ada, selain itu net */
+export function basisOf(dept) {
+  const d = norm(dept);
+  if (/upkeep|manuring/.test(d)) return 'tanam';
+  if (/landdevelopment|planting/.test(d)) return 'sisa';
+  if (/road|drainage/.test(d)) return 'road';
+  return 'auto';
+}
+export function luasFor(it, b) {
+  if (!it) return null;
+  const net = it.net != null ? it.net : null, tan = it.tanam > 0 ? it.tanam : null;
+  if (b === 'tanam') return tan;
+  if (b === 'sisa') return it.ts !== 'full' && it.sisa != null && it.sisa > 0.005 ? it.sisa : net != null ? net : tan;   // penuh = tanam ulang: net
+  if (b === 'road') return it.road > 0 ? it.road : net != null ? net : tan;
+  return tan != null ? tan : net;
+}
+// Peringatan (tidak memblokir) bila pilihan paddock tidak lazim untuk Department ini
+export function basisWarn(it, b) {
+  if (!it) return '';
+  if (it.ts === 'chk') return 'Perlu dicek di Master Paddock: ' + checkReason(it);
+  if (b === 'tanam' && !(it.tanam > 0)) return 'Paddock ini belum ada tanaman — isi Luas Area secara manual';
+  if (b === 'sisa' && it.ts === 'full') return 'Paddock ini sudah tertanam penuh — Luas Area diisi net area, periksa lagi';
+  return '';
+}
+// Urutan saran: yang paling relevan untuk Department ini di atas; basisLow = ditampilkan redup (kurang lazim)
+export function basisRank(it, b) {
+  if (b === 'tanam') return it.tanam > 0 ? 0 : 1;
+  if (b === 'sisa') return it.ts === 'none' ? 0 : it.ts === 'part' || it.ts === 'chk' ? 1 : 2;
+  return 0;
+}
+export const basisLow = (it, b) => b === 'tanam' ? !(it.tanam > 0) : b === 'sisa' ? it.ts === 'full' : false;
 
 // Ambil semua paddock (sudah dikelompokkan per paddock).
 export function loadPaddocks(force) {
   if (_p && !force) return _p;
-  _p = loadCsvText(force).then(build).catch(e => { _p = null; throw e; });
+  _p = Promise.all([loadCsvText(force), loadMasterText(force).catch(() => null)])
+    .then(([t, m]) => { const items = build(t); return m == null ? items : combine(parseMaster(m).rows, items); })
+    .catch(e => { _p = null; throw e; });
   return _p;
 }
 

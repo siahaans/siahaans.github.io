@@ -7,35 +7,56 @@
 <link rel="stylesheet" href="base.css">
 <style>
 :root{--bg:#e9ebef;--paper:#fff;--ink:#111;--mute:#5b6270;--line:#c9cdd4;--head:#1f3a73;--grey:#f1f3f6;--inp:#fff;--hl:#fff8c6;--chg:rgba(46,160,67,.16);
+ --ok:#1a7f37;--okb:rgba(46,160,67,.14);--pa:#9a6700;--pab:rgba(227,160,8,.18);--no:#57606a;--nob:rgba(140,149,159,.16);--ck:#cf222e;--ckb:rgba(207,34,46,.12);
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root{--bg:#15171b;--paper:#1e2127;--ink:#e8e8e8;--mute:#9aa0aa;--line:#3a3f48;--head:#2c4f94;--grey:#262a31;--inp:#1e2127;--hl:#4a4520;--chg:rgba(46,160,67,.28)}}
-.top{max-width:960px;margin:0 auto 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media (prefers-color-scheme:dark){:root{--bg:#15171b;--paper:#1e2127;--ink:#e8e8e8;--mute:#9aa0aa;--line:#3a3f48;--head:#2c4f94;--grey:#262a31;--inp:#1e2127;--hl:#4a4520;--chg:rgba(46,160,67,.28);
+ --ok:#56d364;--okb:rgba(46,160,67,.2);--pa:#e3b341;--pab:rgba(227,179,65,.18);--no:#9aa0aa;--nob:rgba(140,149,159,.18);--ck:#ff7b72;--ckb:rgba(248,81,73,.16)}}
+.top{max-width:1100px;margin:0 auto 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 button.dg{background:#b3261e;border-color:#b3261e;color:#fff}
-.paper{max-width:960px;margin:0 auto;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:16px}
-.h1r{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
-h1{margin:0;font-size:20px}
-.tools{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;margin-bottom:12px}
-table{border-collapse:collapse;width:100%;min-width:520px}
+.paper{max-width:1100px;margin:0 auto;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:16px}
+.h1r{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+h1{margin:0 auto 0 0;font-size:20px}
+.sub{margin:0 0 12px;color:var(--mute);font-size:13px}
+.tools{display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:8px;margin-bottom:10px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12.5px}
+.chip b{font-weight:700;margin-left:4px}
+.chip.on{background:var(--head);border-color:var(--head);color:#fff}
+.st small{display:block}.st i{display:block;font-style:normal;color:var(--mute);font-size:12px;margin-top:2px}
+table{border-collapse:collapse;width:100%;min-width:860px}
 th.r,td.r{text-align:right}
-td{padding:7px 10px;border-bottom:1px solid var(--line)}
+td{padding:7px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+td.ws{white-space:normal;min-width:190px}
 tbody tr.m.alt{background:var(--grey)}
 tbody tr.m.chg td{background:var(--chg)}
 tr.multi{cursor:pointer}
-.badge{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:10px;background:var(--head);color:#fff;font-size:11px;white-space:nowrap}
+.bdg{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;white-space:nowrap;font-weight:600}
+.ts-full{background:var(--okb);color:var(--ok)}.ts-part{background:var(--pab);color:var(--pa)}.ts-none{background:var(--nob);color:var(--no)}.ts-chk{background:var(--ckb);color:var(--ck)}
+.bar{display:inline-block;width:54px;height:6px;border-radius:3px;background:var(--grey);overflow:hidden;vertical-align:middle;margin-left:8px;box-shadow:inset 0 0 0 1px var(--line)}
+.bar i{display:block;height:100%;background:#2ea043}
+.why{display:block;color:var(--ck);font-size:11.5px;margin-top:3px;white-space:normal}
+.cnt{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:10px;background:var(--head);color:#fff;font-size:11px;white-space:nowrap}
 tr.dt td{background:var(--paper);color:var(--mute);font-size:13px;padding:5px 10px;border-bottom:1px dashed var(--line)}
 tr.dt td:first-child{padding-left:28px}
-dialog{width:min(660px,94vw);padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)}
+.mute{color:var(--mute)}
+dialog{width:min(720px,95vw);padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)}
 dialog input[type=text],dialog input[type=password]{width:100%;height:36px;padding:0 9px;margin-top:3px;border:1px solid var(--line);border-radius:4px;background:var(--inp);color:var(--ink);font:inherit;font-size:14px}
 dialog input:focus{outline:2px solid #4da3ff;outline-offset:-1px}
+.sec{font-size:12px;font-weight:700;color:var(--head);text-transform:uppercase;letter-spacing:.05em;margin:6px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px}
+@media (prefers-color-scheme:dark){.sec{color:#9cb8f5}}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:0 10px}
+.g4 .w2{grid-column:span 2}
 #dT{min-width:0}
 #dT th{padding:5px 8px;font-size:12px}
 #dT td{padding:4px 4px;border-bottom:0}
 #dT td input{margin:0;height:34px}
 #dT td:last-child{width:1%}
-.dsum{display:flex;align-items:center;justify-content:space-between;margin:8px 0;font-size:13px}
+.dsum{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0;font-size:13px}
 .hlp{font-size:12px;color:var(--mute);margin:-4px 0 10px}
 .ghx{font-size:12px;color:var(--mute);line-height:1.5;margin:0 0 10px}
-@media(max-width:640px){.tools{grid-template-columns:1fr 1fr}.tools input{grid-column:1/-1}.tools button{grid-column:1/-1}}
+.imp label{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--ink);margin:8px 0}
+.imp ul{margin:2px 0 0 24px;padding:0;color:var(--mute);font-size:12px}
+@media(max-width:760px){.tools{grid-template-columns:1fr 1fr}.tools input{grid-column:1/-1}.tools button{grid-column:1/-1}.g4{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -43,20 +64,20 @@ dialog input:focus{outline:2px solid #4da3ff;outline-offset:-1px}
 <div id="app" hidden>
  <div class="top"><span id="who"></span><button class="g" id="bGh" hidden>&#9881; GitHub</button><button class="g" id="bHome">&larr; Beranda</button><button class="g" id="bWO">Work Order</button><button class="g" id="bOps">Master Operation</button><button class="g" id="bOut">Keluar</button></div>
  <div class="paper">
-  <div class="h1r"><h1>Master Paddock</h1><button id="bAdd" hidden>+ Tambah Paddock</button></div>
+  <div class="h1r"><h1>Master Paddock</h1><button class="g" id="bImp" hidden>&#8679; Impor Excel</button><button id="bAdd" hidden>+ Tambah Paddock</button></div>
+  <p class="sub">Seluruh paddock (lahan) di PT beserta luas yang sudah tertanam. Status tanam dihitung otomatis dari net area dan data tanam.</p>
+  <div class="stats" id="stats"></div>
   <div class="tools">
-   <input id="q" type="search" placeholder="Cari paddock, varietas, atau status..." autocomplete="off">
+   <input id="q" type="search" placeholder="Cari PID, varietas, atau status tanaman..." autocomplete="off">
+   <select id="ff"><option value="">Semua farm</option></select>
+   <select id="fb"><option value="">Semua blok</option></select>
    <select id="fv"><option value="">Semua varietas</option></select>
-   <select id="fs"><option value="">Semua status</option></select>
    <button class="g" id="bReset">Reset</button>
   </div>
+  <div class="chips" id="chips"></div>
   <div class="pend" id="pend" hidden><span id="pendTxt"></span><button id="bPush">Simpan ke GitHub</button><button class="g" id="bDiscard">Batalkan</button></div>
-  <div class="stats">
-   <div class="st"><b id="sN">-</b><small>Jumlah paddock</small></div>
-   <div class="st"><b id="sL">-</b><small>Total luas (Ha)</small></div>
-  </div>
   <div class="scroll"><table>
-   <thead><tr><th data-k="paddock">Paddock<i></i></th><th data-k="varietas">Varietas<i></i></th><th data-k="status">Status<i></i></th><th data-k="luas" class="r">Luasan (Ha)<i></i></th><th id="thAct" hidden></th></tr></thead>
+   <thead><tr><th data-k="paddock">PID<i></i></th><th data-k="fb">Farm · Blok<i></i></th><th data-k="net" class="r">Net Area (Ha)<i></i></th><th data-k="tanam" class="r">Tertanam (Ha)<i></i></th><th data-k="sisa" class="r">Sisa (Ha)<i></i></th><th data-k="ts">Status<i></i></th><th data-k="varietas">Varietas<i></i></th><th id="thAct" hidden></th></tr></thead>
    <tbody id="tb"></tbody>
   </table></div>
   <p id="msg"></p>
@@ -65,21 +86,40 @@ dialog input:focus{outline:2px solid #4da3ff;outline-offset:-1px}
 
 <dialog id="dlg">
  <h2 id="dTitle"></h2>
- <label>Nama Paddock<input id="dName" type="text" autocomplete="off"></label>
- <p class="hlp">Mengganti nama tidak mengubah Work Order yang sudah tersimpan.</p>
+ <div class="sec">Data lahan (master)</div>
+ <div class="g4">
+  <label class="w2">PID<input id="dName" type="text" autocomplete="off"></label>
+  <label>Farm<input id="dFarm" type="text" autocomplete="off"></label>
+  <label>Blok<input id="dBlock" type="text" autocomplete="off"></label>
+  <label class="w2">Subsidiary<input id="dSub" type="text" autocomplete="off" list="dlSub"></label>
+  <label class="w2">Project<input id="dProj" type="text" autocomplete="off"></label>
+  <label>Net Area (Ha)<input id="dNet" type="text" inputmode="decimal" autocomplete="off"></label>
+  <label>Dirt Road Area (Ha)<input id="dRoad" type="text" inputmode="decimal" autocomplete="off"></label>
+  <label>Area Useless (Ha)<input id="dUse" type="text" inputmode="decimal" autocomplete="off"></label>
+ </div>
+ <p class="hlp" id="dHint">Mengganti PID tidak mengubah Work Order yang sudah tersimpan.</p>
+ <div class="sec">Tanaman</div>
  <table id="dT"><thead><tr><th>Varietas</th><th>Status</th><th>Luasan (Ha)</th><th></th></tr></thead><tbody></tbody></table>
- <div class="dsum"><button type="button" class="g sm" id="dAddRow">+ Tambah baris varietas / status</button><span>Total: <b id="dTot">0</b> Ha</span></div>
+ <div class="dsum"><button type="button" class="g sm" id="dAddRow">+ Tambah baris varietas / status</button><span>Tertanam: <b id="dTot">0</b> Ha · <span id="dSt"></span></span></div>
  <p class="derr" id="dErr"></p>
  <div class="dbtn"><button type="button" class="dg" id="dDel">Hapus Paddock</button><span style="flex:1"></span><button type="button" class="g" id="dCancel">Batal</button><button type="button" id="dOk">Simpan Perubahan</button></div>
- <datalist id="dlVar"></datalist><datalist id="dlSt"></datalist>
+ <datalist id="dlVar"></datalist><datalist id="dlSt"></datalist><datalist id="dlSub"></datalist>
 </dialog>
+
+<dialog id="dlgImp">
+ <h2>Impor master lahan</h2>
+ <div class="imp" id="impBody"></div>
+ <p class="derr" id="impErr"></p>
+ <div class="dbtn"><span style="flex:1"></span><button type="button" class="g" id="impCancel">Batal</button><button type="button" id="impOk">Terapkan</button></div>
+</dialog>
+<input type="file" id="fImp" accept=".xlsx,.csv,text/csv" hidden>
 
 <dialog id="dlgGh">
  <h2>Pengaturan GitHub</h2>
- <p class="ghx">Perubahan master paddock disimpan sebagai <b>commit</b> ke file CSV di GitHub. Untuk itu dibutuhkan <b>Personal Access Token</b> (fine-grained) dengan akses <b>Contents: Read and write</b> hanya untuk repo ini. Token disimpan di browser ini saja, tidak dikirim ke tempat lain selain GitHub.</p>
+ <p class="ghx">Perubahan master paddock disimpan sebagai <b>commit</b> ke file CSV di GitHub: <b>paddock-master.csv</b> (lahan) dan file data tanam di bawah. Dibutuhkan <b>Personal Access Token</b> (fine-grained) dengan akses <b>Contents: Read and write</b> hanya untuk repo ini. Token disimpan di browser ini saja, tidak dikirim ke tempat lain selain GitHub.</p>
  <label>Repo (pemilik/nama)<input id="ghRepo" type="text" autocomplete="off" placeholder="siahaans/siahaans.github.io"></label>
  <label>Branch (kosongkan = branch utama)<input id="ghBranch" type="text" autocomplete="off"></label>
- <label>Path file CSV<input id="ghPath" type="text" autocomplete="off" placeholder="paddock.csv"></label>
+ <label>Path file data tanam (CSV)<input id="ghPath" type="text" autocomplete="off" placeholder="paddock.csv"></label>
  <label>Token<input id="ghToken" type="password" autocomplete="off" placeholder="github_pat_..."></label>
  <p class="derr" id="ghMsg"></p>
  <div class="dbtn"><button type="button" class="g" id="ghTest">Uji Koneksi</button><button type="button" class="dg" id="ghClear">Hapus Token</button><span style="flex:1"></span><button type="button" class="g" id="ghClose">Tutup</button><button type="button" id="ghSave">Simpan</button></div>
@@ -88,206 +128,244 @@ dialog input:focus{outline:2px solid #4da3ff;outline-offset:-1px}
 <div id="toast" hidden></div>
 <script type="module">
 import {auth,signOut,onAuthStateChanged,connect} from "./firebase.js";
-import {ls,lsDel} from "./util.js";
+import {ls} from "./util.js";
 import {createGithub} from "./github.js";
-import {loadCsvText,parseSource,groupRows,serializeSource,applyEdits,parseNum,setPendingCsv,searchPaddocks,rowsOf,distinct,fmtLuas} from "./paddock.js";
+import {loadCsvText,loadMasterText,parseSource,groupRows,serializeSource,applyEdits,parseNum,setPendingCsv,setPendingMaster,searchPaddocks,distinct,fmtLuas,
+ parseMaster,applyMasterEdits,mapMasterHeader,combine,TS,checkReason,tanamStatus,MFIELDS} from "./paddock.js?v=24";
+import {detectDelim,parseCSV} from "./csv.js";
 
 const $=id=>document.getElementById(id);
-const MAX=500;
-const r4=n=>Math.round(n*10000)/10000;
-const key=s=>String(s||'').trim().toLowerCase();
-let base=null,edits=[],all=[],sm=null,isAdmin=false,email='',sortK=null,sortD=1,timer;
+const MAX=600,r4=n=>Math.round(n*10000)/10000,key=s=>String(s||'').trim().toLowerCase(),ha=n=>n==null?'':fmtLuas(n);
+let bT=null,bM=null,tEdits=[],mEdits=[],all=[],sm=null,isAdmin=false,email='',sortK=null,sortD=1,tsF='',timer;
 
 function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{e.hidden=true},3800)}
-
-/* ---------- peran admin (sama seperti halaman Work Order) ---------- */
-async function getRole(u){
- try{const {snap}=await connect(u.uid);return snap.exists()?(snap.data().role||''):''}catch(e){return ''}
-}
+async function getRole(u){try{const {snap}=await connect(u.uid);return snap.exists()?(snap.data().role||''):''}catch(e){return ''}}
 
 onAuthStateChanged(auth,async u=>{
  if(!u){location.replace('index.html');return}
  email=u.email||'';$('who').textContent=email;
  try{
-  const [role,text]=await Promise.all([getRole(u),loadCsvText()]);
+  const [role,t,m]=await Promise.all([getRole(u),loadCsvText(),loadMasterText().catch(()=>'')]);
   isAdmin=role==='admin';
-  base={text,...parseSource(text)};
-  $('bGh').hidden=$('bAdd').hidden=$('thAct').hidden=!isAdmin;
+  bT={text:t,...parseSource(t)};bM={text:m,...parseMaster(m)};
+  $('bGh').hidden=$('bAdd').hidden=$('bImp').hidden=$('thAct').hidden=!isAdmin;
   $('ld').hidden=true;$('app').hidden=false;
   recompute();$('q').focus();
- }catch(e){$('ld').textContent='Gagal memuat paddock.csv: '+e.message+'. Pastikan file paddock.csv ada di folder yang sama.'}
+ }catch(e){$('ld').textContent='Gagal memuat data paddock: '+e.message+'.'}
 });
 
 /* ---------- data kerja = data dasar + perubahan yang belum disimpan ---------- */
-const sig=it=>it.rows.map(r=>[r.varietas,r.status,r.luas==null?'':r.luas].join('|')).join(';');
+const build=(mr,tr)=>combine(mr,groupRows(tr));
+const sig=it=>[it.inMaster?MFIELDS.map(k=>it[k]==null?'':it[k]).join('|'):'-',it.rows.map(r=>[r.varietas,r.status,r.luas==null?'':r.luas].join('|')).join(';')].join('#');
 function summarize(){
- const bm=new Map(groupRows(base.rows).map(it=>[key(it.paddock),sig(it)])),wm=new Map(all.map(it=>[key(it.paddock),sig(it)]));
+ const bm=new Map(build(bM.rows,bT.rows).map(it=>[key(it.paddock),sig(it)])),wm=new Map(all.map(it=>[key(it.paddock),sig(it)]));
  let a=0,c=0,d=0;const touched=new Set();
  wm.forEach((v,k)=>{if(!bm.has(k)){a++;touched.add(k)}else if(bm.get(k)!==v){c++;touched.add(k)}});
  bm.forEach((v,k)=>{if(!wm.has(k))d++});
  return{a,c,d,n:a+c+d,touched,txt:[a&&a+' baru',c&&c+' diubah',d&&d+' dihapus'].filter(Boolean).join(', ')};
 }
-function fill(sel,arr){const cur=sel.value;sel.length=1;arr.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v;sel.appendChild(o)});sel.value=arr.includes(cur)?cur:''}
+function fill(sel,arr,lab){const cur=sel.value;sel.length=1;arr.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=lab?lab(v):v;sel.appendChild(o)});sel.value=arr.includes(cur)?cur:''}
+const uniqSort=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>x.localeCompare(y,'id',{numeric:true}));
 function recompute(){
- all=groupRows(applyEdits(base.rows,edits,base.meta));
+ all=build(applyMasterEdits(bM.rows,mEdits,bM.meta),applyEdits(bT.rows,tEdits,bT.meta));
  sm=summarize();
- fill($('fv'),distinct(all,'varietas'));fill($('fs'),distinct(all,'status'));
- $('pend').hidden=!sm.n;
- $('pendTxt').textContent=sm.n+' perubahan belum disimpan ke GitHub ('+sm.txt+')';
+ fill($('ff'),uniqSort(all.map(it=>it.farm)),v=>'Farm '+v);fillBlocks();fill($('fv'),distinct(all,'varietas'));
+ $('pend').hidden=!sm.n;$('pendTxt').textContent=sm.n+' perubahan belum disimpan ke GitHub ('+sm.txt+')';
  render();
 }
+function fillBlocks(){const f=$('ff').value;fill($('fb'),uniqSort(all.filter(it=>!f||it.farm===f).map(it=>it.block)),v=>'Blok '+v)}
 addEventListener('beforeunload',e=>{if(sm&&sm.n){e.preventDefault();e.returnValue=''}});
 
 /* ---------- tabel ---------- */
 function hl(td,text,terms){
- const low=text.toLowerCase();let pos=0;
- const hits=[];
- terms.forEach(t=>{let i=low.indexOf(t);if(i>-1)hits.push([i,i+t.length])});
+ const low=text.toLowerCase();let pos=0;const hits=[];
+ terms.forEach(t=>{const i=low.indexOf(t);if(i>-1)hits.push([i,i+t.length])});
  hits.sort((a,b)=>a[0]-b[0]);
  hits.forEach(([s,e])=>{if(s<pos)return;td.append(text.slice(pos,s));const m=document.createElement('mark');m.textContent=text.slice(s,e);td.append(m);pos=e});
  td.append(text.slice(pos));
 }
-function uniq(rows,k){return [...new Set(rows.map(r=>r[k]).filter(Boolean))].join(' / ')}
-
+const TSO={full:0,part:1,none:2,chk:3};
+function stats(list){
+ const s={n:0,net:0,tan:0,full:0,part:0,none:0,noneHa:0,sisa:0,chk:0};
+ list.forEach(it=>{if(it.inMaster){s.n++;s.net+=it.net||0;s.sisa+=it.sisa||0}s.tan+=it.tanam||0;s[it.ts]++;if(it.ts==='none')s.noneHa+=it.net||0});
+ return s;
+}
 function render(){
- const q=$('q').value,fv=$('fv').value,fs=$('fs').value;
- const terms=q.toLowerCase().split(/\s+/).filter(Boolean);
- // satu item = satu paddock; jika filter aktif, luas = jumlah baris yang cocok filter
- let res=searchPaddocks(all,q).map(it=>{
-  const rows=rowsOf(it,{varietas:fv,status:fs});
-  return{it,rows,varietas:uniq(rows,'varietas'),status:uniq(rows,'status'),luas:r4(rows.reduce((s,r)=>s+(r.luas||0),0))};
- }).filter(x=>x.rows.length);
+ const q=$('q').value,ff=$('ff').value,fb=$('fb').value,fv=$('fv').value,terms=q.toLowerCase().split(/\s+/).filter(Boolean);
+ const base=searchPaddocks(all,q).filter(it=>(!ff||it.farm===ff)&&(!fb||it.block===fb)&&(!fv||it.varList.includes(fv)));
+ const S=stats(base),T=x=>'<div class="st"><b>'+x[0]+'</b><small>'+x[1]+'</small><i>'+x[2]+'</i></div>';
+ $('stats').innerHTML=[[S.n.toLocaleString('id-ID'),'Paddock',ha(r4(S.net))+' Ha net area'],[ha(r4(S.tan))+' Ha','Tertanam',S.full+' penuh · '+S.part+' sebagian'],[S.none.toLocaleString('id-ID'),'Belum tanam',ha(r4(S.noneHa))+' Ha'],[ha(r4(S.sisa))+' Ha','Sisa belum tanam','belum tanam + sisa paddock sebagian'],[S.chk.toLocaleString('id-ID'),'Perlu dicek','data tanam & master tidak cocok']].map(T).join('');
+ $('chips').innerHTML=[['','Semua',base.length],...Object.keys(TS).map(k=>[k,TS[k],S[k]])].map(([k,l,n])=>'<button type="button" class="chip'+(tsF===k?' on':'')+'" data-ts="'+k+'">'+l+'<b>'+n+'</b></button>').join('');
+ let res=base.filter(it=>!tsF||it.ts===tsF);
  if(sortK)res=res.slice().sort((a,b)=>{
-  if(sortK==='luas')return(a.luas-b.luas)*sortD;
-  const x=sortK==='paddock'?a.it.paddock:a[sortK],y=sortK==='paddock'?b.it.paddock:b[sortK];
-  return String(x).localeCompare(String(y),'id',{numeric:true})*sortD;
+  const v=it=>sortK==='fb'?(it.farm||'')+'-'+(it.block||''):sortK==='ts'?TSO[it.ts]:it[sortK];
+  const x=v(a),y=v(b);
+  return (typeof x==='number'||typeof y==='number'?((x??-1)-(y??-1)):String(x??'').localeCompare(String(y??''),'id',{numeric:true}))*sortD;
  });
- $('sN').textContent=res.length.toLocaleString('id-ID');
- $('sL').textContent=fmtLuas(r4(res.reduce((s,x)=>s+x.luas,0)))||'0';
  const touched=sm?sm.touched:new Set(),fr=document.createDocumentFragment();
- res.slice(0,MAX).forEach((x,i)=>{
-  const tr=document.createElement('tr');tr.className='m'+(i%2?' alt':'')+(touched.has(key(x.it.paddock))?' chg':'');
-  const c0=document.createElement('td');hl(c0,x.it.paddock,terms);
-  const c1=document.createElement('td');hl(c1,x.varietas,terms);
-  const c2=document.createElement('td');hl(c2,x.status,terms);
-  const c3=document.createElement('td');c3.className='r';c3.textContent=fmtLuas(x.luas);
-  tr.append(c0,c1,c2,c3);
-  if(isAdmin){
-   const ca=document.createElement('td');ca.className='act';
-   const b=document.createElement('button');b.type='button';b.className='g sm';b.textContent='\u270E Edit';
-   b.onclick=ev=>{ev.stopPropagation();openDlg(x.it)};ca.appendChild(b);tr.appendChild(ca);
-  }
+ res.slice(0,MAX).forEach((it,i)=>{
+  const tr=document.createElement('tr');tr.className='m'+(i%2?' alt':'')+(touched.has(key(it.paddock))?' chg':'');
+  const td=(cls,txt)=>{const c=document.createElement('td');if(cls)c.className=cls;if(txt!=null)c.textContent=txt;tr.appendChild(c);return c};
+  hl(td(),it.paddock,terms);
+  td('',it.inMaster?[it.farm&&'Farm '+it.farm,it.block&&'Blok '+it.block].filter(Boolean).join(' · '):'–');
+  td('r',it.inMaster?ha(it.net):'–');
+  const ct=td('r',ha(it.tanam)||'0');
+  if(it.inMaster&&it.net>0){const b=document.createElement('span');b.className='bar';b.innerHTML='<i style="width:'+Math.min(100,it.tanam/it.net*100)+'%"></i>';ct.appendChild(b)}
+  td('r',it.sisa==null?'–':ha(it.sisa)||'0');
+  const cs=td('ws');cs.innerHTML='<span class="bdg ts-'+it.ts+'">'+TS[it.ts]+'</span>';
+  if(it.ts==='chk'){const w=document.createElement('span');w.className='why';w.textContent=checkReason(it);cs.appendChild(w)}
+  const cv=td();hl(cv,it.varietas,terms);
+  if(isAdmin){const ca=td('act'),b=document.createElement('button');b.type='button';b.className='g sm';b.textContent='✎ Edit';b.onclick=ev=>{ev.stopPropagation();openDlg(it)};ca.appendChild(b)}
   fr.appendChild(tr);
-  if(x.rows.length>1){
-   const bd=document.createElement('span');bd.className='badge';bd.textContent='\u25B8 '+x.rows.length+' detail';c0.appendChild(bd);
-   tr.classList.add('multi');
-   const dts=x.rows.map(r=>{
-    const d=document.createElement('tr');d.className='dt';d.hidden=true;
-    ['\u21B3',r.varietas,r.status].forEach(v=>{const td=document.createElement('td');td.textContent=v;d.appendChild(td)});
-    const l=document.createElement('td');l.className='r';l.textContent=fmtLuas(r.luas);d.appendChild(l);
-    if(isAdmin)d.appendChild(document.createElement('td'));
-    fr.appendChild(d);return d;
-   });
-   tr.onclick=()=>{const open=dts[0].hidden;dts.forEach(d=>d.hidden=!open);bd.textContent=(open?'\u25BE ':'\u25B8 ')+x.rows.length+' detail'};
+  if(it.rows.length>1){
+   const bd=document.createElement('span');bd.className='cnt';bd.textContent='▸ '+it.rows.length+' baris tanam';cv.appendChild(bd);tr.classList.add('multi');
+   const dts=it.rows.map(r=>{const d=document.createElement('tr');d.className='dt';d.hidden=true;
+    ['↳ '+(r.varietas||'–'),'','',fmtLuas(r.luas),'',r.status,''].forEach((v,j)=>{const c=document.createElement('td');if(j===3)c.className='r';c.textContent=v;d.appendChild(c)});
+    if(isAdmin)d.appendChild(document.createElement('td'));fr.appendChild(d);return d});
+   tr.onclick=()=>{const open=dts[0].hidden;dts.forEach(d=>d.hidden=!open);bd.textContent=(open?'▾ ':'▸ ')+it.rows.length+' baris tanam'};
   }
  });
  $('tb').replaceChildren(fr);
- $('msg').textContent=!res.length?'Tidak ada paddock yang cocok.':res.length>MAX?'Menampilkan '+MAX+' dari '+res.length+' paddock. Persempit pencarian untuk melihat sisanya.':(fv||fs)?'Filter aktif: luas yang tampil hanya dari baris yang cocok dengan filter.':'';
- document.querySelectorAll('th[data-k]').forEach(th=>{th.querySelector('i').textContent=th.dataset.k===sortK?(sortD>0?' \u25B2':' \u25BC'):''});
+ $('msg').textContent=!res.length?'Tidak ada paddock yang cocok.':res.length>MAX?'Menampilkan '+MAX+' dari '+res.length+' paddock. Persempit pencarian untuk melihat sisanya.':'';
+ document.querySelectorAll('th[data-k]').forEach(th=>{th.querySelector('i').textContent=th.dataset.k===sortK?(sortD>0?' ▲':' ▼'):''});
 }
 $('q').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(render,120)});
-$('fv').onchange=$('fs').onchange=render;
-$('bReset').onclick=()=>{$('q').value='';$('fv').value='';$('fs').value='';sortK=null;sortD=1;render();$('q').focus()};
+$('ff').onchange=()=>{fillBlocks();render()};$('fb').onchange=$('fv').onchange=render;
+$('chips').onclick=e=>{const b=e.target.closest('[data-ts]');if(!b)return;tsF=b.dataset.ts;render()};
+$('bReset').onclick=()=>{$('q').value='';$('ff').value='';fillBlocks();$('fb').value='';$('fv').value='';tsF='';sortK=null;sortD=1;render();$('q').focus()};
 document.querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{const k=th.dataset.k;sortD=sortK===k?-sortD:1;sortK=k;render()});
-$('bHome').onclick=()=>{location.href='index.html'};
-$('bWO').onclick=()=>{location.href='work-order.html'};
-$('bOps').onclick=()=>{location.href='master-operation.html'};
-$('bOut').onclick=()=>signOut(auth);
+$('bHome').onclick=()=>{location.href='index.html'};$('bWO').onclick=()=>{location.href='work-order.html'};$('bOps').onclick=()=>{location.href='master-operation.html'};$('bOut').onclick=()=>signOut(auth);
 
-/* ---------- dialog edit / tambah paddock ---------- */
+/* ---------- dialog edit / tambah paddock: data lahan + baris tanam ---------- */
 let dCur=null;
-const dBody=()=>$('dT').tBodies[0];
-function dTot(){let s=0;[...dBody().rows].forEach(tr=>{s+=parseNum(tr.querySelector('.dl').value)||0});$('dTot').textContent=fmtLuas(r4(s))||'0'}
+const dBody=()=>$('dT').tBodies[0],numIn=v=>{const s=String(v||'').trim();return s?parseNum(s):null},putN=n=>n==null?'':String(r4(n)).replace('.',',');
+function dRows(){return [...dBody().rows].map(tr=>({tr,varietas:tr.querySelector('.dv').value.trim(),status:tr.querySelector('.ds').value.trim(),lt:tr.querySelector('.dl').value.trim(),src:tr._src})).filter(r=>r.varietas||r.status||r.lt)}
+function dTot(){
+ let s=0;dRows().forEach(r=>{s+=parseNum(r.lt)||0});s=r4(s);$('dTot').textContent=fmtLuas(s)||'0';
+ const net=numIn($('dNet').value),inM=net!=null,ts=tanamStatus(net,s,inM);
+ $('dSt').innerHTML='<span class="bdg ts-'+ts+'">'+TS[ts]+'</span>'+(inM&&net>s?' sisa '+fmtLuas(r4(net-s))+' Ha':'');
+}
 function addDRow(d){
  const tr=document.createElement('tr');
  const mk=(cls,val,list)=>{const td=document.createElement('td'),i=document.createElement('input');i.type='text';i.className=cls;i.value=val;i.autocomplete='off';if(list)i.setAttribute('list',list);td.appendChild(i);tr.appendChild(td);return i};
  mk('dv',d.varietas||'','dlVar');mk('ds',d.status||'','dlSt');
- const l=mk('dl',d.luas==null?'':String(d.luas).replace('.',','));l.inputMode='decimal';l.oninput=dTot;
- const tx=document.createElement('td'),x=document.createElement('button');
- x.type='button';x.className='g sm';x.textContent='\u00d7';x.title='Hapus baris';
- x.onclick=()=>{if(dBody().rows.length>1){tr.remove();dTot()}};
- tx.appendChild(x);tr.appendChild(tx);tr._src=d.src;
- dBody().appendChild(tr);
+ const l=mk('dl',d.luas==null?'':putN(d.luas));l.inputMode='decimal';l.oninput=dTot;
+ const tx=document.createElement('td'),x=document.createElement('button');x.type='button';x.className='g sm';x.textContent='×';x.title='Hapus baris';
+ x.onclick=()=>{tr.remove();if(!dBody().rows.length)addDRow({});dTot()};
+ tx.appendChild(x);tr.appendChild(tx);tr._src=d.src;dBody().appendChild(tr);
 }
+const DF={dFarm:'farm',dBlock:'block',dSub:'subsidiary',dProj:'project',dNet:'net',dRoad:'road',dUse:'useless'};
 function openDlg(it){
- dCur={key:it?key(it.paddock):null};
+ dCur={key:it?key(it.paddock):null,inM:!!(it&&it.inMaster),hadRows:!!(it&&it.rows.length)};
  $('dTitle').textContent=it?'Edit Paddock':'Tambah Paddock';
  $('dName').value=it?it.paddock:'';
- dBody().replaceChildren();
- (it?it.rows:[{}]).forEach(addDRow);
+ Object.entries(DF).forEach(([id,k])=>{const v=it&&it.inMaster?it[k]:'';$(id).value=['net','road','useless'].includes(k)?putN(v===''?null:v):(v||'')});
+ if(!it){const p=all.find(x=>x.inMaster);if(p){$('dSub').value=p.subsidiary||'';$('dProj').value=p.project||''}}
+ $('dHint').textContent=it&&!it.inMaster?'Paddock ini belum ada di master lahan. Isi Net Area untuk menambahkannya ke master.':'Kosongkan Net Area bila paddock bukan lahan (mis. gudang). Mengganti PID tidak mengubah Work Order yang sudah tersimpan.';
+ dBody().replaceChildren();(it&&it.rows.length?it.rows:[{}]).forEach(addDRow);
  $('dDel').hidden=!it;$('dErr').textContent='';
  const opt=arr=>arr.map(v=>{const o=document.createElement('option');o.value=v;return o});
- $('dlVar').replaceChildren(...opt(distinct(all,'varietas')));$('dlSt').replaceChildren(...opt(distinct(all,'status')));
+ $('dlVar').replaceChildren(...opt(distinct(all,'varietas')));$('dlSt').replaceChildren(...opt(distinct(all,'status')));$('dlSub').replaceChildren(...opt(uniqSort(all.map(x=>x.subsidiary))));
  dTot();$('dlg').showModal();$('dName').focus();
 }
+$('dNet').oninput=dTot;
 $('bAdd').onclick=()=>openDlg(null);
 $('dAddRow').onclick=()=>{addDRow({});const r=dBody().rows;r[r.length-1].querySelector('.dv').focus()};
 $('dCancel').onclick=()=>$('dlg').close();
 $('dOk').onclick=()=>{
  const err=m=>{$('dErr').textContent=m};
- const name=$('dName').value.trim();
- if(!name)return err('Nama paddock wajib diisi.');
- const k=key(name);
- if(k!==dCur.key&&all.some(x=>key(x.paddock)===k))return err('Nama paddock sudah ada.');
- const details=[];let bad=0;
- [...dBody().rows].forEach((tr,i)=>{
-  const n=parseNum(tr.querySelector('.dl').value);
-  if(n==null||n<0)bad=bad||i+1;
-  details.push({varietas:tr.querySelector('.dv').value.trim(),status:tr.querySelector('.ds').value.trim(),luas:n,src:tr._src});
- });
- if(bad)return err('Luasan pada baris '+bad+' harus berupa angka (contoh: 12,5).');
- edits.push({key:dCur.key||k,name,details,del:false});
- $('dlg').close();recompute();
- toast('Perubahan ditampung. Klik "Simpan ke GitHub" untuk menerapkannya.');
+ const name=$('dName').value.trim();if(!name)return err('PID wajib diisi.');
+ const k=key(name);if(k!==dCur.key&&all.some(x=>key(x.paddock)===k))return err('PID sudah ada.');
+ const v={pid:name};
+ for(const [id,f] of Object.entries(DF)){
+  if(['net','road','useless'].includes(f)){const s=$(id).value.trim(),n=s?parseNum(s):null;if(s&&(n==null||n<0))return err('Isi '+$(id).parentNode.firstChild.textContent.trim()+' dengan angka (contoh: 12,5).');v[f]=n}
+  else v[f]=$(id).value.trim();
+ }
+ const rows=dRows();let bad=0;const details=rows.map((r,i)=>{const n=parseNum(r.lt);if(n==null||n<0)bad=bad||i+1;return{varietas:r.varietas,status:r.status,luas:n,src:r.src}});
+ if(bad)return err('Luasan tanaman pada baris '+bad+' harus berupa angka (contoh: 12,5).');
+ if(v.net==null&&!details.length)return err('Isi Net Area, atau minimal satu baris tanaman.');
+ // master lahan: ditambah / diubah bila Net Area terisi; dihapus dari master bila Net Area dikosongkan
+ if(v.net!=null)mEdits.push({key:dCur.inM?dCur.key:k,v});else if(dCur.inM)mEdits.push({key:dCur.key,del:true});
+ // data tanam: ganti semua baris paddock ini (atau hapus bila kosong)
+ if(details.length||dCur.hadRows)tEdits.push({key:dCur.hadRows?dCur.key:k,name,details,del:!details.length});
+ $('dlg').close();recompute();toast('Perubahan ditampung. Klik "Simpan ke GitHub" untuk menerapkannya.');
 };
 $('dDel').onclick=()=>{
- if(!confirm('Hapus paddock '+$('dName').value+' beserta semua detailnya?'))return;
- edits.push({key:dCur.key,name:'',details:[],del:true});
- $('dlg').close();recompute();
- toast('Paddock dihapus (belum disimpan ke GitHub).');
+ if(!confirm('Hapus paddock '+$('dName').value+' dari master lahan dan data tanam?'))return;
+ if(dCur.inM)mEdits.push({key:dCur.key,del:true});
+ if(dCur.hadRows)tEdits.push({key:dCur.key,name:'',details:[],del:true});
+ $('dlg').close();recompute();toast('Paddock dihapus (belum disimpan ke GitHub).');
 };
-$('bDiscard').onclick=()=>{if(confirm('Batalkan semua perubahan yang belum disimpan?')){edits=[];recompute()}};
+$('bDiscard').onclick=()=>{if(confirm('Batalkan semua perubahan yang belum disimpan?')){tEdits=[];mEdits=[];recompute()}};
 
-/* ---------- GitHub: simpan sebagai commit ---------- */
+/* ---------- impor master lahan dari Excel / CSV ---------- */
+let imp=null;
+$('bImp').onclick=()=>$('fImp').click();
+$('fImp').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{
+  let rows;
+  if(/\.xlsx$/i.test(f.name)){const {readSheet}=await import('./xlsx-read.js');rows=await readSheet(await f.arrayBuffer())}
+  else{const t=(await f.text()).replace(/^﻿/,'');rows=parseCSV(t,detectDelim(t,[';',',','\t']))}
+  const hi=rows.findIndex(r=>mapMasterHeader(r).pid!==undefined);
+  if(hi<0)throw new Error('Kolom PID tidak ditemukan. Baris judul perlu berisi PID, Farm, Block, Subsidiary, Project, Net Area.');
+  const hm=mapMasterHeader(rows[hi]),cols=MFIELDS.filter(k=>hm[k]!==undefined);
+  if(hm.net===undefined)throw new Error('Kolom Net Area tidak ditemukan.');
+  const num=v=>typeof v==='number'?r4(v):parseNum(v),list=[],seen=new Set();
+  rows.slice(hi+1).forEach(r=>{const pid=String(r[hm.pid]??'').trim();if(!pid||seen.has(key(pid)))return;seen.add(key(pid));
+   const o={pid};cols.forEach(k=>{const v=r[hm[k]];o[k]=['net','road','useless'].includes(k)?num(v):String(v??'').trim()});list.push(o)});
+  const cur=new Map(all.filter(it=>it.inMaster).map(it=>[key(it.paddock),it]));
+  const add=[],chg=[],miss=[];
+  list.forEach(o=>{const c=cur.get(key(o.pid));if(!c)return add.push(o);const d=cols.filter(k=>String(c[k]??'')!==String(o[k]??''));if(d.length)chg.push({o,c,d})});
+  cur.forEach((c,k)=>{if(!seen.has(k))miss.push(c)});
+  imp={add,chg,miss,cols};
+  const ex=(a,f)=>a.length?'<ul>'+a.slice(0,4).map(f).join('')+(a.length>4?'<li>… dan '+(a.length-4)+' lainnya</li>':'')+'</ul>':'';
+  const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const lbl={farm:'Farm',block:'Blok',subsidiary:'Subsidiary',project:'Project',net:'Net Area',road:'Dirt Road Area',useless:'Area Useless'};
+  $('impBody').innerHTML='<p class="ghx">File <b>'+esc(f.name)+'</b>: '+list.length+' PID. Kolom terbaca: '+cols.map(k=>lbl[k]).join(', ')+'. Kolom yang tidak ada di file tidak diubah.</p>'+
+   '<label><input type="checkbox" id="iA" '+(add.length?'checked':'disabled')+'> <span>Tambah <b>'+add.length+'</b> PID baru'+ex(add,o=>'<li>'+esc(o.pid)+' · '+fmtLuas(o.net)+' Ha</li>')+'</span></label>'+
+   '<label><input type="checkbox" id="iC" '+(chg.length?'checked':'disabled')+'> <span>Perbarui <b>'+chg.length+'</b> PID yang berubah'+ex(chg,x=>'<li>'+esc(x.o.pid)+': '+x.d.map(k=>lbl[k]+' '+esc(['net','road','useless'].includes(k)?fmtLuas(x.c[k])||'kosong':x.c[k]||'kosong')+' → '+esc(['net','road','useless'].includes(k)?fmtLuas(x.o[k])||'kosong':x.o[k]||'kosong')).join(', ')+'</li>')+'</span></label>'+
+   '<label><input type="checkbox" id="iM" '+(miss.length?'':'disabled')+'> <span>Hapus <b>'+miss.length+'</b> PID yang tidak ada di file'+ex(miss,c=>'<li>'+esc(c.paddock)+(c.tanam>0?' (ada data tanam '+fmtLuas(c.tanam)+' Ha)':'')+'</li>')+'</span></label>';
+  $('impErr').textContent='';$('dlgImp').showModal();
+ }catch(x){alert('Gagal membaca file: '+x.message)}
+};
+$('impCancel').onclick=()=>$('dlgImp').close();
+$('impOk').onclick=()=>{
+ if(!imp)return;let n=0;
+ const full=(o,c)=>{const v={pid:o.pid};MFIELDS.forEach(k=>{v[k]=imp.cols.includes(k)?o[k]:c?c[k]:(['net','road','useless'].includes(k)?null:'')});return v};
+ if($('iA').checked)imp.add.forEach(o=>{mEdits.push({key:key(o.pid),v:full(o,null)});n++});
+ if($('iC').checked)imp.chg.forEach(x=>{mEdits.push({key:key(x.c.paddock),v:full(x.o,x.c)});n++});
+ if($('iM').checked)imp.miss.forEach(c=>{mEdits.push({key:key(c.paddock),del:true});n++});
+ $('dlgImp').close();imp=null;recompute();toast(n?n+' perubahan dari file ditampung. Periksa, lalu klik "Simpan ke GitHub".':'Tidak ada yang diterapkan.');
+};
+
+/* ---------- GitHub: simpan sebagai commit (master lahan dan/atau data tanam) ---------- */
 const {ghCfg,fileUrl,b64dec,b64enc,gh,ghErr,openGh}=createGithub({key:'ghCfg',path:'paddock.csv',toast});
-
+async function commit(c,parse,apply,msg){
+ for(let attempt=0;attempt<2;attempt++){
+  let f=null,remote='';
+  try{f=await gh('GET',fileUrl(c)+(c.branch?'?ref='+encodeURIComponent(c.branch):''));remote=b64dec(f.content)}catch(e){if(e.status!==404)throw e}
+  const p=parse(remote),text=serializeSource(p.meta,apply(p));
+  if(f&&text===remote)return text;
+  try{await gh('PUT',fileUrl(c),Object.assign({message:msg,content:b64enc(text)},f?{sha:f.sha}:{},c.branch?{branch:c.branch}:{}));return text}
+  catch(e){if(!((e.status===409||e.status===422)&&attempt===0))throw e}
+ }
+ throw Object.assign(new Error('Konflik versi file di GitHub.'),{status:409});
+}
 async function push(){
  if(!sm||!sm.n){toast('Tidak ada perubahan.');return}
  if(!ls('ghToken')){openGh('Isi token GitHub dulu untuk bisa menyimpan.');return}
- const c=ghCfg();
- if(!confirm('Simpan '+sm.txt+' ke GitHub?\n'+c.repo+' / '+c.path))return;
+ const c=ghCfg(),cm={...c,path:c.path.replace(/[^/]*$/,'paddock-master.csv')};
+ if(!confirm('Simpan '+sm.txt+' ke GitHub?\n'+c.repo+' / '+[mEdits.length&&cm.path,tEdits.length&&c.path].filter(Boolean).join(' + ')))return;
  const btn=$('bPush');btn.disabled=true;btn.textContent='Menyimpan...';
  const msg='Update master paddock via web: '+sm.txt+(email?' ('+email+')':'');
  try{
-  let newText=null,done=false;
-  for(let attempt=0;attempt<2&&!done;attempt++){
-   const f=await gh('GET',fileUrl(c)+(c.branch?'?ref='+encodeURIComponent(c.branch):''));
-   const remoteText=b64dec(f.content);
-   const rem=parseSource(remoteText);
-   // perubahan diterapkan ke versi terbaru di GitHub (digabung per paddock)
-   newText=serializeSource(rem.meta,applyEdits(rem.rows,edits,rem.meta));
-   if(newText===remoteText){done=true;break}
-   try{
-    await gh('PUT',fileUrl(c),Object.assign({message:msg,content:b64enc(newText),sha:f.sha},c.branch?{branch:c.branch}:{}));
-    done=true;
-   }catch(e){if(!((e.status===409||e.status===422)&&attempt===0))throw e}
-  }
-  if(!done)throw Object.assign(new Error('Konflik versi file di GitHub.'),{status:409});
-  setPendingCsv(newText);
-  base={text:newText,...parseSource(newText)};edits=[];recompute();
-  toast('Tersimpan ke GitHub. Perubahan tampil untuk semua pengguna dalam 1-2 menit.');
+  if(mEdits.length){const t=await commit(cm,parseMaster,p=>applyMasterEdits(p.rows,mEdits,p.meta),msg);setPendingMaster(t);bM={text:t,...parseMaster(t)};mEdits=[]}
+  if(tEdits.length){const t=await commit(c,parseSource,p=>applyEdits(p.rows,tEdits,p.meta),msg);setPendingCsv(t);bT={text:t,...parseSource(t)};tEdits=[]}
+  recompute();toast('Tersimpan ke GitHub. Perubahan tampil untuk semua pengguna dalam 1-2 menit.');
  }catch(e){
-  if(e.status===0||e.status===401)openGh(ghErr(e));else alert('Gagal menyimpan ke GitHub:\n'+ghErr(e)+'\n\nPerubahan Anda masih tertampung di halaman ini.');
+  recompute();
+  if(e.status===0||e.status===401)openGh(ghErr(e));else alert('Gagal menyimpan ke GitHub:\n'+ghErr(e)+'\n\nPerubahan yang belum tersimpan masih tertampung di halaman ini.');
  }finally{btn.disabled=false;btn.textContent='Simpan ke GitHub'}
 }
 $('bPush').onclick=push;
