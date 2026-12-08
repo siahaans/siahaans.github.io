@@ -426,7 +426,7 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
  else if(h==='#agri'||h==='#cane'){e.preventDefault();goArea(h)}});
 {
  const hover=matchMedia('(hover:hover)').matches,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
- const cn=navigator.connection,lite=!!(cn&&(cn.saveData||/2g|3g/.test(cn.effectiveType||'')));
+ const cn=navigator.connection,lite=!!(cn&&(cn.saveData||/2g/.test(cn.effectiveType||'')));
  boxes.forEach(b=>{
   const v=b.querySelector('video');let want=false;
   const play=b.play=()=>{if(still)return;want=true;if(!v.src){b.classList.add('load');v.src=b.dataset.v;v.addEventListener('playing',()=>b.classList.remove('load'),{once:true})}
@@ -466,11 +466,15 @@ $('lf').addEventListener('submit',async ev=>{
 });
 $('eye').onclick=()=>{const p=$('pw'),h=p.type==='password';p.type=h?'text':'password';$('eye').textContent=h?'Sembunyi':'Lihat'};
 /* latar login: video kebun tebu hanya diputar di halaman login / memuat; berhenti setelah masuk.
- * Dilewati (cukup poster) pada mode hemat data, koneksi lambat, atau pilihan kurangi animasi. */
+ * Dilewati (cukup poster) hanya bila mode hemat data, koneksi 2G, atau pilihan "kurangi animasi" di sistem.
+ * (Status "3g" dari browser tidak dipakai: itu tebakan dari latensi, sering muncul di koneksi yang sebenarnya cukup.)
+ * Bila browser menolak putar otomatis, video dicoba lagi pada sentuhan/ketikan pertama. */
 const sky=(function(){const v=document.querySelector('.sky video'),cn=navigator.connection,
- skip=!!(cn&&(cn.saveData||/2g|3g/.test(cn.effectiveType||'')))||matchMedia('(prefers-reduced-motion:reduce)').matches;
- return{start(){if(skip)return;if(!v.src){v.src='login-bg.mp4';v.addEventListener('playing',()=>v.classList.add('on'),{once:true})}v.play().catch(()=>{})},
-  stop(){if(v.src)v.pause()}}})();
+ skip=!!(cn&&(cn.saveData||/2g/.test(cn.effectiveType||'')))||matchMedia('(prefers-reduced-motion:reduce)').matches;
+ let on=false;const again=()=>{if(on)go()},EV=['pointerdown','keydown','touchstart'];
+ const go=()=>v.play().then(()=>EV.forEach(e=>removeEventListener(e,again,true))).catch(()=>EV.forEach(e=>addEventListener(e,again,{capture:true,passive:true})));
+ return{start(){if(skip)return;on=true;if(!v.src){v.src='login-bg.mp4';v.addEventListener('playing',()=>v.classList.add('on'),{once:true})}go()},
+  stop(){on=false;if(v.src)v.pause()}}})();
 $('bOut').onclick=$('bOut2').onclick=()=>{forget();ls('woWhy',null);signOut(auth)};
 // tampilan awal: beranda langsung bila sudah pernah login di browser ini, selain itu layar "Memuat..." sampai status login jelas
 {const c=jget(PK);if(c){paint(c);paintStats(jget(SK));view('home');shown=true}else view('boot')}

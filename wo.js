@@ -1066,8 +1066,10 @@ function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout
 /* ---------- daftar WO + filter Department & tanggal ---------- */
 const DEPTS=['Agri - Land Development','Agri - Upkeep & Manuring','Agri - Planting','Agri - Road & Drainage Maintenance','Agri - Seed Planting'];
 const FKEY='woListFilter';
-let listDocs=[],flt={dept:'',from:'',to:'',q:''};
-try{Object.assign(flt,JSON.parse(localStorage.getItem(FKEY)||'{}'))}catch(e){}
+let listDocs=[],flt={dept:'',from:'',to:'',q:'',k:''};
+/* flt.k = pilihan cepat (week, month, …): tanggalnya dihitung ulang tiap buka, jadi "Minggu ini" tidak tertinggal di minggu lalu.
+ * Simpanan format lama (tanpa k) tidak tahu asal tanggalnya → filter tanggal dikosongkan sekali. */
+try{const o=JSON.parse(localStorage.getItem(FKEY)||'{}');if(!('k' in o)){o.from='';o.to=''}Object.assign(flt,o)}catch(e){}
 const ymd=d=>{const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
 const deptOf=x=>String(x.divisi||'').trim();
 const hayC=new WeakMap();
@@ -1138,6 +1140,7 @@ function quickRange(k){
  if(k==='lastmonth')return[ymd(new Date(d.getFullYear(),d.getMonth()-1,1)),ymd(new Date(d.getFullYear(),d.getMonth(),0))];
  return[ymd(new Date(d.getFullYear(),d.getMonth(),1)),ymd(new Date(d.getFullYear(),d.getMonth()+1,0))];
 }
+if(flt.k)[flt.from,flt.to]=quickRange(flt.k);
 function quickNow(){return(QUICK.find(([k])=>{const[a,b]=quickRange(k);return flt.from===a&&flt.to===b})||[''])[0]}
 const rngTx=(a,b)=>a===b?dChip(a):(a?dChip(a):'\u2026')+' \u2013 '+(b?dChip(b):'\u2026');
 function renderQuick(){
@@ -1149,7 +1152,7 @@ function renderQuick(){
   e.innerHTML='<span><b></b><em></em></span><i class="ct"></i>';
   e.querySelector('b').textContent=lb;e.querySelector('em').textContent=(k==='month'||k==='lastmonth')?MONTH[+a.slice(5,7)-1]+' '+a.slice(0,4):rngTx(a,b);
   e.querySelector('.ct').textContent=n;
-  e.onclick=()=>{if(q===k){flt.from='';flt.to=''}else{[flt.from,flt.to]=[a,b]}saveFlt();$('fPop').hidden=true;$('fRange').setAttribute('aria-expanded','false');refilter()};
+  e.onclick=()=>{if(q===k){flt.from='';flt.to='';flt.k=''}else{[flt.from,flt.to]=[a,b];flt.k=k}saveFlt();popShow(false);refilter()};
   box.appendChild(e);
  });
  const has=!!(flt.from||flt.to),nm=q&&QUICK.find(x=>x[0]===q)[1];
@@ -1158,17 +1161,25 @@ function renderQuick(){
  $('fFrom').value=flt.from;$('fTo').value=flt.to;$('fFrom').classList.toggle('has',!!flt.from);$('fTo').classList.toggle('has',!!flt.to);
  $('fTo').min=flt.from||'';$('fFrom').max=flt.to||'';
 }
-$('fRange').onclick=e=>{e.stopPropagation();const p=$('fPop');p.hidden=!p.hidden;$('fRange').setAttribute('aria-expanded',String(!p.hidden))};
+/* popup tanggal: di bawah tombol, rata kanan; pindah ke atas bila ruang bawah kurang. HP (≤600px) tetap lembar bawah (CSS). */
+function popAt(){const p=$('fPop');if(p.hidden)return;const S=p.style;
+ if(matchMedia('(max-width:600px)').matches){S.top=S.left=S.maxHeight='';return}
+ const r=$('fRange').getBoundingClientRect(),W=document.documentElement.clientWidth,H=innerHeight,dn=H-r.bottom-12,up=r.top-12;
+ S.maxHeight='';const h=p.offsetHeight,top=h>dn&&up>dn;S.maxHeight=Math.max(150,top?up:dn)+'px';
+ S.left=Math.max(8,Math.min(r.right-p.offsetWidth,W-8-p.offsetWidth))+'px';S.top=(top?r.top-4-p.offsetHeight:r.bottom+4)+'px'}
+function popShow(on){$('fPop').hidden=!on;$('fRange').setAttribute('aria-expanded',String(on));popAt()}
+$('fRange').onclick=e=>{e.stopPropagation();popShow($('fPop').hidden)};
 $('fPop').onclick=e=>e.stopPropagation();
-document.addEventListener('click',()=>{$('fPop').hidden=true;$('fRange').setAttribute('aria-expanded','false')});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('fPop').hidden){$('fPop').hidden=true;$('fRange').focus()}});
-$('fClr').onclick=()=>{flt.from='';flt.to='';saveFlt();$('fPop').hidden=true;refilter()};
+document.addEventListener('click',()=>popShow(false));
+addEventListener('resize',popAt);addEventListener('scroll',popAt,{capture:true,passive:true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('fPop').hidden){popShow(false);$('fRange').focus()}});
+$('fClr').onclick=()=>{flt.from='';flt.to='';flt.k='';saveFlt();popShow(false);refilter()};
 $('fDept').onchange=e=>{flt.dept=e.target.value;saveFlt();refilter()};
-$('fFrom').onchange=e=>{flt.from=e.target.value;if(flt.to&&flt.from>flt.to)flt.to=flt.from;saveFlt();refilter()};
-$('fTo').onchange=e=>{flt.to=e.target.value;if(flt.from&&flt.to<flt.from)flt.from=flt.to;saveFlt();refilter()};
+$('fFrom').onchange=e=>{flt.from=e.target.value;flt.k='';if(flt.to&&flt.from>flt.to)flt.to=flt.from;saveFlt();refilter()};
+$('fTo').onchange=e=>{flt.to=e.target.value;flt.k='';if(flt.from&&flt.to<flt.from)flt.from=flt.to;saveFlt();refilter()};
 let qT;$('fQ').oninput=e=>{flt.q=e.target.value;clearTimeout(qT);qT=setTimeout(()=>{saveFlt();renderList()},150)};
 $('fQ').onkeydown=e=>{if(e.key==='Escape'){flt.q='';e.target.value='';saveFlt();renderList()}};
-$('fReset').onclick=()=>{flt={dept:'',from:'',to:'',q:''};$('fQ').value='';saveFlt();refilter()};
+$('fReset').onclick=()=>{flt={dept:'',from:'',to:'',q:'',k:''};$('fQ').value='';saveFlt();refilter()};
 
 /* Daftar dimuat bertahap (PAGE dokumen per kali). Filter jalan di dokumen yang sudah termuat;
  * bila filter aktif dan hasilnya sedikit, halaman berikutnya diambil otomatis (maks. AUTO halaman). */
