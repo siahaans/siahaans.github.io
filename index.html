@@ -155,6 +155,58 @@ a.app:hover{transform:translateY(-4px);border-color:var(--ac);box-shadow:0 18px 
  .sh-i:active{background:rgba(255,255,255,.4)}
 }
 @media(prefers-reduced-motion:reduce){.sheet,.sh-i{transition:none}}
+
+/* ===== area: gerbang (Agriculture / Cane Harvesting) ===== */
+.pn{display:none;flex-direction:column;gap:16px}.main>.pn{animation:none}
+#home[data-area=gate] #pGate,#home[data-area=agri] #pAgri,#home[data-area=cane] #pCane{display:flex}
+#home:not([data-area=agri]) .ag{display:none!important}
+.pn>*{animation:up .7s cubic-bezier(.2,.9,.2,1) both}.pn>:nth-child(2){animation-delay:.07s}.pn>:nth-child(3){animation-delay:.14s}.pn>:nth-child(4){animation-delay:.2s}.pn>:nth-child(5){animation-delay:.26s}
+.sub2 a{color:var(--ac);text-decoration:none;font-weight:700}.sub2 a:hover{text-decoration:underline}
+.gate{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;perspective:1600px}
+.gbox{position:relative;display:block;overflow:hidden;border-radius:26px;aspect-ratio:1.4/1;color:#fff;text-decoration:none;background:#2b3a22;isolation:isolate;transform-style:preserve-3d;
+ border:1px solid rgba(255,255,255,.3);box-shadow:var(--sh);transition:transform .3s cubic-bezier(.2,.9,.2,1),box-shadow .3s;will-change:transform}
+.gbox:hover,.gbox:focus-visible{box-shadow:0 30px 70px rgba(0,0,0,.38)}.gbox:focus-visible{outline:3px solid var(--ac);outline-offset:3px}
+.gbox img,.gbox video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform 6s cubic-bezier(.2,.7,.2,1),opacity .6s}
+.gbox video{opacity:0}.gbox.play video{opacity:1}
+.gbox:hover img,.gbox:hover video,.gbox.play img,.gbox.play video{transform:scale(1.06)}
+.gbox i{position:absolute;pointer-events:none}
+.gshade{inset:0;background:linear-gradient(180deg,rgba(10,16,8,.62) 0,rgba(10,16,8,.16) 40%,rgba(0,0,0,0) 56%,rgba(0,0,0,.22) 100%);transition:opacity .5s}.gbox:hover .gshade{opacity:.85}
+.gsheen{top:-60%;left:-40%;width:50%;height:220%;transform:rotate(18deg) translateX(-220%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent)}
+.gbox:hover .gsheen{animation:gsh 1.2s cubic-bezier(.2,.7,.2,1)}@keyframes gsh{to{transform:rotate(18deg) translateX(360%)}}
+.gring{inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+.gspin{right:16px;bottom:14px;width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;opacity:0;animation:gro 1s linear infinite;transition:opacity .3s}
+.gbox.load .gspin{opacity:1}@keyframes gro{to{transform:rotate(360deg)}}
+.ghead{position:absolute;top:22px;left:0;right:0;z-index:2;text-align:center;transform:translateZ(60px);pointer-events:none;transform-origin:50% 0}
+.gshade::after{content:"";position:absolute;inset:0;opacity:0;transition:opacity .6s;background:radial-gradient(ellipse 70% 60% at 50% 50%,rgba(6,12,6,.5),rgba(6,12,6,.28) 70%,rgba(6,12,6,.18))}
+/* kursor: judul di tengah saat diam, naik & mengecil saat disentuh kursor */
+@media(hover:hover){
+ .ghead{top:calc(50% - 60px);transition:top .65s cubic-bezier(.2,.9,.2,1),scale .65s cubic-bezier(.2,.9,.2,1),transform .25s ease-out}
+ .ghead b{font-size:31px}
+ .gshade::after{opacity:1}
+ .gbox:hover .ghead,.gbox:focus-visible .ghead{top:20px;scale:.8}
+ .gbox:hover .gshade::after,.gbox:focus-visible .gshade::after{opacity:0}
+}
+.gbadge{display:grid;place-items:center;width:66px;height:66px;margin:0 auto 10px;border-radius:50%;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.5);
+ -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 10px 26px rgba(0,0,0,.25);transition:transform .4s}
+.gbadge svg{width:34px;height:34px}.gbox:hover .gbadge{transform:translateY(-3px) scale(1.06)}
+.ghead b{display:block;font-size:26px;letter-spacing:.02em;text-shadow:0 2px 14px rgba(0,0,0,.45)}
+.chero{position:relative;overflow:hidden;min-height:220px;border-radius:22px;color:#fff;display:flex;align-items:flex-end;padding:22px 24px;border:1px solid rgba(255,255,255,.3);box-shadow:var(--sh)}
+.chero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
+.chero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(14,40,20,.85),rgba(14,40,20,.35) 65%,rgba(0,0,0,0))}
+.chero small{font-size:11px;letter-spacing:.12em;text-transform:uppercase;opacity:.85}.chero h2{margin:6px 0 4px;font-size:24px;line-height:1.2}.chero p{margin:0 0 14px;opacity:.9;font-size:13px}
+.chero .acts{display:flex;gap:8px}.chero .pill{background:#fff;color:#1d3320;border:0}
+@media(max-width:700px){.gate{grid-template-columns:1fr;gap:14px}.ghead b{font-size:22px}.gbadge{width:56px;height:56px}.chero{min-height:180px;padding:18px}.chero h2{font-size:20px}}
+/* gerbang benar-benar bersih: hanya dua kotak di tengah layar (tanpa menu, sapaan, user, tombol) */
+#home[data-area=gate]{display:flex;flex-direction:column;padding:24px;overflow-y:auto}
+#home[data-area=gate] .side,#home[data-area=gate] .mnav,#home[data-area=gate] .sheet,#home[data-area=gate] .top,#pGate>.sec{display:none!important}
+#home[data-area=gate] .main{height:auto;flex:none;margin:auto 0;width:100%;align-items:center;overflow:visible;padding:0}
+#pGate{width:min(1240px,100%,calc((100vh - 64px)*2.8 + 26px))}
+#pGate .gate{gap:26px;animation:none}
+#pGate .gbox{animation:gin .9s cubic-bezier(.2,.9,.2,1) both}#pGate .gbox+.gbox{animation-delay:.12s}
+@keyframes gin{from{opacity:0;transform:translateY(26px) scale(.97)}}
+@media(max-width:700px){#home[data-area=gate]{padding:16px;min-height:100vh;min-height:100dvh}#pGate{width:100%}#pGate .gate{gap:16px}}
+@media(prefers-reduced-motion:reduce){#pGate .gbox{animation:none}}
+@media(prefers-reduced-motion:reduce){.gbox img,.gbox video{transition:none}.gbox:hover img,.gbox.play img,.gbox:hover video,.gbox.play video{transform:none}.pn>*{animation:none}}
 </style>
 <link rel="stylesheet" href="wallpaper.css">
 </head>
@@ -177,13 +229,13 @@ a.app:hover{transform:translateY(-4px);border-color:var(--ac);box-shadow:0 18px 
   <div class="sgl">MENU</div>
   <nav aria-label="Menu utama">
    <a class="ni on" href="index.html" title="Beranda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg><span class="nl">Beranda</span></a>
-   <a class="ni" href="work-order.html" title="Work Order"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1zM8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2M9 12h6M9 16h4"/></svg><span class="nl">Work Order</span></a>
-   <a class="ni" href="master-paddock.html" title="Master Paddock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span class="nl">Master Paddock</span></a>
-   <a class="ni" href="master-operation.html" title="Master Operation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/></svg><span class="nl">Master Operation</span></a>
-   <a class="ni" href="master-unit.html" title="Master Unit"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="17" r="3"/><circle cx="18" cy="18" r="2"/><path d="M10 17h6M7 14V8h6l3 4h3v5M13 8V5h3"/></svg><span class="nl">Master Unit</span></a>
-   <a class="ni" id="lg1" href="log.html" title="Log Aktivitas" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg><span class="nl">Log Aktivitas</span></a>
-   <a class="ni" id="ap1" href="approval.html" title="Approval" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4L12 14.01l-3-3"/></svg><span class="nl">Approval</span></a>
-   <span class="ni off" title="Segera hadir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="nl">Laporan &middot; segera</span></span>
+   <a class="ni ag" href="work-order.html" title="Work Order"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1zM8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2M9 12h6M9 16h4"/></svg><span class="nl">Work Order</span></a>
+   <a class="ni ag" href="master-paddock.html" title="Master Paddock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span class="nl">Master Paddock</span></a>
+   <a class="ni ag" href="master-operation.html" title="Master Operation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/></svg><span class="nl">Master Operation</span></a>
+   <a class="ni ag" href="master-unit.html" title="Master Unit"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="17" r="3"/><circle cx="18" cy="18" r="2"/><path d="M10 17h6M7 14V8h6l3 4h3v5M13 8V5h3"/></svg><span class="nl">Master Unit</span></a>
+   <a class="ni ag" id="lg1" href="log.html" title="Log Aktivitas" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg><span class="nl">Log Aktivitas</span></a>
+   <a class="ni ag" id="ap1" href="approval.html" title="Approval" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4L12 14.01l-3-3"/></svg><span class="nl">Approval</span></a>
+   <span class="ni off ag" title="Segera hadir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="nl">Laporan &middot; segera</span></span>
   </nav>
   <button class="ni" id="bTheme" title="Ganti tema" aria-label="Ganti tema terang/gelap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="nl">Ganti tema</span></button>
   <button class="ni out" id="bOut" title="Keluar" aria-label="Keluar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span class="nl">Keluar</span></button>
@@ -194,20 +246,42 @@ a.app:hover{transform:translateY(-4px);border-color:var(--ac);box-shadow:0 18px 
   <div class="sh-brand"><div class="logo sm"><span>WO</span></div><span><b>GPA PORTAL</b><small>Work Order System</small></span></div>
   <div class="sh-list">
    <a class="sh-i on" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg><span>Beranda</span></a>
-   <a class="sh-i" href="work-order.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1zM8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2M9 12h6M9 16h4"/></svg><span>Work Order</span></a>
-   <a class="sh-i" href="master-paddock.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>Master Paddock</span></a>
-   <a class="sh-i" href="master-operation.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/></svg><span>Master Operation</span></a>
-   <a class="sh-i" href="master-unit.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="17" r="3"/><circle cx="18" cy="18" r="2"/><path d="M10 17h6M7 14V8h6l3 4h3v5M13 8V5h3"/></svg><span>Master Unit</span></a>
-   <a class="sh-i" id="lg2" href="log.html" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg><span>Log Aktivitas</span></a>
-   <a class="sh-i" id="ap2" href="approval.html" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4L12 14.01l-3-3"/></svg><span>Approval</span></a>
-   <span class="sh-i off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Laporan &middot; segera</span></span>
+   <a class="sh-i ag" href="work-order.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1zM8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2M9 12h6M9 16h4"/></svg><span>Work Order</span></a>
+   <a class="sh-i ag" href="master-paddock.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>Master Paddock</span></a>
+   <a class="sh-i ag" href="master-operation.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/></svg><span>Master Operation</span></a>
+   <a class="sh-i ag" href="master-unit.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="17" r="3"/><circle cx="18" cy="18" r="2"/><path d="M10 17h6M7 14V8h6l3 4h3v5M13 8V5h3"/></svg><span>Master Unit</span></a>
+   <a class="sh-i ag" id="lg2" href="log.html" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg><span>Log Aktivitas</span></a>
+   <a class="sh-i ag" id="ap2" href="approval.html" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4L12 14.01l-3-3"/></svg><span>Approval</span></a>
+   <span class="sh-i off ag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Laporan &middot; segera</span></span>
   </div>
  </div>
  <div class="main">
   <header class="top">
-   <div><h1 class="hi"><span id="gr">Selamat datang</span>, <span id="nm"></span></h1><p class="sub2">GPA Portal &middot; pilih modul yang ingin Anda buka.</p><span class="who" id="who"></span></div>
+   <div><h1 class="hi"><span id="gr">Selamat datang</span>, <span id="nm"></span></h1><p class="sub2" id="sub2">GPA Portal &middot; pilih area yang ingin Anda buka.</p><span class="who" id="who"></span></div>
    <div class="tools"><button class="pill" id="bTheme2" aria-label="Ganti tema"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="tx">Tema</span></button><button class="pill" id="bOut2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span class="tx">Keluar</span></button></div>
   </header>
+  <div class="pn" id="pGate">
+   <div class="sec">Pilih area</div>
+   <div class="gate">
+    <a class="gbox" href="#agri" data-v="area-agri.mp4" aria-label="Buka Agriculture">
+     <img src="area-agri.jpg" alt="" decoding="async"><video muted loop playsinline preload="none" disablepictureinpicture></video>
+     <i class="gshade"></i><i class="gsheen"></i><i class="gring"></i><i class="gspin"></i>
+     <span class="ghead"><span class="gbadge"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5C13 14 10 20 10 26a10 10 0 0 0 20 0C30 20 27 14 20 5Z" fill="rgba(255,255,255,.95)"/><path d="M20 12C16 18 14 22 14 26" stroke="#7fb04a" stroke-width="2" fill="none"/></svg></span><b>Agriculture</b></span>
+    </a>
+    <a class="gbox" href="#cane" data-v="area-cane.mp4" aria-label="Buka Cane Harvesting">
+     <img src="area-cane.jpg" alt="" decoding="async"><video muted loop playsinline preload="none" disablepictureinpicture></video>
+     <i class="gshade"></i><i class="gsheen"></i><i class="gring"></i><i class="gspin"></i>
+     <span class="ghead"><span class="gbadge"><svg viewBox="0 0 40 40" aria-hidden="true"><g stroke="rgba(255,255,255,.95)" stroke-width="3" fill="none" stroke-linecap="round"><path d="M14 34V8M26 34V8M14 16h12M14 24h12"/></g><path d="M14 8C10 4 8 3 5 3c1 4 4 6 9 6ZM26 8c4-4 6-5 9-5-1 4-4 6-9 6Z" fill="rgba(255,255,255,.9)"/></svg></span><b>Cane Harvesting</b></span>
+    </a>
+   </div>
+  </div>
+  <div class="pn" id="pCane">
+   <div class="chero"><img src="area-cane.jpg" alt="" decoding="async"><div><small>Cane Harvesting</small><h2>Modul panen tebu sedang disiapkan</h2><p>Area ini akan berisi modul untuk kegiatan panen tebu.</p>
+    <div class="acts"><a class="pill" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Pilih area lain</span></a></div></div></div>
+   <div class="sec">Modul</div>
+   <div class="apps"><div class="app gl off"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg></div><h3>Segera hadir</h3><p>Modul Cane Harvesting akan ditambahkan di sini.</p></div></div>
+  </div>
+  <div class="pn" id="pAgri">
   <div class="row1">
    <div class="hero"><div><small>Ringkasan Work Order</small><h2><span id="h_open">-</span> WO masih open</h2><p id="h_sub">Memuat ringkasan...</p>
      <div class="acts"><a class="pill" href="work-order.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Daftar WO</span></a></div></div>
@@ -229,17 +303,18 @@ a.app:hover{transform:translateY(-4px);border-color:var(--ac);box-shadow:0 18px 
    <a class="app gl" id="ap3" href="approval.html" hidden><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4L12 14.01l-3-3"/></svg></div><h3>Approval</h3><p>Finalisasi Close, pulihkan WO terhapus (admin).</p><span class="go">BUKA &rarr;</span></a>
    <div class="app gl off"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div><h3>Laporan</h3><p>Segera hadir.</p></div>
   </div>
+  </div>
  </div>
  <nav class="mnav" id="mnav" aria-label="Menu">
-  <button type="button" class="ni on" aria-label="Buka menu: Beranda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg></button><button type="button" class="ni" aria-label="Buka menu: Work Order"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1zM8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2M9 12h6M9 16h4"/></svg></button>
-  <button type="button" class="ni" aria-label="Buka menu: Paddock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button><button type="button" class="ni" aria-label="Buka menu: Operation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/></svg></button><button type="button" class="ni" aria-label="Buka menu: Unit"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="17" r="3"/><circle cx="18" cy="18" r="2"/><path d="M10 17h6M7 14V8h6l3 4h3v5M13 8V5h3"/></svg></button>
+  <button type="button" class="ni on" aria-label="Buka menu: Beranda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg></button><button type="button" class="ni ag" aria-label="Buka menu: Work Order"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1zM8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2M9 12h6M9 16h4"/></svg></button>
+  <button type="button" class="ni ag" aria-label="Buka menu: Paddock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button><button type="button" class="ni ag" aria-label="Buka menu: Operation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/></svg></button><button type="button" class="ni ag" aria-label="Buka menu: Unit"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="17" r="3"/><circle cx="18" cy="18" r="2"/><path d="M10 17h6M7 14V8h6l3 4h3v5M13 8V5h3"/></svg></button>
  </nav>
 </section>
 </div>
 <script>
 /* tampil instan: bila profil sudah tersimpan, beranda langsung muncul sebelum Firebase selesai dimuat */
 try{var p=JSON.parse(localStorage.getItem('woProfile')||'null'),s=JSON.parse(localStorage.getItem('woStats')||'null'),g=function(i){return document.getElementById(i)};
-if(p){g('boot').hidden=true;g('home').hidden=false;g('stage').className='home';g('nm').textContent=p.nama||p.email;g('who').textContent=(p.role||'')+' \u00b7 '+p.email;
+if(p){g('boot').hidden=true;g('home').hidden=false;g('home').setAttribute('data-area',{'#agri':'agri','#cane':'cane'}[location.hash]||'gate');g('stage').className='home';g('nm').textContent=p.nama||p.email;g('who').textContent=(p.role||'')+' \u00b7 '+p.email;
 if(s){g('s_open').textContent=s.open;g('s_closed').textContent=s.closed;g('s_total').textContent=s.total}}
 g('stage').setAttribute('data-th',localStorage.getItem('woTheme')||'light')}catch(e){}
 </script>
@@ -312,7 +387,7 @@ async function enter(u){
   if(!c.snap.exists()){why('Akun belum punya role. Buat dokumen users/'+u.uid+' di Firestore.');forget();shown=false;await signOut(auth);return}
   const me=c.snap.data();
   p={uid:u.uid,nama:me.nama||'',role:me.role||'',email:u.email||''};ls(PK,JSON.stringify(p));
-  ls('woWhy',null);bootMsg('Memuat...',false);paint(p);busy(false);view('home');shown=true;stats();
+  ls('woWhy',null);bootMsg('Memuat...',false);paint(p);busy(false);view('home');shown=true;if(area==='agri')stats();
  }catch(e){
   if(HARD.includes(e.code)){why('Akses ditolak oleh server ('+e.code+'). Login ulang; bila terus terjadi hubungi admin.');forget();shown=false;await signOut(auth);return}
   busy(false);
@@ -320,6 +395,50 @@ async function enter(u){
   view('boot');bootMsg('Koneksi bermasalah. Anda tetap login.',true);$('bt').title=e.code||'error'
  }
 }
+/* ===== area: gerbang -> Agriculture / Cane Harvesting. Beranda selalu kembali ke gerbang. =====
+ * Hitungan WO (2 read) hanya diambil saat masuk Agriculture. Video baru diunduh saat kotak pertama kali disentuh kursor. */
+const AREA={'#agri':'agri','#cane':'cane'},SUB={gate:'GPA Portal &middot; pilih area yang ingin Anda buka.',agri:'<a href="index.html">Beranda</a> &rsaquo; Agriculture &middot; pilih modul yang ingin Anda buka.',cane:'<a href="index.html">Beranda</a> &rsaquo; Cane Harvesting'};
+let area='gate',gateSpot=null;
+const boxes=[...document.querySelectorAll('.gbox')];
+function applyArea(){
+ area=AREA[location.hash]||'gate';
+ $('home').setAttribute('data-area',area);$('sub2').innerHTML=SUB[area];
+ if(area!=='gate')boxes.forEach(b=>b.stop&&b.stop());else if(gateSpot)gateSpot();
+ if(area==='agri'&&db)stats();
+ $('home').querySelector('.main').scrollTop=0;
+}
+function goArea(h){if(location.hash!==h){history.pushState(null,'',h||location.pathname)}applyArea();setSide(false);setSheet(false)}
+addEventListener('popstate',applyArea);addEventListener('hashchange',applyArea);
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.button)return;
+ const h=a.getAttribute('href');
+ if(h==='index.html'){e.preventDefault();goArea('')}
+ else if(h==='#agri'||h==='#cane'){e.preventDefault();goArea(h)}});
+{
+ const hover=matchMedia('(hover:hover)').matches,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ const cn=navigator.connection,lite=!!(cn&&(cn.saveData||/2g|3g/.test(cn.effectiveType||'')));
+ boxes.forEach(b=>{
+  const v=b.querySelector('video'),hd=b.querySelector('.ghead');let want=false;
+  const play=b.play=()=>{if(still)return;want=true;if(!v.src){b.classList.add('load');v.src=b.dataset.v;v.addEventListener('playing',()=>b.classList.remove('load'),{once:true})}
+   v.play().then(()=>{if(want)b.classList.add('play')}).catch(()=>b.classList.remove('load'))};
+  b.stop=()=>{want=false;b.classList.remove('play');setTimeout(()=>{if(!want&&v.src)v.pause()},600)};
+  if(!hover)return;
+  b.addEventListener('pointerenter',play);
+  b.addEventListener('pointerleave',()=>{b.stop();b.style.transform='';hd.style.transform=''});
+  b.addEventListener('pointermove',e=>{const r=b.getBoundingClientRect(),px=(e.clientX-r.left)/r.width-.5,py=(e.clientY-r.top)/r.height-.5;
+   b.style.transform='rotateY('+(px*7)+'deg) rotateX('+(-py*7)+'deg) translateY(-6px)';hd.style.transform='translateZ(60px) translate('+(px*10)+'px,'+(py*8)+'px)'});
+ });
+ /* HP / layar sentuh: satu video saja yang berputar, bergantian tiap 10 detik (1 putaran) di antara kotak yang terlihat.
+  * Tidak diputar otomatis bila mode hemat data / koneksi lambat. */
+ if(!hover&&!still&&!lite){
+  const seen=new Set();let cur=null;
+  const pick=nx=>{if(nx===cur)return;if(cur)cur.stop();cur=nx;if(cur)cur.play()};
+  gateSpot=()=>{const L=boxes.filter(b=>seen.has(b));if(area!=='gate'||!L.length){pick(null);return}if(!cur||!seen.has(cur))pick(L[0]);else cur.play()};
+  const io=new IntersectionObserver(x=>{x.forEach(y=>y.isIntersecting?seen.add(y.target):seen.delete(y.target));gateSpot()},{threshold:.6});
+  boxes.forEach(b=>io.observe(b));
+  setInterval(()=>{if(area!=='gate'||document.hidden)return;const L=boxes.filter(b=>seen.has(b));if(L.length>1)pick(L[(L.indexOf(cur)+1)%L.length])},10000);
+ }
+}
+applyArea();
 $('bRetry').onclick=()=>{bootMsg('Memuat...',false);if(auth.currentUser)enter(auth.currentUser)};
 async function stats(){
  if(Date.now()-(+ls('woStatsT')||0)<6e5&&jget(SK))return;      // hitungan diingat 10 menit (dihapus otomatis setelah simpan/close/hapus WO)
