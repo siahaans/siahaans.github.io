@@ -1,5 +1,5 @@
 import {auth,signInWithEmailAndPassword,signOut,onAuthStateChanged,connect,doc,getDoc,setDoc,addDoc,collection,query,where,orderBy,limit,startAfter,getDocs,getCountFromServer,serverTimestamp,deleteField,deleteDoc,writeBatch,Timestamp} from "./firebase.js?v=20";   // ?v= : cegah browser memakai firebase.js lama (tanpa writeBatch) dari cache
-import {ls} from "./util.js";
+import {ls,pk,clean} from "./util.js";
 import {cacheGet,cacheSet,enc,dec,tsMs} from "./wocache.js?v=1";
 import {startJob,sendToOneDrive} from "./ms.js?v=1";
 import {loadPaddocks,searchPaddocks,getPaddock,fmtLuas,basisOf,luasFor,basisWarn,basisRank,basisLow,TS} from "./paddock.js?v=24";
@@ -8,11 +8,12 @@ import {loadUnits,unitsOf,getUnit} from "./unit.js";
 
 const $=id=>document.getElementById(id);
 let db;
-const mods={},MV={'export-excel':23,summary:22,costing:22,audit:22};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
+const mods={},MV={laporan:3,'export-excel':23,summary:22,costing:22,audit:22};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
 let me=null,cur={id:null,status:'open',mode:'plan'},master=null,ops=null,padFail=false,opsFail=false,luasRO=true,sel=-1;
 const MAXR=100;
 const isR=(...r)=>r.includes(me.role)||me.role==='admin';
-const show=v=>{['list','formv'].forEach(x=>$(x).hidden=x!==v);$('nav').hidden=false;$('ld').hidden=true;document.body.dataset.v=v;$('bList').classList.toggle('on',v==='list');if(v==='list')dBar()};
+const show=v=>{['list','formv','rep'].forEach(x=>$(x).hidden=x!==v);$('nav').hidden=false;$('ld').hidden=true;document.body.dataset.v=v;$('bList').classList.toggle('on',v==='list');$('bRep').classList.toggle('on',v==='rep');
+ if(v!=='rep'&&location.hash==='#laporan')history.replaceState(null,'',location.pathname+location.search);if(v==='list')dBar()};
 const msg=e=>alert('Gagal: '+(e.code||e.message)+(e.code==='permission-denied'?'\nDitolak server. Bila Anda baru memasang fitur Log Aktivitas, pastikan Rules koleksi auditLogs sudah di-Publish di Firebase.':''));
 
 /* ---------- referensi DOM ---------- */
@@ -1081,13 +1082,14 @@ onAuthStateChanged(auth,async u=>{
   me={uid:u.uid,...d.data()};
   {const w=$('who'),mk=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;e.textContent=x;return e};w.textContent='';w.append(mk('i','av',(me.nama||u.email||'?').trim().charAt(0).toUpperCase()),mk('b','',me.nama||u.email),mk('em','',me.role||''))}
   $('bNew').hidden=!isR('mandor');$('bOd').hidden=me.role!=='admin';
-  loadList().finally(()=>{loadMaster();loadOpsMaster();loadUnitMaster();auditMod()});   // daftar tampil dulu, master CSV menyusul
+  (location.hash==='#laporan'?loadRep():loadList()).finally(()=>{loadMaster();loadOpsMaster();loadUnitMaster();auditMod()});   // daftar tampil dulu, master CSV menyusul
  }catch(e){$('ld').hidden=false;$('ld').textContent='Gagal terhubung: '+(e.code||e.message)+'. Kembali ke Beranda lalu login ulang.'}
 });
 $('bHist').onclick=()=>{if(cur.id)window.open('log.html?wo='+encodeURIComponent(cur.id),'_blank')};
 $('bHome').onclick=()=>{if(okLeave())location.href='index.html'};
 $('bOut').onclick=()=>{if(okLeave()){ls('woWhy',null);signOut(auth)}};
 $('bList').onclick=()=>{if(okLeave())loadList()};
+$('bRep').onclick=()=>{if(okLeave())loadRep()};
 
 /* ---------- daftar WO ---------- */
 const stOf=x=>x.status==='closed'?'closed':'open';            // status lama (draft/dibuat/dst) dianggap open
@@ -1314,6 +1316,32 @@ $('bXd').onclick=async()=>{
  }catch(e){alert('Gagal export Excel: '+(e.code||e.message||e))}
  finally{busyL=false;b.disabled=false;lb.textContent=t}
 };
+
+/* ---------- Laporan Rencana vs Realisasi (laporan.js) ----------
+ * Semua WO dari salinan di browser (sinkron perubahan dulu bila > 1 menit); dihitung per baris aktivitas yang tanggalnya
+ * di dalam rentang Dari-Sampai. Pilihan terakhir diingat (repF). */
+async function loadRep(){
+ show('rep');history.replaceState(null,'','#laporan');
+ let f={};try{f=JSON.parse(ls('repF')||'{}')}catch(e){}
+ if(!$('rFrom').value||!$('rTo').value){const t=todayStr();$('rFrom').value=f.from||t.slice(0,8)+'01';$('rTo').value=f.to||t}
+ if(!('v' in $('rDept').dataset))$('rDept').dataset.v=f.dept||'';
+ if(!listOk)$('rBody').textContent='Memuat data WO…';
+ try{await syncList(SYNC_AGE)}catch(e){toast('Gagal memperbarui data WO: '+(e.code||e.message))}
+ const sel=$('rDept'),v=sel.dataset.v||'',ds=[...new Set(listDocs.map(d=>deptOf(d.x)).filter(Boolean))].sort();
+ sel.innerHTML='';[['','Semua department'],...ds.map(d=>[d,d])].forEach(([k,t])=>sel.add(new Option(t,k)));sel.value=ds.includes(v)?v:'';
+ repDraw();
+}
+async function repDraw(){
+ let f=$('rFrom').value,t=$('rTo').value;
+ if(!f||!t){$('rBody').textContent='Pilih tanggal Dari dan Sampai.';return}
+ if(f>t){[f,t]=[t,f];$('rFrom').value=f;$('rTo').value=t}
+ $('rDept').dataset.v=$('rDept').value;ls('repF',JSON.stringify({from:f,to:t,dept:$('rDept').value}));
+ const{buildReport,renderReport}=await mod('laporan');
+ const nameOf=c=>{const o=ops&&c&&ops.find(o=>pk(o.code)===pk(c));return o?clean(o.desc):''};
+ renderReport($('rBody'),buildReport({docs:listDocs.map(xlDoc),from:f,to:t,dept:$('rDept').value,today:todayStr(),nameOf}));
+}
+['rFrom','rTo','rDept'].forEach(i=>$(i).addEventListener('change',repDraw));
+$('rPrint').onclick=()=>window.print();
 
 /* Kirim ke OneDrive (admin): SEMUA WO (bukan hanya yang terfilter) -> "GPA Work Order/Data WO.xlsx" di OneDrive akun Microsoft
  * yang login (ditimpa), lalu file itu terbuka di tab baru. Tab dibuka langsung saat klik supaya tidak diblokir browser. */
