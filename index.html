@@ -79,6 +79,13 @@
 .ni:hover{background:rgba(255,255,255,.2);color:var(--ink)}.ni:hover svg{transform:scale(1.12)}
 .ni.on{background:var(--act);color:var(--act-ink);box-shadow:0 6px 16px rgba(0,0,0,.25);font-weight:700}
 .ni.off{opacity:.38;pointer-events:none}
+/* sidebar: satu sorotan yang bergeser mengikuti kursor; kursor keluar = kembali ke halaman aktif (Keluar = merah) */
+#stage.home{--ind:rgba(255,255,255,.82)}#stage.home[data-th=light]{--ind:rgba(58,40,35,.66)}
+.side .hlb{position:absolute;z-index:0;left:10px;right:10px;top:0;height:44px;border-radius:14px;background:var(--ind);box-shadow:0 6px 18px rgba(0,0,0,.14);transform:translateY(var(--y,0));opacity:0;pointer-events:none;transition:transform .38s cubic-bezier(.2,.9,.2,1),background-color .25s,opacity .2s}
+.side .hlb.on{opacity:1}.side .hlb.snap{transition:none}.side .hlb.out{background:rgba(229,72,77,.85)}
+.side .ni{z-index:1}.side .ni:hover{background:transparent}
+.side .ni.on{background:transparent;box-shadow:none;color:var(--ink)}
+.side .ni.hl,.side .ni.out.hl{color:var(--act-ink)}.side .ni.out.hl{color:#fff}
 .side .sp2{flex:1;min-height:6px}
 .ni.out:hover{color:#e5484d}
 .main{min-width:0;overflow-y:auto;padding:2px 4px 18px 2px;display:flex;flex-direction:column;gap:16px;scrollbar-width:thin}
@@ -127,7 +134,7 @@ a.dbox:focus-visible{outline:3px solid var(--ac);outline-offset:3px}
 .main{height:100%}
 .main>*{animation:up .7s cubic-bezier(.2,.9,.2,1) both}.main>:nth-child(2){animation-delay:.07s}.main>:nth-child(3){animation-delay:.14s}.main>:nth-child(4){animation-delay:.2s}.main>:nth-child(5){animation-delay:.26s}.main>:nth-child(6){animation-delay:.3s}
 @keyframes up{from{opacity:0;transform:translateY(18px)}}
-@media(prefers-reduced-motion:reduce){.main>*{animation:none}.side{transition:none}}
+@media(prefers-reduced-motion:reduce){.main>*{animation:none}.side,.side .hlb{transition:none}}
 
 #home.open .side{background:linear-gradient(160deg,rgba(255,255,255,.82),rgba(255,248,244,.7))}
 #stage.home:not([data-th=light]) #home.open .side{background:linear-gradient(160deg,rgba(28,36,84,.82),rgba(14,18,48,.78))}
@@ -351,6 +358,16 @@ const hm=$('home'),scr=$('scrim'),sd=$('side'),sh=$('sheet');let pin=false,hT=0;
 const isM=()=>matchMedia('(max-width:700px)').matches;
 function setSide(o,k){clearTimeout(hT);hm.classList.toggle('open',o);$('bBrand').setAttribute('aria-expanded',String(o));if(k==='pin'){pin=o;scr.classList.toggle('on',o)}if(!o){pin=false;scr.classList.remove('on')}}
 $('bBrand').onclick=()=>setSide(!hm.classList.contains('open')||!pin,'pin');
+{const hb=document.createElement('i');hb.className='hlb snap';hb.setAttribute('aria-hidden','true');sd.prepend(hb);let at=null,lh=-1;
+ const go=(el,snap)=>{if(at)at.classList.remove('hl');at=el&&el.offsetParent?el:null;hb.classList.toggle('on',!!at);if(!at)return;
+  hb.classList.toggle('snap',!!snap);hb.classList.toggle('out',at.classList.contains('out'));
+  hb.style.setProperty('--y',(at.getBoundingClientRect().top-sd.getBoundingClientRect().top-sd.clientTop)+'px');at.classList.add('hl');
+  if(snap){void hb.offsetWidth;hb.classList.remove('snap')}};
+ const home=snap=>go(sd.querySelector('nav .ni.on'),snap);
+ sd.querySelectorAll('.ni').forEach(n=>{n.addEventListener('pointerenter',()=>go(n));n.addEventListener('focus',()=>go(n))});
+ sd.addEventListener('pointerleave',()=>home());sd.addEventListener('focusout',e=>{if(!sd.contains(e.relatedTarget))home()});
+ new ResizeObserver(([e])=>{const h=e.contentRect.height;if(!at||h!==lh){lh=h;home(true)}}).observe(sd);   // sidebar muncul / tinggi layar berubah: langsung ke halaman aktif (lebar saat buka-tutup diabaikan)
+}
 sd.addEventListener('pointerenter',e=>{if(e.pointerType!=='mouse'||isM())return;clearTimeout(hT);hT=setTimeout(()=>{if(!hm.classList.contains('open'))setSide(true)},90)});
 sd.addEventListener('pointerleave',e=>{if(e.pointerType!=='mouse'||pin)return;clearTimeout(hT);hT=setTimeout(()=>setSide(false),260)});
 function setSheet(o){sh.classList.toggle('on',o);sh.setAttribute('aria-hidden',String(!o));scr.classList.toggle('on',o)}
