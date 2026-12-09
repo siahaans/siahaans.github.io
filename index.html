@@ -90,26 +90,6 @@
 .tools{display:flex;gap:8px;flex:none}
 .pill{height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--gb);background:var(--gl);color:var(--ink);cursor:pointer;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);text-decoration:none;transition:.2s}
 .pill:hover{border-color:var(--ac)}.pill svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.row1{display:grid;grid-template-columns:minmax(0,2fr) minmax(220px,1fr);gap:16px}
-.hero{position:relative;overflow:hidden;padding:22px 24px;border-radius:22px;background:var(--hero);color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.25);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}
-.hero::after{content:"";position:absolute;right:-60px;top:-80px;width:260px;height:260px;border-radius:50%;background:rgba(255,255,255,.12);pointer-events:none}
-.hero small{font-size:11px;letter-spacing:.12em;text-transform:uppercase;opacity:.85}
-.hero h2{margin:6px 0 4px;font-size:25px;line-height:1.2;font-weight:700}
-.hero p{margin:0 0 16px;opacity:.9;font-size:13px}
-.hero .acts{display:flex;gap:8px;flex-wrap:wrap;position:relative;z-index:1}
-.hero .pill{background:#fff;color:#2a1a16;border:0}
-.ring{position:relative;z-index:1;width:112px;height:112px;border-radius:50%;background:conic-gradient(#fff calc(var(--p,0)*1%),rgba(255,255,255,.28) 0);display:grid;place-items:center}
-.ring::before{content:"";position:absolute;inset:11px;border-radius:50%;background:rgba(0,0,0,.18);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.ring b{position:relative;font-size:24px;margin-top:-8px}.ring i{position:absolute;bottom:30px;font-style:normal;font-size:9px;letter-spacing:.1em;text-transform:uppercase;opacity:.85}
-.date{padding:18px 20px;display:flex;flex-direction:column;justify-content:center;gap:2px}
-.date .dn{font-size:52px;font-weight:300;line-height:1;color:var(--ac)}
-.date .dw{font-size:16px;font-weight:700}.date .dm{font-size:12.5px;color:var(--mut)}
-.date .tm{margin-top:10px;font-size:22px;font-weight:600;letter-spacing:.04em}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.st{padding:16px 18px 14px}.st small{display:flex;align-items:center;gap:7px;color:var(--mut);text-transform:uppercase;letter-spacing:.1em;font-size:10.5px}
-.st small i{width:8px;height:8px;border-radius:50%;background:var(--c)}
-.st b{display:block;margin:6px 0 10px;font-size:34px;line-height:1;font-weight:700}
-.bar{height:5px;border-radius:9px;background:rgba(128,128,128,.22);overflow:hidden}.bar u{display:block;height:100%;width:var(--w,0%);background:var(--c);border-radius:9px;transition:width .8s}
 .sec{margin:2px 0 -6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
 .apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
 .app{position:relative;display:flex;flex-direction:column;padding:18px;text-decoration:none;color:inherit;transition:.25s;overflow:hidden}
@@ -119,11 +99,25 @@ a.app:hover{transform:translateY(-4px);border-color:var(--ac);box-shadow:0 18px 
 .app h3{margin:0 0 4px;font-size:16px}.app p{margin:0 0 12px;color:var(--mut);font-size:12.5px;line-height:1.4;flex:1}.go{color:var(--ac);font-size:12px;font-weight:700;letter-spacing:.06em}
 .app.off{opacity:.5}
 .mnav{display:none}
-@media(max-width:900px){.row1{grid-template-columns:1fr}.date{flex-direction:row;align-items:center;gap:14px}.date .tm{margin:0 0 0 auto}}
+/* Beranda Agriculture: dua kotak besar (Work Order, Laporan); miniatur lembar WO / grafik menyembul dari pojok */
+#home[data-area=agri] #pAgri{flex:1;min-height:0}
+.duo{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:16px;min-height:360px;max-height:780px}
+.dbox{display:flex;flex-direction:column;overflow:hidden;padding:30px 32px;text-decoration:none;color:var(--ink);transition:transform .35s cubic-bezier(.2,.9,.2,1),border-color .25s}
+.dbox h2{margin:0 0 6px;font-size:30px;line-height:1.15;letter-spacing:-.01em}
+.dbox p{margin:0 0 18px;max-width:34ch;color:var(--ink);opacity:.72;font-size:14px;line-height:1.5}
+.dtx{position:relative;z-index:1}
+.dgo{background:var(--act);color:var(--act-ink);border-color:transparent;font-weight:700;padding:0 18px}
+.soon{display:inline-block;padding:5px 12px;border-radius:999px;border:1px dashed currentColor;color:var(--ink);opacity:.7;font-size:12px}
+.dart{position:absolute;right:-4%;bottom:-12%;width:min(80%,600px);height:auto;transform:rotate(-5deg);transform-origin:80% 100%;filter:drop-shadow(0 18px 30px rgba(40,20,10,.28));transition:transform .5s cubic-bezier(.2,.9,.2,1)}
+a.dbox:hover{transform:translateY(-3px);border-color:var(--ac)}
+a.dbox:hover .dart,a.dbox:focus-visible .dart{transform:translateY(-14px) rotate(-3deg)}
+a.dbox:focus-visible{outline:3px solid var(--ac);outline-offset:3px}
+.dbox.off{cursor:default}.dbox.off .dart{filter:grayscale(.45) drop-shadow(0 18px 30px rgba(40,20,10,.18));opacity:.9}
+@media(prefers-reduced-motion:reduce){.dbox,.dart{transition:none}}
 @media(max-width:700px){
  #home{padding:12px 12px 84px;height:auto;min-height:100%}#stage.home{overflow-y:auto}.side{display:none}#home,#home.open{--sw:0px}.main{overflow:visible}
- .hi{font-size:21px}.hero{grid-template-columns:1fr;padding:18px}.ring{display:none}.hero h2{font-size:21px}
- .stats{gap:10px}.st{padding:12px}.st b{font-size:26px}.apps{grid-template-columns:1fr 1fr;gap:10px}.app{padding:14px}.app p{display:none}.pill .tx{display:none}.pill{padding:0 11px}
+ .hi{font-size:21px}
+ .duo{grid-template-columns:1fr;min-height:0;max-height:none}.dbox{min-height:230px;padding:22px}.dbox h2{font-size:24px}.dart{width:min(78%,330px)}.apps{grid-template-columns:1fr 1fr;gap:10px}.app{padding:14px}.app p{display:none}.pill .tx{display:none}.pill{padding:0 11px}
  .mnav{display:flex;position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:20;justify-content:space-around;padding:6px;border-radius:22px;background:var(--side);border:1px solid var(--gb);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:var(--sh)}
  .mnav .ni{width:52px;padding:0;justify-content:center}
  .mnav .nl{display:none}
@@ -133,7 +127,6 @@ a.app:hover{transform:translateY(-4px);border-color:var(--ac);box-shadow:0 18px 
 .main{height:100%}
 .main>*{animation:up .7s cubic-bezier(.2,.9,.2,1) both}.main>:nth-child(2){animation-delay:.07s}.main>:nth-child(3){animation-delay:.14s}.main>:nth-child(4){animation-delay:.2s}.main>:nth-child(5){animation-delay:.26s}.main>:nth-child(6){animation-delay:.3s}
 @keyframes up{from{opacity:0;transform:translateY(18px)}}
-.hero{box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 20px 50px rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.3);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
 @media(prefers-reduced-motion:reduce){.main>*{animation:none}.side{transition:none}}
 
 #home.open .side{background:linear-gradient(160deg,rgba(255,255,255,.82),rgba(255,248,244,.7))}
@@ -293,27 +286,29 @@ a.app:hover{transform:translateY(-4px);border-color:var(--ac);box-shadow:0 18px 
    <div class="apps"><a class="app gl" href="panen.html"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg></div><h3>Simulasi Rencana Panen</h3><p>Urutan paddock, jadwal unit, dan peta harvester + haul-out.</p><span class="go">BUKA &rarr;</span></a></div>
   </div>
   <div class="pn" id="pAgri">
-  <div class="row1">
-   <div class="hero"><div><small>Ringkasan Work Order</small><h2><span id="h_open">-</span> WO masih open</h2><p id="h_sub">Memuat ringkasan...</p>
-     <div class="acts"><a class="pill" href="work-order.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Daftar WO</span></a></div></div>
-    <div class="ring" id="ring" style="--p:0" role="img" aria-label="Persentase WO closed"><b id="h_pct">0%</b><i>closed</i></div></div>
-   <div class="date gl"><span class="dn" id="d_n">--</span><span class="dw" id="d_w"></span><span class="dm" id="d_m"></span><span class="tm" id="d_t"></span></div>
-  </div>
-  <div class="stats">
-   <div class="st gl" style="--c:#4d8dff"><small><i></i>Total WO</small><b id="s_total">-</b><div class="bar"><u style="--w:100%"></u></div></div>
-   <div class="st gl" style="--c:#f0a23b"><small><i></i>Open</small><b id="s_open">-</b><div class="bar"><u id="b_open"></u></div></div>
-   <div class="st gl" style="--c:#2fbf8a"><small><i></i>Closed</small><b id="s_closed">-</b><div class="bar"><u id="b_closed"></u></div></div>
-  </div>
-  <div class="sec">Modul</div>
-  <div class="apps">
-   <a class="app gl" href="work-order.html"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1zM8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2M9 12h6M9 16h4"/></svg></div><h3>Work Order</h3><p>Buat, periksa, dan setujui Work Order.</p><span class="go">BUKA &rarr;</span></a>
-   <a class="app gl" href="master-paddock.html"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></div><h3>Master Paddock</h3><p>Paddock, varietas, status, dan luasan.</p><span class="go">BUKA &rarr;</span></a>
-   <a class="app gl" href="master-operation.html"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/></svg></div><h3>Master Operation</h3><p>Op Code dan aktivitas per department.</p><span class="go">BUKA &rarr;</span></a>
-   <a class="app gl" href="master-unit.html"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="17" r="3"/><circle cx="18" cy="18" r="2"/><path d="M10 17h6M7 14V8h6l3 4h3v5M13 8V5h3"/></svg></div><h3>Master Unit</h3><p>Kode unit dan implement / gandengan.</p><span class="go">BUKA &rarr;</span></a>
-   <a class="app gl" id="lg3" href="log.html" hidden><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg></div><h3>Log Aktivitas</h3><p>Siapa mengubah apa, kapan (admin).</p><span class="go">BUKA &rarr;</span></a>
-   <a class="app gl" id="ap3" href="approval.html" hidden><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4L12 14.01l-3-3"/></svg></div><h3>Approval</h3><p>Finalisasi Close, pulihkan WO terhapus (admin).</p><span class="go">BUKA &rarr;</span></a>
-   <div class="app gl off"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div><h3>Laporan</h3><p>Segera hadir.</p></div>
-  </div>
+   <div class="duo">
+    <a class="dbox gl" href="work-order.html">
+     <div class="dtx"><h2>Work Order</h2><p>Buat rencana kerja, isi realisasi harian, dan close WO lapangan.</p><span class="pill dgo">Buka Work Order</span></div>
+     <svg class="dart" viewBox="0 0 320 236" aria-hidden="true"><rect width="320" height="236" rx="6" fill="#fff"/>
+     <g font-family="Arial,Helvetica,sans-serif" fill="#222"><text x="208" y="27" font-size="13" font-weight="700" text-anchor="middle">Work Order</text>
+     <g font-size="7.5"><text x="14" y="24" font-weight="700">No</text><text x="64" y="24">GPA_RMWD_0003</text><text x="14" y="40" font-weight="700">Department</text><text x="64" y="40">Agri - Upkeep &amp; Manuring</text><text x="14" y="56" font-weight="700">Front</text><text x="64" y="56">Spraying</text><text x="160" y="46" font-weight="700">Forecast Start</text><text x="222" y="46">07/12/2026</text><text x="160" y="60" font-weight="700">Forecast End</text><text x="222" y="60">13/12/2026</text></g>
+     <path d="M62 27h80M62 43h80M62 59h80M220 49h80M220 63h80" stroke="#222" stroke-width=".6"/></g>
+     <rect x="12" y="76" width="296" height="20" fill="#1f3a73"/><g font-family="Arial,Helvetica,sans-serif" font-size="7" font-weight="700" fill="#fff"><text x="20" y="89">Op Code</text><text x="66" y="89">Desc</text><text x="176" y="89">Paddock / Block</text><text x="250" y="89">Luas</text><text x="278" y="89">HK</text></g>
+     <g stroke="#c4c9d4" stroke-width=".7" fill="none"><path d="M12 96h296v126H12zM12 114h296M12 132h296M12 150h296M12 168h296M12 186h296M12 204h296M60 96v126M170 96v126M244 96v126M272 96v126"/></g>
+     <g font-family="Arial,Helvetica,sans-serif" font-size="7" fill="#333"><text x="18" y="108">10721170</text><text x="64" y="108">Manual Weeding</text><text x="174" y="108">JAGF-2-I-117</text><text x="248" y="108">8,12</text><text x="278" y="108">8</text>
+     <text x="18" y="126">10721170</text><text x="64" y="126">Manual Weeding</text><text x="174" y="126">JAGF-2-H-027</text><text x="248" y="126">1,86</text><text x="278" y="126">1,8</text>
+     <text x="18" y="144">10721170</text><text x="64" y="144">Manual Weeding</text><text x="174" y="144">JAGF-1-B-006</text><text x="248" y="144">13,71</text><text x="278" y="144">13</text>
+     <text x="18" y="162">10721170</text><text x="64" y="162">Manual Weeding</text><text x="174" y="162">JAGF-1-B-010</text><text x="248" y="162">12,48</text><text x="278" y="162">12</text></g></svg>
+    </a>
+    <div class="dbox gl off" aria-disabled="true">
+     <div class="dtx"><h2>Laporan</h2><p>Rekap Work Order per periode.</p><span class="soon">Segera hadir</span></div>
+     <svg class="dart" viewBox="0 0 320 236" aria-hidden="true"><rect width="320" height="236" rx="6" fill="#fff"/>
+     <g fill="none" stroke="#d5d9e2" stroke-width=".7"><path d="M34 40h270M34 80h270M34 120h270M34 160h270"/></g><path d="M34 24v176h272" fill="none" stroke="#8a93a6" stroke-width="1"/>
+     <g fill="#1f3a73"><rect x="48" y="130" width="22" height="70" rx="2"/><rect x="90" y="104" width="22" height="96" rx="2"/><rect x="132" y="118" width="22" height="82" rx="2"/><rect x="174" y="78" width="22" height="122" rx="2"/><rect x="258" y="92" width="22" height="108" rx="2"/></g>
+     <rect x="216" y="56" width="22" height="144" rx="2" fill="var(--ac)"/>
+     <path d="M59 118L101 96L143 104L185 66L227 44L269 80" fill="none" stroke="#7a8296" stroke-width="1.6" stroke-dasharray="4 3"/></svg>
+    </div>
+   </div>
   </div>
  </div>
  <nav class="mnav" id="mnav" aria-label="Menu">
@@ -324,13 +319,12 @@ a.app:hover{transform:translateY(-4px);border-color:var(--ac);box-shadow:0 18px 
 </div>
 <script>
 /* tampil instan: bila profil sudah tersimpan, beranda langsung muncul sebelum Firebase selesai dimuat */
-try{var p=JSON.parse(localStorage.getItem('woProfile')||'null'),s=JSON.parse(localStorage.getItem('woStats')||'null'),g=function(i){return document.getElementById(i)};
-if(p){g('boot').hidden=true;g('home').hidden=false;g('home').setAttribute('data-area',{'#agri':'agri','#cane':'cane'}[location.hash]||'gate');g('stage').className='home';g('nm').textContent=p.nama||p.email;g('who').textContent=(p.role||'')+' \u00b7 '+p.email;
-if(s){g('s_open').textContent=s.open;g('s_closed').textContent=s.closed;g('s_total').textContent=s.total}}
+try{var p=JSON.parse(localStorage.getItem('woProfile')||'null'),g=function(i){return document.getElementById(i)};
+if(p){g('boot').hidden=true;g('home').hidden=false;g('home').setAttribute('data-area',{'#agri':'agri','#cane':'cane'}[location.hash]||'gate');g('stage').className='home';g('nm').textContent=p.nama||p.email;g('who').textContent=(p.role||'')+' \u00b7 '+p.email;}
 g('stage').setAttribute('data-th',localStorage.getItem('woTheme')||'light')}catch(e){}
 </script>
 <script type="module">
-import {auth,signInWithEmailAndPassword,signOut,onAuthStateChanged,connect,collection,query,where,getCountFromServer} from "./firebase.js?v=19";
+import {auth,signInWithEmailAndPassword,signOut,onAuthStateChanged,connect} from "./firebase.js?v=19";
 import {ls} from "./util.js";
 const $=id=>document.getElementById(id);
 let db;
@@ -344,19 +338,13 @@ const busy=b=>{$('bIn').disabled=b;$('bIn').classList.toggle('ld',b)};
 const PK='woProfile',SK='woStats';
 const jget=k=>{try{return JSON.parse(ls(k)||'null')}catch(e){return null}};
 const forget=()=>{ls(PK,null);ls(SK,null);ls('woStatsT',null);ls('woProf',null);try{indexedDB.deleteDatabase('gpaWO')}catch(e){}};   // gpaWO = salinan daftar WO (wocache.js)
-const paint=p=>{$('nm').textContent=p.nama||p.email;$('who').textContent=(p.role||'')+' \u00b7 '+p.email;['lg1','lg2','lg3','ap1','ap2','ap3'].forEach(i=>{$(i).hidden=p.role!=='admin'})};
-const paintStats=s=>{if(!s)return;$('s_open').textContent=s.open;$('s_closed').textContent=s.closed;$('s_total').textContent=s.total;
- const pc=s.total?Math.round(s.closed/s.total*100):0;$('h_open').textContent=s.open;$('h_pct').textContent=pc+'%';$('ring').style.setProperty('--p',pc);
- $('h_sub').textContent=s.total?(s.closed+' dari '+s.total+' WO sudah closed.'):'Belum ada Work Order.';
- $('b_open').style.setProperty('--w',(s.total?s.open/s.total*100:0)+'%');$('b_closed').style.setProperty('--w',(s.total?s.closed/s.total*100:0)+'%')};
+const paint=p=>{$('nm').textContent=p.nama||p.email;$('who').textContent=(p.role||'')+' \u00b7 '+p.email;['lg1','lg2','ap1','ap2'].forEach(i=>{$(i).hidden=p.role!=='admin'})};
 /* tema & jam */
 const setTh=t=>{$('stage').setAttribute('data-th',t);try{localStorage.setItem('woTheme',t)}catch(e){}};
 const togTh=()=>setTh($('stage').getAttribute('data-th')==='dark'?'light':'dark');
 $('bTheme').onclick=$('bTheme2').onclick=togTh;
-const DAY=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'],MN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-function tick(){const d=new Date(),h=d.getHours(),p=n=>String(n).padStart(2,'0');
- $('gr').textContent=h<11?'Selamat pagi':h<15?'Selamat siang':h<18?'Selamat sore':'Selamat malam';
- $('d_n').textContent=d.getDate();$('d_w').textContent=DAY[d.getDay()];$('d_m').textContent=MN[d.getMonth()]+' '+d.getFullYear();$('d_t').textContent=p(h)+':'+p(d.getMinutes())}
+function tick(){const h=new Date().getHours();
+ $('gr').textContent=h<11?'Selamat pagi':h<15?'Selamat siang':h<18?'Selamat sore':'Selamat malam';}
 tick();setInterval(()=>{if(!document.hidden)tick()},20000);
 /* menu: laptop = terbuka saat kursor masuk (atau klik logo WO untuk "kunci"); HP = panel menu naik dari bawah */
 const hm=$('home'),scr=$('scrim'),sd=$('side'),sh=$('sheet');let pin=false,hT=0;
@@ -398,7 +386,7 @@ async function enter(u){
   if(!c.snap.exists()){why('Akun belum punya role. Buat dokumen users/'+u.uid+' di Firestore.');forget();shown=false;await signOut(auth);return}
   const me=c.snap.data();
   p={uid:u.uid,nama:me.nama||'',role:me.role||'',email:u.email||''};ls(PK,JSON.stringify(p));
-  ls('woWhy',null);bootMsg('Memuat...',false);paint(p);busy(false);view('home');shown=true;if(area==='agri')stats();
+  ls('woWhy',null);bootMsg('Memuat...',false);paint(p);busy(false);view('home');shown=true;
  }catch(e){
   if(HARD.includes(e.code)){why('Akses ditolak oleh server ('+e.code+'). Login ulang; bila terus terjadi hubungi admin.');forget();shown=false;await signOut(auth);return}
   busy(false);
@@ -415,7 +403,6 @@ function applyArea(){
  area=AREA[location.hash]||'gate';
  $('home').setAttribute('data-area',area);$('sub2').innerHTML=SUB[area];
  if(area!=='gate')boxes.forEach(b=>b.stop&&b.stop());else if(gateSpot)gateSpot();
- if(area==='agri'&&db)stats();
  $('home').querySelector('.main').scrollTop=0;
 }
 function goArea(h){if(location.hash!==h){history.pushState(null,'',h||location.pathname)}applyArea();setSide(false);setSheet(false)}
@@ -450,13 +437,6 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 }
 applyArea();
 $('bRetry').onclick=()=>{bootMsg('Memuat...',false);if(auth.currentUser)enter(auth.currentUser)};
-async function stats(){
- if(Date.now()-(+ls('woStatsT')||0)<6e5&&jget(SK))return;      // hitungan diingat 10 menit (dihapus otomatis setelah simpan/close/hapus WO)
- try{const col=collection(db,'workOrders');
-  const [all,done]=await Promise.all([getCountFromServer(col),getCountFromServer(query(col,where('status','==','closed')))]);
-  const total=all.data().count,closed=done.data().count;      // status lama (draft/dibuat/dst) dihitung Open
-  const s={total,closed,open:total-closed};ls(SK,JSON.stringify(s));ls('woStatsT',String(Date.now()));paintStats(s)}catch(e){}
-}
 $('lf').addEventListener('submit',async ev=>{
  ev.preventDefault();$('err').textContent='';
  const em=$('em').value.trim(),pw=$('pw').value;
@@ -477,7 +457,7 @@ const sky=(function(){const v=document.querySelector('.sky video'),cn=navigator.
   stop(){on=false;if(v.src)v.pause()}}})();
 $('bOut').onclick=$('bOut2').onclick=()=>{forget();ls('woWhy',null);signOut(auth)};
 // tampilan awal: beranda langsung bila sudah pernah login di browser ini, selain itu layar "Memuat..." sampai status login jelas
-{const c=jget(PK);if(c){paint(c);paintStats(jget(SK));view('home');shown=true}else view('boot')}
+{const c=jget(PK);if(c){paint(c);view('home');shown=true}else view('boot')}
 </script>
 <script src="wallpaper.js" defer></script>
 </body>
