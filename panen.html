@@ -7,11 +7,11 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
 :root{--bg:#e9ebef;--paper:#fff;--ink:#14181f;--mute:#5b6270;--line:#d4d8df;--soft:#f3f5f8;--head:#1f3a73;--acc:#1f6bff;--bad:#b3261e;
- --s-cut:#008a17;--s-move:#257de0;--s-who:#f47230;--s-wtr:#6a4ce2;--s-down:#ec4647;--s-quota:#9aa1ad;--s-off:#d5d9e0;--s-idle:#eceef2;
+ --s-cut:#008a17;--s-turn:#7cc98a;--s-move:#257de0;--s-who:#f47230;--s-wtr:#6a4ce2;--s-down:#ec4647;--s-quota:#9aa1ad;--s-off:#d5d9e0;--s-idle:#eceef2;
  --f1:#257de0;--f2:#f47230;--f3:#00b894;--f4:#f2a600;--f5:#ee7fac;--f6:#008a17;--f7:#6a4ce2;--f8:#ec4647;
  --field:#e3edd5;--fieldcut:#c9b98f;--road:#b9bfca;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#15171b;--paper:#1e2127;--ink:#e8e8e8;--mute:#9aa0aa;--line:#363b44;--soft:#262a31;--head:#2c4f94;--acc:#6aa2ff;
- --s-cut:#0aac23;--s-move:#338ced;--s-who:#e76624;--s-wtr:#9887ef;--s-down:#eb6263;--s-quota:#6b7280;--s-off:#3a3f48;--s-idle:#2a2e35;
+ --s-cut:#0aac23;--s-turn:#2f7a3c;--s-move:#338ced;--s-who:#e76624;--s-wtr:#9887ef;--s-down:#eb6263;--s-quota:#6b7280;--s-off:#3a3f48;--s-idle:#2a2e35;
  --f1:#338ced;--f2:#e76624;--f3:#00a888;--f4:#d28e05;--f5:#e24d8b;--f6:#0aac23;--f7:#9887ef;--f8:#eb6263;
  --field:#2b3a22;--fieldcut:#5d5236;--road:#4a505b;color-scheme:dark}}
 *{box-sizing:border-box}html,body{margin:0}
@@ -90,7 +90,8 @@ table{border-collapse:collapse;width:100%}
 .ub{display:flex;height:22px;border-radius:5px;overflow:hidden;gap:2px;background:var(--paper)}
 .ub i{display:block;height:100%;min-width:2px}
 .urow{display:grid;grid-template-columns:90px 1fr;gap:10px;align-items:center;margin:6px 0;font-size:12px}
-.sens td:first-child{text-align:left;white-space:normal}.two>.card{min-width:0}
+.sens td:first-child{text-align:left;white-space:normal}
+#anTab tr.an{cursor:pointer}#anTab tr.an:hover td{background:var(--soft)}#anTab td.nt{text-align:left;white-space:normal;min-width:220px;color:var(--mute)}#anTab tr.ad td{font-size:11.5px;color:var(--mute);background:var(--soft)}#anTab .win{color:var(--s-cut);font-weight:700}.two>.card{min-width:0}
 .mc{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .prog{height:6px;background:var(--soft);border-radius:4px;overflow:hidden;flex:1 1 160px}.prog i{display:block;height:100%;background:var(--head);width:0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -117,12 +118,15 @@ table{border-collapse:collapse;width:100%}
     <label class="f"><span>Harvester per front</span><input data-k="hpf" inputmode="numeric"></label>
     <label class="f"><span>Haul-out per harvester</span><input data-k="hoph" inputmode="numeric"></label>
     <label class="f"><span>Jumlah truk <b>(dipakai bersama)</b></span><input data-k="truk" inputmode="numeric"></label>
+    <label class="f w2"><span>Pola panen di paddock</span><select data-k="pola"><option value="sisi">Dua sisi / blok (ke juring sebelah, putar rapat)</option><option value="iring">Beriringan (berjajar, putar lebar)</option></select></label>
     <label class="f w2"><span>Unit bebas</span><select data-k="strat"><option value="next">Ambil paddock berikutnya</option><option value="help">Bantu paddock berjalan dulu</option></select></label>
     <label class="f"><span>Maks. harvester per paddock</span><input data-k="maxH" inputmode="numeric"></label>
    </fieldset>
    <fieldset><legend>Harvester</legend>
     <label class="f"><span>Kecepatan potong (km/jam)</span><input data-k="hv.v" inputmode="decimal"></label>
-    <label class="f"><span>Waktu putar di ujung juring (menit)</span><input data-k="hv.turn" inputmode="decimal"></label>
+    <label class="f"><span>Putar rapat, ke juring sebelah (menit)</span><input data-k="hv.turn" inputmode="decimal"></label>
+    <label class="f"><span>Putar lebar, lompat juring (menit)</span><input data-k="hv.turnW" inputmode="decimal"></label>
+    <label class="f"><span>Jeda berangkat beriringan (menit)</span><input data-k="hv.stag" inputmode="decimal"></label>
     <label class="f"><span>Waktu ganti bin (menit)</span><input data-k="hv.swap" inputmode="decimal"></label>
     <label class="f"><span>Kecepatan pindah paddock (km/jam)</span><input data-k="hv.road" inputmode="decimal"></label>
     <label class="f"><span>Kapasitas potong t/jam <b>(opsional)</b></span><input data-k="hv.cap" inputmode="decimal" placeholder="hitung"></label>
@@ -157,7 +161,7 @@ table{border-collapse:collapse;width:100%}
  <div class="card">
   <h2>Daftar paddock prioritas <small>urutan = prioritas · bisa tempel langsung dari Excel</small></h2>
   <div class="ptab-w"><table class="ptab" id="ptab">
-   <thead><tr><th>#</th><th class="c">Paddock</th><th class="c" title="Paddock dengan huruf rute sama berada di jalan yang sama">Rute</th><th class="c">Jarak ke pabrik (km)</th><th class="c">Panjang juring (m)</th><th class="c">Lebar (m)</th><th class="c">Yield (t/ha)</th><th title="Kosong = pakai PKP default">PKP (m)</th><th title="Kosong = panjang × lebar. Isi bila bentuk paddock tidak kotak.">Luas (ha)</th><th title="Kosong = ½ panjang juring + ¼ lebar">Ke titik bongkar (m)</th><th>Juring</th><th>Efisiensi putar</th><th>t/jam per harvester</th><th>Tonase</th><th></th></tr></thead>
+   <thead><tr><th>#</th><th class="c">Paddock</th><th class="c" title="Paddock dengan huruf rute sama berada di jalan yang sama">Rute</th><th class="c">Jarak ke pabrik (km)</th><th class="c">Panjang juring (m)</th><th class="c">Lebar (m)</th><th class="c">Yield (t/ha)</th><th title="Kosong = lebar ÷ PKP. Isi bila Anda menghitung dalam jumlah juring (lebar boleh kosong).">Juring</th><th title="Kosong = pakai PKP default">PKP (m)</th><th title="Kosong = panjang × lebar. Isi bila bentuk paddock tidak kotak.">Luas (ha)</th><th title="Kosong = ½ panjang juring + ¼ lebar">Ke titik bongkar (m)</th><th>Menit/juring</th><th>Efisiensi putar</th><th>t/jam per harvester</th><th>Tonase</th><th></th></tr></thead>
    <tbody></tbody></table></div>
   <div class="prow"><button class="tb" id="bAdd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Tambah paddock</button><button class="tb" id="bClr">Kosongkan</button><button class="tb" id="bEx">Isi contoh</button>
    <span class="hint">Kolom abu-abu boleh kosong (dihitung otomatis).</span></div>
@@ -183,6 +187,12 @@ table{border-collapse:collapse;width:100%}
    <div class="ptab-w"><table class="rtab" id="rtab"></table></div>
   </div>
   <div class="card">
+   <h2>Analisa pola panen per paddock <small>waktu lapangan murni: potong + manuver + jeda berangkat (tanpa menunggu haul-out, truk, breakdown)</small></h2>
+   <div class="mc" style="margin-bottom:8px"><label class="hint" style="margin:0;display:flex;gap:8px;align-items:center">Harvester dalam satu paddock <select id="anK" class="tb" style="padding:4px 8px"></select></label><span class="hint" id="anPar" style="margin:0"></span></div>
+   <div class="ptab-w"><table class="rtab" id="anTab"></table></div>
+   <p class="hint" id="anSum"></p>
+  </div>
+  <div class="card">
    <h2>Jadwal per harvester <small>klik untuk lompat ke waktu itu di peta</small></h2>
    <div id="gantt"></div>
    <div class="lg" id="glg"></div>
@@ -201,6 +211,6 @@ table{border-collapse:collapse;width:100%}
  </div>
 </div>
 <div class="tip" id="tip" hidden></div>
-<script type="module" src="panen.js?v=2"></script>
+<script type="module" src="panen.js?v=3"></script>
 </body>
 </html>
