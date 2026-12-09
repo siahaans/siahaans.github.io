@@ -1,5 +1,6 @@
-import {auth,signInWithEmailAndPassword,signOut,onAuthStateChanged,connect,doc,getDoc,setDoc,addDoc,collection,query,orderBy,limit,startAfter,getDocs,serverTimestamp,deleteField,deleteDoc,writeBatch} from "./firebase.js?v=18";   // ?v= : cegah browser memakai firebase.js lama (tanpa writeBatch) dari cache
+import {auth,signInWithEmailAndPassword,signOut,onAuthStateChanged,connect,doc,getDoc,setDoc,addDoc,collection,query,where,orderBy,limit,startAfter,getDocs,getCountFromServer,serverTimestamp,deleteField,deleteDoc,writeBatch,Timestamp} from "./firebase.js?v=19";   // ?v= : cegah browser memakai firebase.js lama (tanpa writeBatch) dari cache
 import {ls} from "./util.js";
+import {cacheGet,cacheSet,enc,dec,tsMs} from "./wocache.js?v=1";
 import {loadPaddocks,searchPaddocks,getPaddock,fmtLuas,basisOf,luasFor,basisWarn,basisRank,basisLow,TS} from "./paddock.js?v=24";
 import {loadOps,searchOps,getOpByCode,getOpByDesc,opsForDept,normDept,DEPTS as OP_DEPTS} from "./operation.js";
 import {loadUnits,unitsOf,getUnit} from "./unit.js";
@@ -1146,10 +1147,10 @@ function renderList(){
  const rows=listDocs.filter(passF);
  const active=!!(flt.dept||flt.from||flt.to||(flt.q||'').trim());
  $('fReset').hidden=!active;renderAct();$('flt').classList.toggle('active',active);
- $('fCount').textContent=(active?'Menampilkan '+rows.length+' dari '+listDocs.length:listDocs.length)+(more?'+':'')+' WO';
- $('lMore').hidden=!more;
- if(listDocs.length&&!rows.length){const tr=document.createElement('tr');tr.className='empty';tr.innerHTML='<td colspan="7">Tidak ada WO yang cocok'+(more?' di '+listDocs.length+' WO yang termuat \u2014 klik \u201cMuat lagi\u201d untuk mencari di data lebih lama.':' dengan filter.')+'</td>';tb.appendChild(tr)}
- rows.forEach(({id,x})=>{
+ $('fCount').textContent=(active?'Menampilkan '+rows.length+' dari '+listDocs.length:listDocs.length)+' WO';
+ $('lMore').hidden=rows.length<=shown;$('lMore').textContent='Tampilkan '+Math.min(SHOW,rows.length-shown)+' lagi (sisa '+(rows.length-shown)+')';
+ if(listDocs.length&&!rows.length){const tr=document.createElement('tr');tr.className='empty';tr.innerHTML='<td colspan="7">Tidak ada WO yang cocok dengan filter.</td>';tb.appendChild(tr)}
+ rows.slice(0,shown).forEach(({id,x})=>{
    const st=stOf(x),tr=document.createElement('tr');
    const cell=t=>{const c=document.createElement('td');if(t!=null)c.textContent=t;tr.appendChild(c);return c};
    const c0=cell(),b=document.createElement('b');b.textContent=x.no||'(tanpa nomor)';c0.appendChild(b);
@@ -1159,10 +1160,10 @@ function renderList(){
    {const c=cell(x.updatedAt?x.updatedAt.toDate().toLocaleString('id-ID'):'');if(x.updatedBy){const b=document.createElement('div');b.className='by';b.textContent='oleh '+x.updatedBy;c.append(b)}}
    const ca=cell();ca.className='act';
    const btn=(label,cls,fn)=>{const e=document.createElement('button');e.type='button';e.className='sm '+cls;e.textContent=label;e.onclick=ev=>{ev.stopPropagation();fn()};ca.appendChild(e)};
-   if(st!=='closed'&&isR('mandor')){btn('Input Realisasi','',()=>openWO(id,x,'real'));btn('Close WO','g',()=>closeWO(id,x))}
+   if(st!=='closed'&&isR('mandor')){btn('Input Realisasi','',()=>openFresh(id,'real'));btn('Close WO','g',()=>closeWO(id,x))}
    if(me.role==='admin')btn('Hapus','dg',()=>delWO(id,x));
    if(st==='closed')tr.style.opacity='.7';
-   tr.onclick=()=>openWO(id,x);tb.appendChild(tr);
+   tr.onclick=()=>openFresh(id);tb.appendChild(tr);
  });
 }
 const QUICK=[['today','Hari ini'],['week','Minggu ini'],['month','Bulan ini'],['last7','7 hari terakhir'],['lastmonth','Bulan lalu']];
@@ -1215,39 +1216,83 @@ let qT;$('fQ').oninput=e=>{flt.q=e.target.value;clearTimeout(qT);qT=setTimeout((
 $('fQ').onkeydown=e=>{if(e.key==='Escape'){flt.q='';e.target.value='';saveFlt();renderList()}};
 $('fReset').onclick=()=>{flt={dept:'',from:'',to:'',q:'',k:''};$('fQ').value='';saveFlt();refilter()};
 
-/* Daftar dimuat bertahap (PAGE dokumen per kali). Filter jalan di dokumen yang sudah termuat;
- * bila filter aktif dan hasilnya sedikit, halaman berikutnya diambil otomatis (maks. AUTO halaman). */
-const PAGE=25,AUTO=8;
-let lastSnap=null,more=false,busyL=false,listOk=false;
+/* Daftar WO: salinan SEMUA WO disimpan di browser (wocache.js, dihapus saat Keluar); dari server hanya PERUBAHAN yang diambil.
+ *  - pertama kali di perangkat: semua WO dibaca sekali (per 500 dokumen);
+ *  - berikutnya: WO dengan updatedAt > sinkron terakhir (min. 1 read) + jumlah WO di server (1 read).
+ *    Jumlah server < salinan = ada WO dipindah ke Approval: dicari di koleksi trash (delAt > terakhir);
+ *    bila masih selisih (sudah dihapus permanen / akun tak boleh baca trash) -> muat ulang penuh sekali.
+ * Filter, pencarian, dan Excel Data berjalan di salinan ini (0 read). Tabel menampilkan SHOW baris per kali. */
+const SHOW=50,SYNC_AGE=60e3;
+let shown=SHOW,busyL=false,listOk=false,synAt=0,synLast=null,synDel=null,synP=null;
 const passF=d=>passDate(d.x)&&passQ(d.x)&&(flt.dept===''||(flt.dept==='-'?!deptOf(d.x):deptOf(d.x)===flt.dept));
-const filtActive=()=>!!(flt.dept||flt.from||flt.to);   // pencarian teks hanya di data yang sudah termuat (hemat read)
-async function fetchPage(n=PAGE){
- const c=[orderBy('updatedAt','desc')];if(lastSnap)c.push(startAfter(lastSnap));c.push(limit(n));
- const q=await getDocs(query(collection(db,'workOrders'),...c));
- q.forEach(d=>listDocs.push({id:d.id,x:d.data()}));
- if(q.docs.length)lastSnap=q.docs[q.docs.length-1];
- more=q.docs.length===n;
+const woCol=()=>collection(db,'workOrders'),scope=()=>(ls('woDb')||'')+'|'+((me&&me.uid)||'');
+const tsOf=t=>t?(t.seconds!=null?{s:t.seconds,ns:t.nanoseconds||0,ms:tsMs(t)}:{ms:tsMs(t)}):null;
+const toTs=o=>o.s!=null?new Timestamp(o.s,o.ns||0):Timestamp.fromMillis(o.ms);
+const later=(a,b)=>!b?a:!a||b.ms>a.ms?b:a;
+const persistList=()=>cacheSet('wo',{scope:scope(),last:synLast,del:synDel,docs:enc(listDocs)});
+async function fromCache(){
+ if(listOk)return;
+ const c=await cacheGet('wo');
+ if(c&&c.scope===scope()&&c.last){listDocs=dec(c.docs);synLast=c.last;synDel=c.del||c.last;listOk=true}
 }
-async function topUp(){let n=0;const pf=d=>passDate(d.x)&&(flt.dept===''||(flt.dept==='-'?!deptOf(d.x):deptOf(d.x)===flt.dept));while(more&&filtActive()&&listDocs.filter(pf).length<PAGE&&n++<AUTO)await fetchPage()}
+async function pull(cs){const out=[];for(let cur=null;;){const q=await getDocs(query(woCol(),...cs,...(cur?[startAfter(cur)]:[]),limit(500)));q.forEach(d=>out.push({id:d.id,x:d.data()}));if(q.docs.length<500)return out;cur=q.docs[q.docs.length-1]}}
+// sinkron; maxAge = lewati bila sinkron terakhir masih lebih baru dari itu. Mengembalikan jumlah WO yang berubah.
+function syncList(maxAge){
+ if(synP)return synP;
+ if(maxAge&&listOk&&Date.now()-synAt<maxAge)return Promise.resolve(0);
+ synP=(async()=>{
+  await fromCache();
+  let n=0;
+  for(let pass=0;pass<2;pass++){
+   if(!synLast){                                                   // muat penuh
+    listDocs=await pull([orderBy('updatedAt','desc')]);n=listDocs.length;
+    synLast=listDocs.reduce((m,d)=>later(m,tsOf(d.x.updatedAt)),null)||{s:0,ns:0,ms:0};synDel=synLast;break;   // selalu waktu server (bukan jam perangkat)
+   }
+   const ch=await pull([where('updatedAt','>',toTs(synLast)),orderBy('updatedAt','asc')]);
+   ch.forEach(d=>{const i=listDocs.findIndex(r=>r.id===d.id);if(i>=0)listDocs[i]=d;else listDocs.push(d);synLast=later(synLast,tsOf(d.x.updatedAt))});
+   n+=ch.length;
+   const cnt=(await getCountFromServer(woCol())).data().count;
+   if(cnt<listDocs.length){
+    try{
+     const del=await getDocs(query(collection(db,'trash'),where('delAt','>',toTs(synDel))));
+     del.forEach(d=>{const i=listDocs.findIndex(r=>r.id===d.id);if(i>=0){listDocs.splice(i,1);n++}synDel=later(synDel,tsOf(d.data().delAt))});
+    }catch(e){if(e.code!=='permission-denied')throw e}
+    if(cnt<listDocs.length){synLast=null;continue}
+   }
+   break;
+  }
+  listDocs.sort((a,b)=>tsMs(b.x.updatedAt)-tsMs(a.x.updatedAt));
+  listOk=true;synAt=Date.now();
+  if(n)await persistList();
+  return n;
+ })().finally(()=>{synP=null});
+ return synP;
+}
 async function loadList(){
- show('list');document.querySelector('#lt tbody').innerHTML='';$('lMore').hidden=true;$('lmsg').textContent='Memuat...';
- listDocs=[];lastSnap=null;more=false;
- try{await fetchPage();await topUp();listOk=true;$('lmsg').textContent=listDocs.length?'':'Belum ada Work Order.';renderList()}
- catch(e){$('lmsg').textContent='Gagal memuat: '+(e.code||e.message)}
+ show('list');shown=SHOW;$('lMore').hidden=true;
+ try{await fromCache()}catch(e){}
+ if(listOk){$('lmsg').textContent='';renderList()}
+ else{document.querySelector('#lt tbody').innerHTML='';$('lmsg').textContent='Memuat semua WO (sekali di perangkat ini)...'}
+ try{await syncList(SYNC_AGE);$('lmsg').textContent=listDocs.length?'':'Belum ada Work Order.';renderList()}
+ catch(e){if(listDocs.length)toast('Gagal memperbarui daftar: '+(e.code||e.message));else $('lmsg').textContent='Gagal memuat: '+(e.code||e.message)}
 }
-async function loadMore(){
- if(busyL||!more)return;busyL=true;const b=$('lMore');b.disabled=true;b.textContent='Memuat...';
- try{await fetchPage();await topUp();renderList()}catch(e){toast('Gagal memuat: '+(e.code||e.message))}
- finally{busyL=false;b.disabled=false;b.textContent='Muat lagi'}
+// buka WO dari daftar: ambil perubahan dulu bila sinkron terakhir > 1 menit lalu (supaya tidak mengedit isi yang basi)
+async function openFresh(id,want){
+ try{await syncList(SYNC_AGE)}catch(e){}
+ const d=listDocs.find(r=>r.id===id);
+ if(!d){toast('WO ini sudah dihapus / dipindah ke Approval');renderList();return}
+ openWO(id,d.x,want);
 }
-async function refilter(){
- renderList();
- if(filtActive()&&more&&!busyL){busyL=true;try{await topUp()}catch(e){}busyL=false;renderList()}
-}
-$('lMore').onclick=loadMore;
+function refilter(){shown=SHOW;renderList()}
+$('lMore').onclick=()=>{shown+=SHOW;renderList()};
+$('bReload').onclick=async()=>{
+ const b=$('bReload');b.disabled=true;
+ try{const n=await syncList();renderList();toast(n?n+' WO diperbarui':'Daftar sudah terbaru')}catch(e){toast('Gagal memuat: '+(e.code||e.message))}
+ finally{b.disabled=false}
+};
 
 /* Excel Data: WO yang tampil di daftar (sesuai filter) -> satu sheet datar, 1 baris = 1 aktivitas.
- * Halaman yang belum termuat diambil dulu (setelah konfirmasi, 1 read per WO), baru filter diterapkan. */
+ * Memakai salinan semua WO di browser (hanya perubahan yang diambil dari server). */
 const iEnd=S().indexOf(endEl);
 const xlDoc=({id,x})=>{
  const d=norm(x)||{s:[],rows:[]},s=d.s;
@@ -1259,12 +1304,7 @@ $('bXd').onclick=async()=>{
  const b=$('bXd'),lb=b.querySelector('.lb'),t=lb.textContent;
  busyL=true;b.disabled=true;
  try{
-  if(more){
-   const f=flt.dept||flt.from||flt.to||(flt.q||'').trim();
-   if(!confirm('Baru '+listDocs.length+' WO termuat.\nMuat semua WO dari server untuk Excel? (1 read per WO)'+(f?'\nFilter diterapkan setelah semuanya termuat.':'')))return;
-   while(more){lb.textContent='Memuat '+listDocs.length+'…';await fetchPage(100)}
-   renderList();
-  }
+  lb.textContent='Memeriksa…';await syncList(SYNC_AGE);renderList();
   const rows=listDocs.filter(passF);
   if(!rows.length){toast('Tidak ada WO untuk diexport');return}
   lb.textContent='Membuat…';
@@ -1278,7 +1318,7 @@ $('bXd').onclick=async()=>{
 function listPut(id,x){
  if(!listOk){loadList();return}                      // daftar belum pernah dimuat di sesi ini
  const i=listDocs.findIndex(d=>d.id===id);if(i>=0)listDocs.splice(i,1);
- listDocs.unshift({id:id,x:{...x,updatedAt:{toDate:()=>new Date()}}});
+ listDocs.unshift({id:id,x:{...x,updatedAt:Timestamp.now()}});persistList();   // sinkron berikutnya mengambil versi server (1 read)
  $('lmsg').textContent='';show('list');renderList();
 }
 function openWO(id,x,want,skipDraft){
@@ -1307,13 +1347,13 @@ async function delWO(id,x){
  if(!confirm('Hapus WO '+(x.no||'')+'?\nWO dipindahkan ke menu Approval: admin masih bisa memulihkannya, atau menghapus permanen di sana.'))return;
  try{
   const ref=doc(db,'workOrders',id),sn=await getDoc(ref);                       // ambil isi terbaru (1 read) supaya salinan di trash tidak basi
-  if(!sn.exists()){toast('WO sudah tidak ada di server');listDocs=listDocs.filter(r=>r.id!==id);renderList();return}
+  if(!sn.exists()){toast('WO sudah tidak ada di server');listDocs=listDocs.filter(r=>r.id!==id);persistList();renderList();return}
   const cx=sn.data(),A=await auditMod(),d=norm(cx),bt=writeBatch(db);
   bt.set(doc(db,'trash',id),{...cx,delAt:serverTimestamp(),delBy:me.nama||me.uid,delUid:me.uid});
   bt.delete(ref);
   bt.set(logRef(),logEntry('HAPUS',id,cx.no,'Hapus WO (dipindah ke Approval) \u00b7 '+(A?A.describe(d?{...cx,s:d.s,rows:d.rows}:cx,iStart):'')+' \u00b7 status '+stOf(cx),null));
   await bt.commit();
-  ls('woStatsT',null);toast('WO dipindah ke Approval');listDocs=listDocs.filter(r=>r.id!==id);$('lmsg').textContent=listDocs.length?'':'Belum ada Work Order.';renderList()
+  ls('woStatsT',null);toast('WO dipindah ke Approval');listDocs=listDocs.filter(r=>r.id!==id);persistList();$('lmsg').textContent=listDocs.length?'':'Belum ada Work Order.';renderList()
  }catch(e){msg(e)}
 }
 $('bNew').onclick=()=>{

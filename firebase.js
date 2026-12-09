@@ -3,12 +3,14 @@
  * Versi SDK diganti di satu tempat saja (FB di bawah).
  */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getAuth, signOut as fbSignOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { initializeFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { ls } from './util.js';
 
-export { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-export { doc, getDoc, setDoc, addDoc, deleteDoc, collection, query, where, orderBy, limit, startAfter, getDocs, getCountFromServer, serverTimestamp, deleteField, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+export { signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+// Keluar = juga menghapus salinan daftar WO di browser ini (wocache.js), penting di komputer bersama
+export const signOut = a => { try { indexedDB.deleteDatabase('gpaWO'); } catch (e) {} return fbSignOut(a); };
+export { doc, getDoc, setDoc, addDoc, deleteDoc, collection, query, where, orderBy, limit, startAfter, getDocs, getCountFromServer, serverTimestamp, deleteField, writeBatch, Timestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 export const cfg = { apiKey: "AIzaSyDEsM1oAvOw_7Zd14wd2SmlnOAqAgwbQIU", authDomain: "gpa---work-order.firebaseapp.com", projectId: "gpa---work-order", storageBucket: "gpa---work-order.firebasestorage.app", messagingSenderId: "352208521958", appId: "1:352208521958:web:895d25863e8ec918070927" };
 export const app = initializeApp(cfg);
