@@ -44,7 +44,7 @@ small.r{display:block;color:var(--mute);font-size:11px}
 </div>
 <div id="toast" hidden></div>
 <script type="module">
-import {auth,signOut,onAuthStateChanged,connect,collection,query,where,limit,getDocs,getDoc,doc,writeBatch,serverTimestamp,deleteField,getCountFromServer} from "./firebase.js?v=18";
+import {auth,signOut,onAuthStateChanged,connect,collection,query,where,limit,getDocs,getDoc,doc,writeBatch,serverTimestamp,deleteField,getCountFromServer} from "./firebase.js?v=19";
 import {ls} from "./util.js";
 import * as A from "./audit.js";
 const $=id=>document.getElementById(id);
@@ -126,7 +126,7 @@ async function reopen(it){
 async function finalize(it){
  if(!confirm('Clear Close WO '+(it.x.no||'')+'?\nClose menjadi final dan WO keluar dari daftar ini.'))return false;
  const bt=writeBatch(db);
- bt.update(doc(db,'workOrders',it.id),{approval:deleteField()});logOf(bt,'FINAL',it,'Clear Close');
+ bt.update(doc(db,'workOrders',it.id),{approval:deleteField(),updatedAt:serverTimestamp(),updatedBy:nm()});logOf(bt,'FINAL',it,'Clear Close');   // updatedAt: supaya salinan Daftar WO di perangkat lain ikut diperbarui
  await bt.commit();toast('Close sudah final');return true;
 }
 /* WO terhapus -> kembali ke Daftar WO (id sama, isi sama) */

@@ -178,9 +178,12 @@ body[data-v=list] #nav{max-width:1000px}
 .flt-reset[hidden]{display:none}
 .flt-xl{display:inline-flex;align-items:center;gap:5px;background:#fff;border:1px solid var(--line);border-radius:6px;color:var(--head);padding:3px 10px;font-size:11.5px;cursor:pointer}
 .flt-xl:hover{background:#f3f6fb}.flt-xl:disabled{opacity:.6;cursor:wait}
+#bReload:disabled .ic{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}   /* ikon Muat ulang berputar saat sinkron */
 .flt-xl .ic{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .rng input[type=date]{min-width:0}
-@media(max-width:600px){.flt-ti{display:none}.fld{flex:1 1 100%}.fld select{width:100%;min-width:0}.rng{width:100%}.rng input[type=date]{flex:1 1 0;width:auto}}
+/* HP: kotak filter (termasuk Excel Data & Muat ulang) tetap selebar layar walau tabel digeser ke samping */
+.lmore{text-align:center;margin:10px 0 0}
+@media(max-width:600px){#list .flt,#lmsg,.lmore{position:sticky;left:17px;max-width:calc(100vw - 54px);box-sizing:border-box}.flt-ti{display:none}.fld{flex:1 1 100%}.fld select{width:100%;min-width:0}.rng{width:100%}.rng input[type=date]{flex:1 1 0;width:auto}}
 @media print{.flt{display:none}}
 #lt tbody tr{cursor:pointer}#lt tbody tr:hover{background:var(--grey)}#lt td{padding:5px 6px;height:auto}
 input:disabled{color:var(--ink);opacity:1;background:transparent}

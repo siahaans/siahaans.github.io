@@ -127,7 +127,7 @@ dialog input:focus{outline:2px solid #4da3ff;outline-offset:-1px}
 
 <div id="toast" hidden></div>
 <script type="module">
-import {auth,signOut,onAuthStateChanged,connect} from "./firebase.js";
+import {auth,signOut,onAuthStateChanged,connect} from "./firebase.js?v=19";
 import {ls} from "./util.js";
 import {createGithub} from "./github.js";
 import {loadCsvText,loadMasterText,parseSource,groupRows,serializeSource,applyEdits,parseNum,setPendingCsv,setPendingMaster,searchPaddocks,distinct,fmtLuas,

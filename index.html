@@ -330,7 +330,7 @@ if(s){g('s_open').textContent=s.open;g('s_closed').textContent=s.closed;g('s_tot
 g('stage').setAttribute('data-th',localStorage.getItem('woTheme')||'light')}catch(e){}
 </script>
 <script type="module">
-import {auth,signInWithEmailAndPassword,signOut,onAuthStateChanged,connect,collection,query,where,getCountFromServer} from "./firebase.js";
+import {auth,signInWithEmailAndPassword,signOut,onAuthStateChanged,connect,collection,query,where,getCountFromServer} from "./firebase.js?v=19";
 import {ls} from "./util.js";
 const $=id=>document.getElementById(id);
 let db;
@@ -343,7 +343,7 @@ const busy=b=>{$('bIn').disabled=b;$('bIn').classList.toggle('ld',b)};
  * Datanya hanya tampilan; akses sebenarnya tetap diperiksa Firebase + Firestore Rules. */
 const PK='woProfile',SK='woStats';
 const jget=k=>{try{return JSON.parse(ls(k)||'null')}catch(e){return null}};
-const forget=()=>{ls(PK,null);ls(SK,null);ls('woStatsT',null);ls('woProf',null)};
+const forget=()=>{ls(PK,null);ls(SK,null);ls('woStatsT',null);ls('woProf',null);try{indexedDB.deleteDatabase('gpaWO')}catch(e){}};   // gpaWO = salinan daftar WO (wocache.js)
 const paint=p=>{$('nm').textContent=p.nama||p.email;$('who').textContent=(p.role||'')+' \u00b7 '+p.email;['lg1','lg2','lg3','ap1','ap2','ap3'].forEach(i=>{$(i).hidden=p.role!=='admin'})};
 const paintStats=s=>{if(!s)return;$('s_open').textContent=s.open;$('s_closed').textContent=s.closed;$('s_total').textContent=s.total;
  const pc=s.total?Math.round(s.closed/s.total*100):0;$('h_open').textContent=s.open;$('h_pct').textContent=pc+'%';$('ring').style.setProperty('--p',pc);
