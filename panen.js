@@ -1,11 +1,12 @@
 /* panen.js — halaman Simulasi Rencana Panen (input, hasil, Gantt, peta animasi). Tanpa baca/tulis Firestore. */
 import { auth, onAuthStateChanged } from "./firebase.js";
-import { DEF, derive, check, simulate, monteCarlo } from "./panen-sim.js?v=2";
+import { DEF, derive, check, simulate, monteCarlo, patternPlan } from "./panen-sim.js?v=3";
 
 const $ = id => document.getElementById(id), LS = 'panenSim';
 onAuthStateChanged(auth, u => { if (!u) location.replace('index.html'); else $('who').textContent = u.email || '' });
 
 /* ---------- format ---------- */
+const n1 = v => (isFinite(v) ? v : 0).toLocaleString('id-ID', { maximumFractionDigits: 1 });   // 5 -> "5", 1.25 -> "1,3"
 const nf = (v, d = 0) => (isFinite(v) ? v : 0).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
 const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : 0 };
 const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'], BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -44,8 +45,8 @@ document.querySelectorAll('[data-k]').forEach(e => e.addEventListener(e.tagName 
 }));
 
 /* ---------- tabel paddock ---------- */
-const COLS = ['nama', 'rute', 'jarak', 'pj', 'lebar', 'yield', 'pkp', 'luas', 'dIn'];
-const PH = { pkp: () => nf(num(G.pkp), 2), luas: p => { const v = num(p.pj) * num(p.lebar) / 1e4; return v ? nf(v, 1) : '' }, dIn: p => { const d = derive(G, p); return d.dIn ? nf(d.dIn) : '' } };
+const COLS = ['nama', 'rute', 'jarak', 'pj', 'lebar', 'yield', 'juring', 'pkp', 'luas', 'dIn'];
+const PH = { juring: p => { const d = derive(G, { ...p, juring: '' }); return d.rows > 0 ? nf(d.rows) : '' }, pkp: () => nf(num(G.pkp), 2), luas: p => { const d = derive(G, { ...p, luas: '' }); return d.luas ? nf(d.luas, 1) : '' }, dIn: p => { const d = derive(G, p); return d.dIn ? nf(d.dIn) : '' } };
 function drawPad() {
  const tb = $('ptab').tBodies[0]; tb.innerHTML = '';
  G.pad.forEach((p, i) => {
@@ -66,8 +67,8 @@ function drawPad() {
 function padDerived() {
  [...$('ptab').tBodies[0].rows].forEach((tr, i) => {
   const p = G.pad[i]; if (!p) return; const d = derive(G, p), c = tr.cells, n = COLS.length + 1, ok = d.ton > 0;
-  c[n].textContent = ok ? nf(d.rows) : ''; c[n + 1].textContent = ok ? nf(d.eff * 100) + '%' : ''; c[n + 2].textContent = ok ? nf(d.rate, 1) : ''; c[n + 3].textContent = ok ? nf(d.ton) + ' t' : '';
-  ['pkp', 'luas', 'dIn'].forEach(k => { const inp = tr.querySelector('input[data-c="' + COLS.indexOf(k) + '"]'); inp.placeholder = PH[k](p) });
+  c[n].textContent = ok && d.tRow ? n1(d.tRow) + ' mnt' : ''; c[n + 1].textContent = ok ? nf(d.eff * 100) + '%' : ''; c[n + 2].textContent = ok ? nf(d.rate, 1) : ''; c[n + 3].textContent = ok ? nf(d.ton) + ' t' : '';
+  ['juring', 'pkp', 'luas', 'dIn'].forEach(k => { const inp = tr.querySelector('input[data-c="' + COLS.indexOf(k) + '"]'); inp.placeholder = PH[k](p) });
  });
 }
 $('ptab').addEventListener('input', e => { const t = e.target; if (!t.dataset.r) return; G.pad[+t.dataset.r][COLS[+t.dataset.c]] = t.value; padDerived(); later() });
@@ -103,13 +104,13 @@ function run() {
  const e = check(G); $('err').hidden = !e.length; $('err').textContent = e.slice(0, 6).join('\n');
  if (e.length) { $('res').hidden = true; return }
  R = simulate(G); $('res').hidden = false;
- kpis(); drawTable(); gantt(); days(); util(); $('mcR').innerHTML = '<p class="hint">Simulasi diulang dengan kerusakan acak (sesuai availability &amp; lama perbaikan) untuk melihat rentang waktu selesai yang mungkin.</p>';
+ kpis(); drawTable(); analisa(); gantt(); days(); util(); $('mcR').innerHTML = '<p class="hint">Simulasi diulang dengan kerusakan acak (sesuai availability &amp; lama perbaikan) untuk melihat rentang waktu selesai yang mungkin.</p>';
  map.load(R); sens();
 }
 /* mode rata-rata: kegiatan diperpanjang 1/availability → porsi (1−A) dari kegiatan itu dipisah sebagai "rusak" */
 const adj = (src, keys, a) => { const o = { ...src }; keys.forEach(k => { if (o[k]) { o.down = (o.down || 0) + o[k] * (1 - a); o[k] *= a } }); return o };
 const share = () => {                                   // porsi waktu harvester di dalam jam kerja
- const s = adj(R.sum, ['cut', 'move'], A('hv'));
+ const s = adj(R.sum, ['cut', 'move', 'turn'], A('hv'));
  const base = Object.entries(s).reduce((t, [k, v]) => k === 'off' || k === 'idle' ? t : t + v, 0) || 1;
  return { s, base, pc: k => (s[k] || 0) / base * 100 };
 };
@@ -120,7 +121,7 @@ function kpis() {
   ['Semua paddock selesai', R.done ? when(R.end).replace(/^Hari (\d+) · /, 'Hari ke-$1<i>') + '</i>' : 'Tidak selesai<i>periksa input</i>'],
   ['Total panen', nf(tot) + ' t<i>' + nf(ha, 1) + ' ha · ' + R.pad.length + ' paddock</i>'],
   ['Rata-rata per hari penuh', nf(avg) + ' t<i>' + (num(G.kuota) ? 'kuota ' + nf(num(G.kuota)) + ' t · ' + nf(avg / num(G.kuota) * 100) + '%' : 'tanpa kuota') + '</i>'],
-  ['Harvester memotong', nf(pc('cut')) + '%<i>dari jam kerja · ' + nd + ' hari operasi</i>']
+  ['Harvester memotong', nf(pc('cut')) + '%<i>manuver ' + nf(pc('turn')) + '% · ' + nd + ' hari operasi</i>']
  ].map(([a, b]) => '<div class="kpi"><small>' + a + '</small><b>' + b + '</b></div>').join('');
  const w = pc('wait_tr'), h = pc('wait_ho'), q = pc('quota'), mv = pc('move'), N = $('note');
  let t, c;
@@ -129,6 +130,7 @@ function kpis() {
  else if (q >= 5) { c = 'q'; t = '<b>Kuota pabrik membatasi.</b> Harvester berhenti ' + nf(q) + '% jam kerja karena kuota harian sudah tercapai.' }
  else { c = 'ok'; t = '<b>Armada pendukung cukup.</b> Waktu selesai ditentukan kapasitas harvester sendiri (kecepatan, efisiensi putar, breakdown).' }
  if (mv >= 8) t += ' Waktu pindah paddock cukup besar (' + nf(mv) + '%): pertimbangkan urutan paddock yang berdekatan.';
+ if (pc('turn') >= 15) t += ' Manuver memakan ' + nf(pc('turn')) + '% jam kerja (juring pendek / putar rapat) — lihat analisa pola panen.';
  N.className = 'note ' + c; N.innerHTML = t + ' <span id="sensHint"></span>';
 }
 function drawTable() {
@@ -141,13 +143,40 @@ function drawTable() {
  $('rtab').innerHTML = h + '</tbody>';
 }
 
+/* ---------- analisa pola panen per paddock (hitungan juring demi juring, sama seperti hitungan manual) ---------- */
+let anK = 0;
+const mnt = m => m < 120 ? n1(m) + ' mnt' : n1(m / 60) + ' jam';
+function analisa() {
+ const sel = $('anK'), maxK = Math.max(6, num(G.hpf), num(G.maxH)); if (!anK) anK = Math.max(1, num(G.hpf));
+ sel.innerHTML = [...Array(maxK).keys()].map(i => '<option value="' + (i + 1) + '"' + (i + 1 === anK ? ' selected' : '') + '>' + (i + 1) + ' harvester' + (i + 1 === num(G.hpf) ? ' (per front)' : '') + '</option>').join('');
+ $('anPar').textContent = 'Putar rapat ' + n1(num(G.hv.turn)) + ' mnt · putar lebar ' + n1(num(G.hv.turnW)) + ' mnt · jeda berangkat ' + n1(num(G.hv.stag)) + ' mnt (ubah di kotak Harvester)';
+ let h = '<thead><tr><th>#</th><th>Paddock</th><th>Juring</th><th>Menit/juring</th><th>Dua sisi: selesai</th><th>menganggur</th><th>Beriringan: selesai</th><th>menganggur</th><th style="text-align:left">Catatan</th></tr></thead><tbody>';
+ let tS = 0, tI = 0;
+ G.pad.forEach((p, i) => {
+  const A = patternPlan(G, p, anK), k = A.k, s = A.sisi, b = A.iring, d = s.T - b.T, rest = A.n % k;
+  tS += s.T; tI += b.T;
+  const div = [k - 1, k + 1].filter(x => x > 1 && A.n % x === 0);
+  const nt = [k === 1 ? 'Satu harvester: pola tidak berpengaruh.' : Math.abs(d) < .5 ? 'Sama cepat.' : (d > 0 ? 'Beriringan' : 'Dua sisi') + ' lebih cepat ' + mnt(Math.abs(d)) + '.',
+   k > 1 && b.idle - s.idle > Math.max(5, .03 * k * b.T) ? 'Beriringan membuat unit menganggur ' + mnt(b.idle) + ' — pindahkan unit yang selesai duluan ke paddock berikutnya.' : '',
+   rest ? A.n + ' juring tidak habis dibagi ' + k + ' (sisa ' + rest + ' juring dikerjakan sebagian unit)' + (div.length ? '; ' + div.join(' atau ') + ' harvester membagi habis.' : '.') : ''].filter(Boolean).join(' ');
+  const win = x => x ? ' class="win"' : '';
+  h += '<tr class="an" data-i="' + i + '"><td>' + (i + 1) + '</td><td><b>' + esc(p.nama || 'P' + (i + 1)) + '</b> <span class="hint" style="margin:0">▸</span></td><td>' + nf(A.n) + '</td><td>' + n1(A.tRow) + '</td><td' + win(d < -.5) + '>' + mnt(s.T) + '</td><td>' + mnt(Math.max(0, s.idle)) + '</td><td' + win(d > .5) + '>' + mnt(b.T) + '</td><td>' + mnt(Math.max(0, b.idle)) + '</td><td class="nt">' + nt + '</td></tr>';
+  const unit = (nm, X, tr) => X.units.map((u, j) => '<tr class="ad" data-p="' + i + '" hidden><td></td><td colspan="2">' + nm + ' · H' + (j + 1) + '</td><td colspan="6" style="text-align:left">' + u.rows + ' juring · potong ' + mnt(u.cut) + ' · manuver ' + Math.max(0, u.rows - 1) + '× ' + n1(tr) + ' = ' + mnt(u.turn) + (u.wait ? ' · berangkat menit ke-' + n1(u.wait) : '') + ' · selesai menit ke-' + n1(u.end) + (X.T - u.end > .05 ? ' (lalu menunggu ' + mnt(X.T - u.end) + ')' : '') + '</td></tr>').join('');
+  h += unit('Dua sisi', s, num(G.hv.turn)) + (k > 1 ? unit('Beriringan', b, num(G.hv.turnW)) : '');
+ });
+ $('anTab').innerHTML = h + '</tbody>';
+ $('anSum').textContent = (G.pad.length > 1 ? 'Jumlah waktu lapangan semua paddock (dikerjakan bergantian oleh ' + anK + ' harvester): dua sisi ' + mnt(tS) + ', beriringan ' + mnt(tI) + '. ' : '') + 'Pola yang dipakai simulasi di atas: ' + (G.pola === 'iring' ? 'beriringan' : 'dua sisi') + ' (ubah di kotak Armada). Klik baris untuk rincian per unit.';
+}
+$('anK').onchange = e => { anK = +e.target.value; analisa() };
+$('anTab').onclick = e => { const tr = e.target.closest('tr.an'); if (!tr) return; const rows = $('anTab').querySelectorAll('tr.ad[data-p="' + tr.dataset.i + '"]'), open = rows[0]?.hidden; rows.forEach(r => r.hidden = !open); tr.querySelector('.hint').textContent = open ? '▾' : '▸' };
+
 /* ---------- tooltip ---------- */
 const tip = $('tip');
 function showTip(e, html) { tip.innerHTML = html; tip.hidden = false; const r = tip.getBoundingClientRect(); let x = e.clientX + 14, y = e.clientY + 14; if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 14; if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 14; tip.style.left = x + 'px'; tip.style.top = y + 'px' }
 const hideTip = () => { tip.hidden = true };
 
 /* ---------- Gantt per harvester ---------- */
-const ST = { cut: ['Memotong', '--s-cut'], move: ['Pindah paddock', '--s-move'], wait_ho: ['Menunggu haul-out', '--s-who'], wait_tr: ['Menunggu truk', '--s-wtr'], down: ['Rusak', '--s-down'], quota: ['Kuota tercapai', '--s-quota'], off: ['Di luar jam kerja', '--s-off'], idle: ['Tidak ada pekerjaan', '--s-idle'] };
+const ST = { cut: ['Memotong', '--s-cut'], turn: ['Manuver di ujung juring', '--s-turn'], move: ['Pindah paddock', '--s-move'], wait_ho: ['Menunggu haul-out', '--s-who'], wait_tr: ['Menunggu truk', '--s-wtr'], down: ['Rusak', '--s-down'], quota: ['Kuota tercapai', '--s-quota'], off: ['Di luar jam kerja', '--s-off'], idle: ['Tidak ada pekerjaan', '--s-idle'] };
 const SVGNS = 'http://www.w3.org/2000/svg';
 function gantt() {
  const box = $('gantt'), W = box.clientWidth || 900, L = 64, rh = 30, hv = R.units.hv, end = Math.max(R.end, 1), H = hv.length * rh + 24, x = t => L + (W - L - 6) * t / end;
@@ -157,7 +186,7 @@ function gantt() {
  hv.forEach((h, r) => {
   const y = r * rh + 4;
   s += '<text class="lb" x="0" y="' + (y + 19) + '">F' + (h.f + 1) + ' · H' + (h.id + 1) + '</text><rect x="' + (L - 10) + '" y="' + (y + 11) + '" width="6" height="6" rx="1" fill="var(--f' + (h.f % 8 + 1) + ')"/>';
-  const segs = []; h.segs.forEach(g => { const l = segs[segs.length - 1]; if (l && l[2] === g[2] && l[3] === g[3]?.p && Math.abs(l[1] - g[0]) < 1e-6) l[1] = g[1]; else segs.push([g[0], g[1], g[2], g[3]?.p]) });
+  const segs = []; h.segs.forEach(g => { const st = g[2] === 'turn' ? 'cut' : g[2], l = segs[segs.length - 1]; if (l && l[2] === st && l[3] === g[3]?.p && Math.abs(l[1] - g[0]) < 1e-6) l[1] = g[1]; else segs.push([g[0], g[1], st, g[3]?.p]) });   // di Gantt, manuver digabung ke memotong
   segs.forEach(g => { const w = x(g[1]) - x(g[0]); if (w < .3) return; s += '<rect x="' + x(g[0]).toFixed(1) + '" y="' + (y + 10) + '" width="' + Math.max(w - .5, .3).toFixed(1) + '" height="14" fill="var(' + (ST[g[2]] || ST.idle)[1] + ')" data-s="' + g[0] + ',' + g[1] + ',' + g[2] + ',' + g[3] + '"/>' });
   const runs = []; segs.forEach(g => { if (g[2] === 'cut' || g[2].startsWith('wait') || g[2] === 'quota') { const l = runs[runs.length - 1]; if (l && l[2] === g[3] && g[0] - l[1] < 600) l[1] = g[1]; else runs.push([g[0], g[1], g[3]]) } });
   runs.forEach(u => { const w = x(u[1]) - x(u[0]); if (w > 18) s += '<text x="' + (x(u[0]) + 2).toFixed(1) + '" y="' + (y + 7) + '" class="lb" style="font-size:10px">' + esc(nameOf(u[2])) + '</text>' });
@@ -167,7 +196,7 @@ function gantt() {
  sv.onmousemove = e => { const g = e.target.dataset?.s; if (!g) return hideTip(); const [a, b, st, p] = g.split(','); showTip(e, '<b>' + ST[st][0] + (p >= 0 && p !== 'undefined' ? ' · ' + esc(nameOf(+p)) : '') + '</b>' + when(+a, 1) + ' – ' + when(+b, 1) + ' (' + dur(b - a) + ')') };
  sv.onmouseleave = hideTip;
  sv.onclick = e => { const r = sv.getBoundingClientRect(), t = (e.clientX - r.left - L) / (W - L - 6) * end; if (t >= 0) map.seek(t) };
- $('glg').innerHTML = Object.entries(ST).filter(([k]) => k !== 'down' || R.sum.down).map(([, v]) => '<span><i style="background:var(' + v[1] + ')"></i>' + v[0] + '</span>').join('');
+ $('glg').innerHTML = Object.entries(ST).filter(([k]) => k !== 'turn' && (k !== 'down' || R.sum.down)).map(([k, v]) => '<span><i style="background:var(' + v[1] + ')"></i>' + (k === 'cut' ? 'Memotong (+ manuver)' : v[0]) + '</span>').join('');
  gcur.end = end; gcur.L = L; gcur.W = W;
 }
 function gcur(t) { const l = $('gcur'); if (!l || !gcur.end) return; const X = gcur.L + (gcur.W - gcur.L - 6) * Math.min(t, gcur.end) / gcur.end; l.setAttribute('x1', X); l.setAttribute('x2', X) }
@@ -197,7 +226,7 @@ function util() {
   return '<div class="urow"><b>' + nm + '</b><div class="ub">' + Object.entries(lab).filter(([k, v]) => v && o[k] > 0).map(([k, v]) => { const p = o[k] / tot * 100; return '<i style="width:' + p + '%;background:var(' + v[1] + ')" title="' + v[0] + ': ' + nf(p) + '%" data-t="' + esc(v[0]) + ': ' + nf(p) + '%"></i>' }).join('') + '</div></div>' };
  $('util').innerHTML = bar('Harvester', s, ST) + bar('Haul-out', hoG, hoK) + bar('Truk', tkG, tkK);
  $('util').onmousemove = e => { const t = e.target.dataset?.t; t ? showTip(e, t) : hideTip() }; $('util').onmouseleave = hideTip;
- $('ulg').innerHTML = '<span><i style="background:var(--s-cut)"></i>Kerja produktif</span><span><i style="background:var(--s-move)"></i>Jalan / pindah</span><span><i style="background:var(--s-who)"></i>Menunggu unit lain</span><span><i style="background:var(--s-wtr)"></i>Menunggu truk</span><span><i style="background:var(--s-down)"></i>Rusak</span><span><i style="background:var(--s-quota)"></i>Kuota</span><span><i style="background:var(--s-off)"></i>Di luar jam kerja / menganggur</span>';
+ $('ulg').innerHTML = '<span><i style="background:var(--s-cut)"></i>Kerja produktif</span><span><i style="background:var(--s-turn)"></i>Manuver</span><span><i style="background:var(--s-move)"></i>Jalan / pindah</span><span><i style="background:var(--s-who)"></i>Menunggu unit lain</span><span><i style="background:var(--s-wtr)"></i>Menunggu truk</span><span><i style="background:var(--s-down)"></i>Rusak</span><span><i style="background:var(--s-quota)"></i>Kuota</span><span><i style="background:var(--s-off)"></i>Di luar jam kerja / menganggur</span>';
 }
 
 /* ---------- kalau armada diubah ---------- */
@@ -205,6 +234,7 @@ function sens() {
  const tok = ++sensTok, base = R.end, tk = num(G.truk), alts = [
   ['+1 truk', { truk: tk + 1 }], ['+2 truk', { truk: tk + 2 }], tk > 1 && ['−1 truk', { truk: tk - 1 }],
   ['+1 haul-out per harvester', { hoph: num(G.hoph) + 1 }], ['+1 front (' + num(G.hpf) + ' harvester)', { front: num(G.front) + 1 }],
+  [G.pola === 'iring' ? 'Pola: dua sisi / blok' : 'Pola: beriringan', { pola: G.pola === 'iring' ? 'sisi' : 'iring' }],
   [G.strat === 'help' ? 'Strategi: ambil paddock berikutnya' : 'Strategi: bantu paddock berjalan dulu', { strat: G.strat === 'help' ? 'next' : 'help' }]].filter(Boolean);
  const rows = ['<tr><th>Perubahan</th><th>Selesai</th><th>Selisih</th></tr>', '<tr><td><b>Rencana sekarang</b></td><td>' + when(base, 1) + '</td><td>–</td></tr>'];
  $('sens').innerHTML = rows.join('') + '<tr><td colspan="3" class="hint">Menghitung…</td></tr>';
