@@ -331,7 +331,7 @@ if(p){g('boot').hidden=true;g('home').hidden=false;g('home').setAttribute('data-
 g('stage').setAttribute('data-th',localStorage.getItem('woTheme')||'light')}catch(e){}
 </script>
 <script type="module">
-import {auth,signInWithEmailAndPassword,signOut,onAuthStateChanged,connect} from "./firebase.js?v=19";
+import {auth,signInWithEmailAndPassword,signOut,onAuthStateChanged,connect} from "./firebase.js?v=20";
 import {ls} from "./util.js";
 const $=id=>document.getElementById(id);
 let db;
@@ -344,7 +344,7 @@ const busy=b=>{$('bIn').disabled=b;$('bIn').classList.toggle('ld',b)};
  * Datanya hanya tampilan; akses sebenarnya tetap diperiksa Firebase + Firestore Rules. */
 const PK='woProfile',SK='woStats';
 const jget=k=>{try{return JSON.parse(ls(k)||'null')}catch(e){return null}};
-const forget=()=>{ls(PK,null);ls(SK,null);ls('woStatsT',null);ls('woProf',null);try{indexedDB.deleteDatabase('gpaWO')}catch(e){}};   // gpaWO = salinan daftar WO (wocache.js)
+const forget=()=>{ls(PK,null);ls(SK,null);ls('woStatsT',null);ls('woProf',null);try{indexedDB.deleteDatabase('gpaWO');['msTok','msJob','msAuthRes'].forEach(k=>localStorage.removeItem(k))}catch(e){}};   // gpaWO = salinan daftar WO (wocache.js), msTok = token Microsoft (ms.js)
 const paint=p=>{$('nm').textContent=p.nama||p.email;$('who').textContent=(p.role||'')+' \u00b7 '+p.email;['lg1','lg2','ap1','ap2'].forEach(i=>{$(i).hidden=p.role!=='admin'})};
 /* tema & jam */
 const setTh=t=>{$('stage').setAttribute('data-th',t);try{localStorage.setItem('woTheme',t)}catch(e){}};

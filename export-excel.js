@@ -486,6 +486,8 @@ export function exportData(o) {
   C.forEach((c, j) => { sh.set(1, j + 1, c.t, hs[c.g] || (hs[c.g] = wb.st.get({ sz: 9, b: true, color: 'FFFFFF', fill: GCOL[c.g], h: 'center', v: 'center', wrap: true }))); });
   sh.height(1, 42);
   E.forEach((e, n) => C.forEach((c, j) => { const v = c.f(e); if (v !== '' && v != null && v === v) sh.set(n + 2, j + 1, v, ds[j]); }));
+  const res = { wo: new Set(E.map(e => e.h)).size, rows: E.length, cols: C.length };
+  if (o.noSave) return { ...res, blob: wb.toBlob() };      // dipakai "Kirim ke OneDrive" (ms.js): file tidak diunduh
   save(wb, o.filename, 'Data WO');
-  return { wo: new Set(E.map(e => e.h)).size, rows: E.length, cols: C.length };
+  return res;
 }

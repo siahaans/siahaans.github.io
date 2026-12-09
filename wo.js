@@ -1,13 +1,14 @@
-import {auth,signInWithEmailAndPassword,signOut,onAuthStateChanged,connect,doc,getDoc,setDoc,addDoc,collection,query,where,orderBy,limit,startAfter,getDocs,getCountFromServer,serverTimestamp,deleteField,deleteDoc,writeBatch,Timestamp} from "./firebase.js?v=19";   // ?v= : cegah browser memakai firebase.js lama (tanpa writeBatch) dari cache
+import {auth,signInWithEmailAndPassword,signOut,onAuthStateChanged,connect,doc,getDoc,setDoc,addDoc,collection,query,where,orderBy,limit,startAfter,getDocs,getCountFromServer,serverTimestamp,deleteField,deleteDoc,writeBatch,Timestamp} from "./firebase.js?v=20";   // ?v= : cegah browser memakai firebase.js lama (tanpa writeBatch) dari cache
 import {ls} from "./util.js";
 import {cacheGet,cacheSet,enc,dec,tsMs} from "./wocache.js?v=1";
+import {startJob,sendToOneDrive} from "./ms.js?v=1";
 import {loadPaddocks,searchPaddocks,getPaddock,fmtLuas,basisOf,luasFor,basisWarn,basisRank,basisLow,TS} from "./paddock.js?v=24";
 import {loadOps,searchOps,getOpByCode,getOpByDesc,opsForDept,normDept,DEPTS as OP_DEPTS} from "./operation.js";
 import {loadUnits,unitsOf,getUnit} from "./unit.js";
 
 const $=id=>document.getElementById(id);
 let db;
-const mods={},MV={'export-excel':22,summary:22,costing:22,audit:22};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
+const mods={},MV={'export-excel':23,summary:22,costing:22,audit:22};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
 let me=null,cur={id:null,status:'open',mode:'plan'},master=null,ops=null,padFail=false,opsFail=false,luasRO=true,sel=-1;
 const MAXR=100;
 const isR=(...r)=>r.includes(me.role)||me.role==='admin';
@@ -1079,7 +1080,7 @@ onAuthStateChanged(auth,async u=>{
   if(!d.exists()){ls('woWhy',JSON.stringify({t:Date.now(),w:'Akun belum punya role. Buat dokumen users/'+u.uid+' di Firestore.'}));await signOut(auth);return}
   me={uid:u.uid,...d.data()};
   {const w=$('who'),mk=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;e.textContent=x;return e};w.textContent='';w.append(mk('i','av',(me.nama||u.email||'?').trim().charAt(0).toUpperCase()),mk('b','',me.nama||u.email),mk('em','',me.role||''))}
-  $('bNew').hidden=!isR('mandor');
+  $('bNew').hidden=!isR('mandor');$('bOd').hidden=me.role!=='admin';
   loadList().finally(()=>{loadMaster();loadOpsMaster();loadUnitMaster();auditMod()});   // daftar tampil dulu, master CSV menyusul
  }catch(e){$('ld').hidden=false;$('ld').textContent='Gagal terhubung: '+(e.code||e.message)+'. Kembali ke Beranda lalu login ulang.'}
 });
@@ -1312,6 +1313,24 @@ $('bXd').onclick=async()=>{
   toast('Excel Data: '+r.wo+' WO, '+r.rows+' baris');
  }catch(e){alert('Gagal export Excel: '+(e.code||e.message||e))}
  finally{busyL=false;b.disabled=false;lb.textContent=t}
+};
+
+/* Kirim ke OneDrive (admin): SEMUA WO (bukan hanya yang terfilter) -> "GPA Work Order/Data WO.xlsx" di OneDrive akun Microsoft
+ * yang login (ditimpa), lalu file itu terbuka di tab baru. Tab dibuka langsung saat klik supaya tidak diblokir browser. */
+$('bOd').onclick=()=>{
+ if(busyL){toast('Daftar sedang dimuat, coba lagi sebentar');return}
+ let J;try{J=startJob()}catch(e){toast(e.message);return}
+ const b=$('bOd'),lb=b.querySelector('.lb'),t=lb.textContent;busyL=true;b.disabled=true;lb.textContent='Mengirim…';
+ (async()=>{
+  try{
+   await syncList(SYNC_AGE);renderList();
+   if(!listDocs.length)throw new Error('Belum ada WO untuk dikirim.');
+   const{exportData}=await mod('export-excel');let r;
+   await sendToOneDrive(J,()=>(r=exportData({docs:listDocs.map(xlDoc),noSave:true})).blob);
+   toast('Terkirim ke OneDrive: '+r.wo+' WO, '+r.rows+' baris');
+  }catch(e){J.say({err:e.message});toast('Gagal kirim ke OneDrive: '+e.message)}
+  finally{busyL=false;b.disabled=false;lb.textContent=t}
+ })();
 };
 
 /* Setelah simpan / close / hapus: perbarui daftar di memori saja (0 read). Dulu memuat ulang 25 dokumen setiap kali. */
