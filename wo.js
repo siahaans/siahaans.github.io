@@ -8,7 +8,7 @@ import {loadUnits,unitsOf,getUnit} from "./unit.js";
 
 const $=id=>document.getElementById(id);
 let db;
-const mods={},MV={sandbox:2,compile:1,laporan:3,'export-excel':23,summary:22,costing:22,audit:22};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
+const mods={},MV={sandbox:3,compile:1,laporan:3,'export-excel':23,summary:22,costing:22,audit:22};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
 let me=null,cur={id:null,status:'open',mode:'plan'},master=null,ops=null,padFail=false,opsFail=false,luasRO=true,sel=-1;
 const MAXR=100;
 const isR=(...r)=>r.includes(me.role)||me.role==='admin';
