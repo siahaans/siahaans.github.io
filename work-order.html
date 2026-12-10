@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Work Order</title>
-<link rel="stylesheet" href="wo.css?v=32">
+<link rel="stylesheet" href="wo.css?v=33">
 </head>
 <body>
 <p id="ld" style="text-align:center;padding:30px">Memuat...</p>
@@ -55,6 +55,7 @@
 <div id="formv" hidden>
 <div class="bar" id="actions"><span id="stat"></span><div class="grp end">
 <button class="tb ok" id="bSave" title="Simpan perubahan Work Order"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2zM17 21v-8H7v8M7 3v5h8"/></svg><span class="lb">Simpan</span></button>
+<button class="tb" id="bTs" hidden title="Upload timesheet unit (.xlsx) untuk mengisi realisasi unit lewat tombol Cek di tiap baris Unit Kerja"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M12 18v-6M9 15l3-3 3 3"/></svg><span class="lb">Timesheet</span></button><input type="file" id="tsFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
 <button class="tb opt" id="bXls" title="Unduh sebagai file Excel (.xlsx)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18"/></svg><span class="lb">Export Excel</span></button>
 <button class="tb opt" id="bBp" title="Buat / buka BPPB" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12l2 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zM4 6h16M9 12h6M9 16h6"/></svg><span class="lb">BPPB</span></button>
 <button class="tb opt" id="bBs" title="Buat / buka BPPS" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12l2 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zM4 6h16M9 12h6M9 16h6"/></svg><span class="lb">BPPS</span></button>
@@ -145,6 +146,11 @@
   <button type="button" class="madd" id="uAdd"></button><div class="mnote" id="uNote"></div></div>
  <div class="mfoot"><button type="button" class="g" id="uCancel">Batal</button><button type="button" id="uOk">Simpan</button></div>
 </div></div>
+<div id="tdlg" class="mdlg" hidden><div class="mbox tbox" role="dialog" aria-modal="true" aria-labelledby="tTitle">
+ <div class="mhead"><div><div class="mkind">Cek Timesheet</div><h3 id="tTitle"></h3><div class="msub" id="tSub"></div></div><button type="button" class="mx" id="tX" aria-label="Tutup">&times;</button></div>
+ <div class="mbody" id="tBody"></div>
+ <div class="mfoot"><span class="bhint" id="tHint"></span><button type="button" class="g" id="tCancel">Batal</button><button type="button" class="g" id="tEdit" title="Buka form Realisasi Unit dengan isi dari timesheet, edit dulu, lalu Simpan di form itu">Edit dulu</button><button type="button" id="tInput" title="Masukkan langsung ke realisasi unit WO (belum tersimpan ke server sampai Anda klik Simpan WO)">INPUT ke WO</button></div>
+</div></div>
 <div id="cdlg" class="mdlg" hidden><div class="mbox cbox" role="dialog" aria-modal="true" aria-labelledby="cTitle">
  <div class="mhead"><div><div class="mkind">Compile WO</div><h3 id="cTitle">Pilih Work Order yang digabung</h3><div class="msub">Hasilnya satu dokumen: lembar 1 rekap, lembar berikutnya tiap WO (tanpa BPPB/BPPS), urut menurut Forecast Start lalu No WO.</div></div><button type="button" class="mx" id="cX" aria-label="Tutup">&times;</button></div>
  <div class="cflt"><input type="search" id="cQ" placeholder="Cari No WO, pekerjaan, mandor, paddock" aria-label="Cari WO"><select id="cDept" aria-label="Department"></select><label class="call"><input type="checkbox" id="cAll">Pilih semua yang tampil</label></div>
@@ -169,7 +175,7 @@
 <datalist id="dlUnit"></datalist><datalist id="dlImpl"></datalist>
 <datalist id="dlMat"></datalist>
 <div id="toast" hidden></div>
-<script type="module" src="wo.js?v=33"></script>
+<script type="module" src="wo.js?v=34"></script>
 <script>
 /* Nama file PDF saat cetak: "nomor WO - Pekerjaan/Desc" (browser memakai judul halaman sebagai nama file) */
 (function(){
