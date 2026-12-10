@@ -8,12 +8,12 @@ import {loadUnits,unitsOf,getUnit} from "./unit.js";
 
 const $=id=>document.getElementById(id);
 let db;
-const mods={},MV={compile:1,laporan:3,'export-excel':23,summary:22,costing:22,audit:22};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
+const mods={},MV={sandbox:1,compile:1,laporan:3,'export-excel':23,summary:22,costing:22,audit:22};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
 let me=null,cur={id:null,status:'open',mode:'plan'},master=null,ops=null,padFail=false,opsFail=false,luasRO=true,sel=-1;
 const MAXR=100;
 const isR=(...r)=>r.includes(me.role)||me.role==='admin';
-const show=v=>{['list','formv','rep'].forEach(x=>$(x).hidden=x!==v);$('nav').hidden=false;$('ld').hidden=true;document.body.dataset.v=v;$('bList').classList.toggle('on',v==='list');$('bRep').classList.toggle('on',v==='rep');
- if(v!=='rep'&&location.hash==='#laporan')history.replaceState(null,'',location.pathname+location.search);if(v==='list')dBar()};
+const show=v=>{['list','formv','rep','sbx'].forEach(x=>$(x).hidden=x!==v);$('nav').hidden=false;$('ld').hidden=true;document.body.dataset.v=v;$('bList').classList.toggle('on',v==='list');$('bRep').classList.toggle('on',v==='rep');
+ if((v!=='rep'&&location.hash==='#laporan')||(v!=='sbx'&&location.hash==='#sandbox'))history.replaceState(null,'',location.pathname+location.search);if(v==='list')dBar()};
 const msg=e=>alert('Gagal: '+(e.code||e.message)+(e.code==='permission-denied'?'\nDitolak server. Bila Anda baru memasang fitur Log Aktivitas, pastikan Rules koleksi auditLogs sudah di-Publish di Firebase.':''));
 
 /* ---------- referensi DOM ---------- */
@@ -1082,7 +1082,7 @@ onAuthStateChanged(auth,async u=>{
   me={uid:u.uid,...d.data()};
   {const w=$('who'),mk=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;e.textContent=x;return e};w.textContent='';w.append(mk('i','av',(me.nama||u.email||'?').trim().charAt(0).toUpperCase()),mk('b','',me.nama||u.email),mk('em','',me.role||''))}
   $('bNew').hidden=!isR('mandor');$('bOd').hidden=me.role!=='admin';
-  (location.hash==='#laporan'?loadRep():loadList()).finally(()=>{loadMaster();loadOpsMaster();loadUnitMaster();auditMod()});   // daftar tampil dulu, master CSV menyusul
+  (location.hash==='#laporan'?loadRep():location.hash==='#sandbox'?loadSbx():loadList()).finally(()=>{loadMaster();loadOpsMaster();loadUnitMaster();auditMod()});   // daftar tampil dulu, master CSV menyusul
  }catch(e){$('ld').hidden=false;$('ld').textContent='Gagal terhubung: '+(e.code||e.message)+'. Kembali ke Beranda lalu login ulang.'}
 });
 $('bHist').onclick=()=>{if(cur.id)window.open('log.html?wo='+encodeURIComponent(cur.id),'_blank')};
@@ -1342,6 +1342,44 @@ async function repDraw(){
 }
 ['rFrom','rTo','rDept'].forEach(i=>$(i).addEventListener('change',repDraw));
 $('rPrint').onclick=()=>window.print();
+
+/* ---------- Sandbox (admin, sandbox.js): percobaan input realisasi dari BKM & timesheet ----------
+ * Sekarang: pilih WO -> tampilkan rencana unit (tanggal, shift, unit, implement, rencana HM/KM/Rit). Belum menyimpan apa pun. */
+let sbAt=-1,sbHits=[],sbLbl='';
+async function loadSbx(){
+ show('sbx');history.replaceState(null,'','#sandbox');
+ const admin=me&&me.role==='admin';$('sbQ').closest('.sb-pick').hidden=!admin;
+ if(!admin){$('sbBody').textContent='Sandbox hanya untuk admin.';return}
+ if(!listOk)$('sbBody').textContent='Memuat data WO…';
+ try{await syncList(SYNC_AGE)}catch(e){toast('Gagal memperbarui data WO: '+(e.code||e.message))}
+ const id=ls('sbxWO'),d=id&&listDocs.find(r=>r.id===id);
+ if(d)sbPick(d);else{$('sbBody').textContent='';$('sbQ').value='';$('sbQ').focus()}
+}
+const sbLabel=x=>(x.no||'(tanpa nomor)')+(descsOf(x).length?' - '+shortDesc(descsOf(x)):'');
+async function sbPick(d){
+ sbClose();ls('sbxWO',d.id);$('sbQ').value=sbLbl=sbLabel(d.x);
+ const{renderSandbox}=await mod('sandbox');renderSandbox($('sbBody'),xlDoc(d));
+}
+function sbClose(){$('sbList').hidden=true;$('sbQ').setAttribute('aria-expanded','false');sbAt=-1}
+function sbFind(){
+ const v=$('sbQ').value,q=(v===sbLbl?'':v).trim().toLowerCase(),L=$('sbList');   // fokus ulang pada WO terpilih = tampilkan semua
+ sbHits=listDocs.filter(d=>!q||q.split(/\s+/).every(t=>hay(d.x).includes(t))).sort((a,b)=>startOfDoc(b.x).localeCompare(startOfDoc(a.x))).slice(0,40);
+ L.textContent='';sbAt=-1;
+ if(!sbHits.length){const e=document.createElement('div');e.className='sb-none';e.textContent='Tidak ada WO yang cocok.';L.appendChild(e)}
+ sbHits.forEach((d,i)=>{const e=document.createElement('div');e.className='sb-it';e.id='sbIt'+i;e.setAttribute('role','option');
+  const b=document.createElement('b'),j=document.createElement('span'),t=document.createElement('span');
+  b.textContent=d.x.no||'(tanpa nomor)';j.textContent=shortDesc(descsOf(d.x))||'-';t.textContent=dFull(startOfDoc(d.x))||'-';t.className='dim';
+  e.append(b,j,t);e.onmousedown=ev=>{ev.preventDefault();sbPick(d)};L.appendChild(e)});
+ L.hidden=false;$('sbQ').setAttribute('aria-expanded','true');
+}
+function sbMove(k){const it=[...$('sbList').querySelectorAll('.sb-it')];if(!it.length)return;sbAt=(sbAt+k+it.length)%it.length;
+ it.forEach((e,i)=>{e.classList.toggle('on',i===sbAt);e.setAttribute('aria-selected',String(i===sbAt))});it[sbAt].scrollIntoView({block:'nearest'});$('sbQ').setAttribute('aria-activedescendant',it[sbAt].id)}
+$('sbQ').addEventListener('input',sbFind);$('sbQ').addEventListener('focus',()=>{$('sbQ').select();sbFind()});$('sbQ').addEventListener('blur',()=>setTimeout(sbClose,120));$('sbQ').addEventListener('click',()=>{if($('sbList').hidden)sbFind()});
+$('sbQ').addEventListener('keydown',e=>{
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if($('sbList').hidden)sbFind();sbMove(e.key==='ArrowDown'?1:-1)}
+ else if(e.key==='Enter'){e.preventDefault();const d=sbHits[sbAt>=0?sbAt:0];if(d&&!$('sbList').hidden)sbPick(d)}
+ else if(e.key==='Escape')sbClose();
+});
 
 /* ---------- Compile WO (compile.js): pilih beberapa WO -> tab baru berisi lembar rekap + lembar tiap WO, siap cetak / PDF ----------
  * Lembar WO = salinan statis form WO (diisi lewat apply() dalam mode lihat, lalu nilai input dibekukan). Tanpa BPPB/BPPS. 0 read
