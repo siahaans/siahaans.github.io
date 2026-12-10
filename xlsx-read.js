@@ -1,5 +1,6 @@
-/* xlsx-read.js - pembaca .xlsx ringan tanpa pustaka luar (dipakai impor Master Paddock).
- * readSheet(arrayBuffer) -> array baris (array nilai sel) dari sheet PERTAMA.
+/* xlsx-read.js - pembaca .xlsx ringan tanpa pustaka luar (dipakai impor Master Paddock, Sandbox timesheet).
+ * readSheet(arrayBuffer) -> array baris (array nilai sel) dari sheet PERTAMA; baris kosong dilewati,
+ * nomor baris Excel aslinya ada di properti .r tiap baris. Tanggal/jam tetap angka seri Excel.
  * .xlsx = zip berisi XML; dibuka dengan DecompressionStream('deflate-raw') bawaan browser. */
 
 const u16 = (b, o) => b[o] | b[o + 1] << 8, u32 = (b, o) => (b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24) >>> 0;
@@ -55,6 +56,7 @@ export async function readSheet(buf) {
       out[i < 0 ? out.length : i] = val;
     }
     for (let k = 0; k < out.length; k++) if (out[k] === undefined) out[k] = '';
+    out.r = +row.getAttribute('r') || rows.length + 1;
     if (out.some(x => String(x).trim() !== '')) rows.push(out);
   }
   return rows;
