@@ -11,7 +11,7 @@
  *      Salinan hanya disimpan di browser ini (localStorage "sbxCopy:<id WO>") - TIDAK tersambung ke WO asli / Firestore.
  * Input: dokumen hasil xlDoc() (wo.js). Nama pekerjaan tanpa kode aktivitas. Timesheet terakhir tetap dipakai saat ganti WO. */
 import { num, has, okIso, clean } from './util.js?v=22';
-import { readSheet } from './xlsx-read.js?v=2';
+import { store, key, unitKey, colName, shiftOf, tsShift, SATU, loadTimesheet, tsInfo } from './timesheet.js?v=1';
 
 const NF = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }), fx = x => NF.format(Math.round((x || 0) * 100) / 100);
 const DAY = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -114,56 +114,6 @@ export function renderSandbox(el, X) {
 }
 
 /* ---------- 3. timesheet ---------- */
-let TS = null;                                          // {name, rows, stat, cols} - timesheet terakhir yang diupload
-const key = v => String(v == null ? '' : v).toLowerCase().replace(/[^a-z0-9]/g, '');
-export const unitKey = v => String(v == null ? '' : v).toUpperCase().replace(/[^A-Z0-9]/g, '');
-// kolom dicari dari judulnya (2 baris judul: baris bawah diutamakan); bila judul tidak ketemu, pakai letak kolom template timesheet
-const COLS = { date: ['tanggal'], shift: ['shift'], opr: ['namaoperator'], unit: ['kodeunit'], pad: ['paddock'], jam1: ['jamawal'], jam2: ['jamakhir'],
-  qty: ['jumlah'], uom: ['uom'], hasil: ['hasil'], sat: ['satuan'], ket: ['keteranganpekerjaan'], op: ['operation'], coa: ['coa'] };
-const LETTER = { date: 'A', opr: 'E', shift: 'G', unit: 'H', pad: 'M', jam1: 'N', jam2: 'O', qty: 'U', uom: 'V', hasil: 'W', sat: 'X', ket: 'AD', op: 'AI', coa: 'AJ' };
-const colNo = L => [...L].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
-export const colName = i => { let s = ''; for (i++; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; };
-const MONTH = { jan: 1, januari: 1, january: 1, feb: 2, februari: 2, february: 2, mar: 3, maret: 3, march: 3, apr: 4, april: 4, mei: 5, may: 5, jun: 6, juni: 6, june: 6,
-  jul: 7, juli: 7, july: 7, agu: 8, agt: 8, agustus: 8, aug: 8, august: 8, sep: 9, sept: 9, september: 9, okt: 10, oktober: 10, oct: 10, october: 10,
-  nov: 11, november: 11, des: 12, desember: 12, dec: 12, december: 12 };
-const p2 = n => String(n).padStart(2, '0');
-export function toIso(v) {
-  if (typeof v === 'number' && v > 20000 && v < 80000) { const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 864e5); return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()); }
-  const t = String(v == null ? '' : v).trim();
-  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t); if (m) return m[1] + '-' + p2(m[2]) + '-' + p2(m[3]);
-  m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/.exec(t); if (m) return m[3] + '-' + p2(m[2]) + '-' + p2(m[1]);          // 23/11/2026 (hari/bulan/tahun)
-  m = /(\d{1,2})[\s-]+([A-Za-z]+)[\s-]+(\d{4})/.exec(t);                                                            // Senin, 23 November 2026
-  if (m && MONTH[m[2].toLowerCase()]) return m[3] + '-' + p2(MONTH[m[2].toLowerCase()]) + '-' + p2(m[1]);
-  return '';
-}
-export function toJam(v) {
-  if (typeof v === 'number' && v >= 0 && v < 2) { const n = Math.round((v % 1) * 1440); return p2(Math.floor(n / 60) % 24) + ':' + p2(n % 60); }
-  const m = /(\d{1,2})[:.](\d{2})/.exec(String(v == null ? '' : v)); return m ? p2(m[1]) + ':' + m[2] : '';
-}
-export function parseTimesheet(rows) {
-  const hi = rows.slice(0, 15).findIndex(r => r.some(v => key(v) === 'kodeunit'));
-  if (hi < 0) throw new Error('Judul kolom "Kode Unit" tidak ditemukan. Pastikan file ini timesheet unit.');
-  const h1 = rows[hi], h2 = rows[hi + 1] || [], all = Object.values(COLS).flat();
-  const two = h2.some(v => all.includes(key(v)));
-  const names = []; for (let c = 0; c < Math.max(h1.length, h2.length); c++) names[c] = (two && key(h2[c])) || key(h1[c]);
-  const cols = {}, guessed = [];
-  Object.entries(COLS).forEach(([k, al]) => { let i = names.findIndex(n => al.includes(n)); if (i < 0) { i = colNo(LETTER[k]); guessed.push(k); } cols[k] = i; });
-  const stat = { all: 0, coa: 0, bad: 0 }, out = [];
-  rows.slice(hi + (two ? 2 : 1)).forEach(r => {
-    const g = k => r[cols[k]];
-    if (!has(g('unit')) && !has(g('date'))) return;
-    stat.all++;
-    if (!has(g('coa'))) return;
-    stat.coa++;
-    const date = toIso(g('date')), unit = String(g('unit') || '').trim();
-    if (!date || !unit) { stat.bad++; return; }
-    out.push({ r: r.r, date, unit, uk: unitKey(unit), shift: String(g('shift') || '').trim(), opr: String(g('opr') || '').trim(), pad: String(g('pad') || '').trim(),
-      jam1: toJam(g('jam1')), jam2: toJam(g('jam2')), qty: num(g('qty')), hasQty: has(g('qty')) && String(g('qty')).trim() !== '-', uom: String(g('uom') || '').trim(),
-      hasil: num(g('hasil')), hasHasil: has(g('hasil')), sat: String(g('sat') || '').trim(), ket: String(g('ket') || '').trim(), op: String(g('op') || '').trim(), coa: String(g('coa')).trim() });
-  });
-  return { rows: out, stat, cols, guessed };
-}
-
 /* ---------- 4. cocokkan rencana WO vs timesheet (tanggal + kode unit) ---------- */
 export function matchTimesheet(X, ts) {
   const P = unitPlan(X), G = new Map(), units = new Set();
@@ -198,20 +148,18 @@ function renderUpload(sec, X, redraw) {
   h('p', 'rp-sub', 'File Excel (.xlsx) timesheet dari admin. Hanya baris yang kolom CoA-nya terisi yang dipakai. File tetap dipakai saat Anda ganti WO.', sec);
   const bar = h('div', 'sb-up', null, sec), lab = h('label', 'flt-xl sb-file', null, bar), inp = h('input', null, null, lab);
   inp.type = 'file'; inp.accept = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'; inp.id = 'sbFile';
-  h('span', 'lb', TS ? 'Ganti file timesheet' : 'Pilih file timesheet', lab);
+  h('span', 'lb', store.ts ? 'Ganti file timesheet' : 'Pilih file timesheet', lab);
   const st = h('span', 'sb-fst', null, bar);
-  if (TS) {
-    st.textContent = TS.name + ': ' + TS.stat.all + ' baris data, ' + TS.stat.coa + ' ber-CoA' + (TS.stat.bad ? ', ' + TS.stat.bad + ' tanpa tanggal/unit yang terbaca' : '') + '.';
-    const used = ['date', 'unit', 'jam1', 'qty', 'uom', 'hasil', 'sat', 'coa'].map(k => ({ date: 'Tanggal', unit: 'Kode Unit', jam1: 'Jam Awal', qty: 'Jumlah', uom: 'UOM', hasil: 'Hasil', sat: 'Satuan', coa: 'CoA' }[k] + ' ' + colName(TS.cols[k]) + (TS.guessed.includes(k) ? '*' : '')));
-    h('p', 'sb-cols', 'Kolom terbaca: ' + used.join(', ') + (TS.guessed.length ? '. * = judul tidak ditemukan, memakai letak kolom template.' : '.'), sec);
+  if (store.ts) {
+    st.textContent = tsInfo(store.ts);
+    const used = ['date', 'unit', 'jam1', 'qty', 'uom', 'hasil', 'sat', 'coa'].map(k => ({ date: 'Tanggal', unit: 'Kode Unit', jam1: 'Jam Awal', qty: 'Jumlah', uom: 'UOM', hasil: 'Hasil', sat: 'Satuan', coa: 'CoA' }[k] + ' ' + colName(store.ts.cols[k]) + (store.ts.guessed.includes(k) ? '*' : '')));
+    h('p', 'sb-cols', 'Kolom terbaca: ' + used.join(', ') + (store.ts.guessed.length ? '. * = judul tidak ditemukan, memakai letak kolom template.' : '.'), sec);
   }
   inp.onchange = async () => {
     const f = inp.files[0]; if (!f) return;
     st.textContent = 'Membaca ' + f.name + '...'; st.classList.remove('err');
     try {
-      if (!/\.xlsx$/i.test(f.name)) throw new Error('Gunakan file .xlsx (Excel). File .xls lama: buka di Excel lalu Simpan Sebagai .xlsx.');
-      const res = parseTimesheet(await readSheet(await f.arrayBuffer()));
-      TS = { name: f.name, ...res, alloc: new Map() };
+      await loadTimesheet(f);
       redraw();
     } catch (e) { st.textContent = 'Gagal membaca file: ' + e.message; st.classList.add('err'); }
   };
@@ -219,8 +167,8 @@ function renderUpload(sec, X, redraw) {
 
 function renderCompare(sec, X) {
   h('h3', null, '4. Rencana WO vs Timesheet', sec);
-  if (!TS) { h('p', 'rp-empty', 'Upload timesheet dulu untuk melihat kecocokannya dengan WO ini.', sec); return; }
-  const G = matchTimesheet(X, TS.rows), n = s => G.filter(g => g.st === s).length;
+  if (!store.ts) { h('p', 'rp-empty', 'Upload timesheet dulu untuk melihat kecocokannya dengan WO ini.', sec); return; }
+  const G = matchTimesheet(X, store.ts.rows), n = s => G.filter(g => g.st === s).length;
   const hit = G.reduce((a, g) => a + g.ts.length, 0);
   h('p', 'rp-sub', 'Dicocokkan berdasarkan tanggal + kode unit. ' + hit + ' baris timesheet cocok dengan unit WO ini. Kolom "Masuk ke" menentukan baris itu diisikan ke mana di salinan WO (bagian 5); shift awal ditebak dari Jam Awal: 04:00-15:59 = Shift 1, selain itu Shift 2.', sec);
   const chips = h('div', 'rp-kc sb-chips', null, sec);
@@ -253,7 +201,7 @@ function renderCompare(sec, X) {
       h('td', 'rn', x.hasHasil ? fx(x.hasil) : '-', tr); h('td', 'sb-c', x.sat || '-', tr);
       const sel = h('select', 'sb-sel', null, h('td', 'sb-to', null, tr)); sel.setAttribute('aria-label', 'Baris ' + x.r + ' masuk ke');
       targetsFor(X, x).forEach(o => sel.add(new Option(o.label, o.v)));
-      sel.value = allocOf(X, x); sel.onchange = () => TS.alloc.set(x.r, sel.value);
+      sel.value = allocOf(X, x); sel.onchange = () => store.ts.alloc.set(x.r, sel.value);
     });
     if (g.ts.length > 1) {
       const tr = h('tr', 'sb-sub', null, tb), a = h('td', 'sb-split', 'Total ' + g.ts.length + ' baris', tr); a.colSpan = 4;
@@ -264,7 +212,6 @@ function renderCompare(sec, X) {
 }
 
 /* ---------- alokasi baris timesheet -> baris unit salinan WO ---------- */
-export const shiftOf = jam => !jam ? '' : jam >= '04:00' && jam < '16:00' ? '1' : '2';
 const dateOf = (X, r) => okIso(r.date) ? r.date : okIso(X.start) ? X.start : '';
 // pilihan "Masuk ke" untuk satu baris timesheet: unit rencana yang sama di tanggal itu, atau tambah sebagai unit di luar rencana
 export function targetsFor(X, t) {
@@ -280,8 +227,8 @@ export function targetsFor(X, t) {
   return out;
 }
 export function allocOf(X, t) {
-  if (TS && TS.alloc && TS.alloc.has(t.r)) return TS.alloc.get(t.r);
-  const pl = targetsFor(X, t).filter(o => o.v.startsWith('u:')), sh = shiftOf(t.jam1);
+  if (store.ts && store.ts.alloc && store.ts.alloc.has(t.r)) return store.ts.alloc.get(t.r);
+  const pl = targetsFor(X, t).filter(o => o.v.startsWith('u:')), sh = tsShift(t);
   return ((sh && pl.find(o => o.s === sh)) || pl[0] || { v: '' }).v;
 }
 
@@ -312,7 +259,6 @@ function upgrade(C, X) {
   N.at = C && C.at; return N;
 }
 const n2 = v => v ? String(Math.round(v * 100) / 100).replace('.', ',') : '';
-const SATU = u => { const k = key(u); return k === 'hm' ? 'HM' : k === 'km' ? 'KM' : k === 'rit' ? 'Rit' : String(u || '').trim(); };
 // isi realisasi UNIT salinan dari baris timesheet sesuai pilihan "Masuk ke" (realisasi operation & material tidak disentuh)
 export function fillCopy(C, X, rows) {
   const by = new Map();
@@ -356,9 +302,9 @@ function renderCopy(sec, X, redraw) {
   const unitReal = () => C.rows.some(r => r.units.some(u => RF.some(k => has(u[k]))));
   const fill = btn('Isi realisasi unit dari timesheet', () => {
     if (unitReal() && !confirm('Realisasi unit di salinan akan diganti dengan isi timesheet (sesuai kolom "Masuk ke"). Jlh Realisasi, Close, dan realisasi material tidak berubah. Lanjut?')) return;
-    saveCopy(X.id, fillCopy(C, X, TS.rows)); redraw();
+    saveCopy(X.id, fillCopy(C, X, store.ts.rows)); redraw();
   }, 'sb-pri');
-  fill.disabled = !TS; if (!TS) fill.title = 'Upload timesheet dulu (bagian 3)';
+  fill.disabled = !store.ts; if (!store.ts) fill.title = 'Upload timesheet dulu (bagian 3)';
   btn('Kosongkan realisasi', () => {
     if (!confirm('Kosongkan semua realisasi di salinan (unit, Jlh Realisasi, Close, material)?')) return;
     C.rows.forEach(r => { r.uom = ''; r.close = ''; r.units = r.units.filter(u => !u.x); r.units.forEach(u => { RF.forEach(k => { u[k] = ''; }); u.src = []; }); r.mats.forEach(m => { m.real = ''; }); });
