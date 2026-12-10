@@ -1360,7 +1360,7 @@ async function sbPick(d){
  sbClose();ls('sbxWO',d.id);$('sbQ').value=sbLbl=sbLabel(d.x);
  const{renderSandbox}=await mod('sandbox');renderSandbox($('sbBody'),xlDoc(d));
 }
-function sbClose(){$('sbList').hidden=true;$('sbQ').setAttribute('aria-expanded','false');sbAt=-1}
+function sbClose(){if(!$('sbList').hidden)removeEventListener('scroll',sbPos,true);$('sbList').hidden=true;$('sbQ').setAttribute('aria-expanded','false');sbAt=-1}
 function sbFind(){
  const v=$('sbQ').value,q=(v===sbLbl?'':v).trim().toLowerCase(),L=$('sbList');   // fokus ulang pada WO terpilih = tampilkan semua
  sbHits=listDocs.filter(d=>!q||q.split(/\s+/).every(t=>hay(d.x).includes(t))).sort((a,b)=>startOfDoc(b.x).localeCompare(startOfDoc(a.x))).slice(0,40);
@@ -1370,8 +1370,14 @@ function sbFind(){
   const b=document.createElement('b'),j=document.createElement('span'),t=document.createElement('span');
   b.textContent=d.x.no||'(tanpa nomor)';j.textContent=shortDesc(descsOf(d.x))||'-';t.textContent=dFull(startOfDoc(d.x))||'-';t.className='dim';
   e.append(b,j,t);e.onmousedown=ev=>{ev.preventDefault();sbPick(d)};L.appendChild(e)});
- L.hidden=false;$('sbQ').setAttribute('aria-expanded','true');
+ if(L.hidden)addEventListener('scroll',sbPos,true);
+ L.hidden=false;$('sbQ').setAttribute('aria-expanded','true');sbPos();
 }
+// daftar pilihan menempel ke layar (position:fixed) supaya tidak terpotong kotak halaman yang bisa digeser
+function sbPos(){const L=$('sbList');if(L.hidden)return;const r=$('sbQ').getBoundingClientRect(),below=innerHeight-r.bottom-12,up=below<180&&r.top>below;
+ L.style.left=Math.max(8,r.left)+'px';L.style.width=(innerWidth<600?r.width:Math.min(680,innerWidth-Math.max(8,r.left)-8))+'px';
+ L.style.maxHeight=Math.min(330,(up?r.top-12:below))+'px';L.style.top=up?'':(r.bottom+4)+'px';L.style.bottom=up?(innerHeight-r.top+4)+'px':''}
+addEventListener('resize',sbPos);
 function sbMove(k){const it=[...$('sbList').querySelectorAll('.sb-it')];if(!it.length)return;sbAt=(sbAt+k+it.length)%it.length;
  it.forEach((e,i)=>{e.classList.toggle('on',i===sbAt);e.setAttribute('aria-selected',String(i===sbAt))});it[sbAt].scrollIntoView({block:'nearest'});$('sbQ').setAttribute('aria-activedescendant',it[sbAt].id)}
 $('sbQ').addEventListener('input',sbFind);$('sbQ').addEventListener('focus',()=>{$('sbQ').select();sbFind()});$('sbQ').addEventListener('blur',()=>setTimeout(sbClose,120));$('sbQ').addEventListener('click',()=>{if($('sbList').hidden)sbFind()});
