@@ -285,22 +285,35 @@ export function allocOf(X, t) {
   return ((sh && pl.find(o => o.s === sh)) || pl[0] || { v: '' }).v;
 }
 
-/* ---------- 5. salinan WO (trial, localStorage saja) ---------- */
+/* ---------- 5. salinan WO (trial, localStorage saja) ----------
+ * Bentuk sama dengan lembar WO: kepala WO, tabel Operation (Jlh Realisasi & Close bisa diisi) dan Unit Kerja
+ * (Realisasi Unit x Jlh, Realisasi HM/Rit · Output, Total Realisasi material bisa diisi). Urutan baris = urutan di WO. */
 const CK = id => 'sbxCopy:' + id;
 const loadCopy = id => { try { return JSON.parse(localStorage.getItem(CK(id)) || 'null'); } catch (e) { return null; } };
 const saveCopy = (id, c) => { c.at = Date.now(); try { localStorage.setItem(CK(id), JSON.stringify(c)); } catch (e) { } };
 const RF = ['rcode', 'rimpl', 'rjlh', 'rhm', 'rhmu', 'rout', 'ruom'];
+const unitHas = u => has(u.code) || has(u.impl) || num(u.est) > 0 || num(u.jlh) > 0;
 export function makeCopy(X) {
-  return { no: X.no, rows: (X.rows || []).map((r, i) => ({
-    i, date: dateOf(X, r), shift: String(r.shift || ''), job: clean(r.desc) || '-', pad: String(r.paddock || '').trim() || '-',
-    units: (r.units || []).map((u, j) => ({ j, code: String(u.code || '').trim(), impl: String(u.impl || '').trim(), jlh: String(u.jlh || ''), est: String(u.est || ''), estu: u.estu || 'HM', x: !!u.x }))
-      .filter(u => !u.x && (has(u.code) || has(u.impl) || num(u.est) > 0 || num(u.jlh) > 0))
-      .map(u => ({ ...u, x: false, rcode: '', rimpl: '', rjlh: '', rhm: '', rhmu: '', rout: '', ruom: '', src: [] })),
-  })).filter(r => r.units.length || r.job !== '-').sort((a, b) => (a.date || '9').localeCompare(b.date || '9') || (a.shift || '9').localeCompare(b.shift || '9') || a.i - b.i) };
+  return { v: 2, no: X.no, rows: (X.rows || []).map((r, i) => ({
+    i, date: dateOf(X, r), shift: String(r.shift || ''), code: String(r.code || '').trim(), desc: String(r.desc || '').trim(), pad: String(r.paddock || '').trim(),
+    luas: String(r.luas || ''), hk: String(r.hk || ''), open: String(r.open || ''), uom: '', close: '',
+    units: (r.units || []).map((u, j) => ({ j, x: !!u.x, code: String(u.code || '').trim(), impl: String(u.impl || '').trim(), jlh: String(u.jlh || ''), est: String(u.est || ''), estu: u.estu || 'HM' }))
+      .filter(u => !u.x && unitHas(u)).map(u => ({ ...u, rcode: '', rimpl: '', rjlh: '', rhm: '', rhmu: '', rout: '', ruom: '', src: [] })),
+    mats: (Array.isArray(r.mats) ? r.mats : []).map((m, k) => ({ k, x: !!m.x, mat: String(m.mat || '').trim(), dosis: String(m.dosis || ''), keb: String(m.keb || ''), sat: m.sat || '' }))
+      .filter(m => !m.x && (has(m.mat) || has(m.keb))).map(m => ({ ...m, real: '' })),
+  })).filter(r => r.code || r.desc || r.units.length || r.mats.length) };
+}
+// salinan versi lama (tabel sederhana): susun ulang dari WO, pertahankan realisasi unit yang sudah diisi
+function upgrade(C, X) {
+  if (C && C.v === 2) return C;
+  const N = makeCopy(X);
+  (C && C.rows || []).forEach(o => { const r = N.rows.find(x => x.i === o.i); if (!r) return;
+    (o.units || []).forEach(u => { if (u.x) r.units.push({ ...u }); else { const t = r.units.find(x => x.j === u.j); if (t) RF.concat('src').forEach(k => { t[k] = u[k] || (k === 'src' ? [] : ''); }); } }); });
+  N.at = C && C.at; return N;
 }
 const n2 = v => v ? String(Math.round(v * 100) / 100).replace('.', ',') : '';
 const SATU = u => { const k = key(u); return k === 'hm' ? 'HM' : k === 'km' ? 'KM' : k === 'rit' ? 'Rit' : String(u || '').trim(); };
-// isi realisasi unit salinan dari baris timesheet sesuai pilihan "Masuk ke"
+// isi realisasi UNIT salinan dari baris timesheet sesuai pilihan "Masuk ke" (realisasi operation & material tidak disentuh)
 export function fillCopy(C, X, rows) {
   const by = new Map();
   rows.forEach(t => { const v = allocOf(X, t); if (v) { if (!by.has(v)) by.set(v, []); by.get(v).push(t); } });
@@ -320,62 +333,119 @@ export function fillCopy(C, X, rows) {
   });
   return C;
 }
+const MONL = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const dLong = iso => { if (!okIso(iso)) return ''; const [y, m, d] = iso.split('-').map(Number); return d + ' ' + MONL[m - 1] + ' ' + y; };
+const dShort = iso => { if (!okIso(iso)) return ''; const [, m, d] = iso.split('-').map(Number); return d + ' ' + MON[m - 1]; };
+const dSlash = iso => okIso(iso) ? iso.split('-').reverse().join('/') : '';
+const nTxt = v => { const t = String(v == null ? '' : v).trim(); return t === '' ? '' : fx(num(t)); };
+const totals = (list, kv, ku) => { const m = new Map(); list.forEach(x => { if (has(x[kv])) { const u = x[ku] || '-'; m.set(u, (m.get(u) || 0) + num(x[kv])); } }); return [...m].map(([u, v]) => fx(v) + ' ' + u).join('\n'); };
+
 function renderCopy(sec, X, redraw) {
   h('h3', null, '5. Salinan WO (trial)', sec);
   h('p', 'sb-warn', 'SALINAN - tidak tersambung ke WO asli. Isinya hanya disimpan di browser ini; WO ' + X.no + ' yang asli tidak berubah.', sec);
   let C = loadCopy(X.id);
   const bar = h('div', 'sb-up', null, sec), btn = (txt, fn, cls) => { const b = h('button', 'flt-xl' + (cls ? ' ' + cls : ''), txt, bar); b.type = 'button'; b.onclick = fn; return b; };
   if (!C) {
-    h('p', 'rp-sub', 'Buat salinan dari rencana WO ini (realisasi kosong), lalu isi realisasi unitnya dari timesheet dan edit sesuai kebutuhan.', sec);
+    h('p', 'rp-sub', 'Buat salinan dari WO ini (tanpa realisasi), lalu isi realisasinya dari timesheet dan edit sesuai kebutuhan.', sec);
     btn('Buat salinan WO', () => { saveCopy(X.id, makeCopy(X)); redraw(); }, 'sb-pri');
     return;
   }
-  const hasReal = () => C.rows.some(r => r.units.some(u => RF.some(k => has(u[k]))));
-  const fill = btn('Isi realisasi dari timesheet', () => {
-    if (hasReal() && !confirm('Realisasi unit di salinan akan diganti dengan isi timesheet (sesuai kolom "Masuk ke"). Lanjut?')) return;
+  if (C.v !== 2) { C = upgrade(C, X); saveCopy(X.id, C); }
+  const save = () => { saveCopy(X.id, C); stamp(); };
+  let calcUk = () => {};
+  const unitReal = () => C.rows.some(r => r.units.some(u => RF.some(k => has(u[k]))));
+  const fill = btn('Isi realisasi unit dari timesheet', () => {
+    if (unitReal() && !confirm('Realisasi unit di salinan akan diganti dengan isi timesheet (sesuai kolom "Masuk ke"). Jlh Realisasi, Close, dan realisasi material tidak berubah. Lanjut?')) return;
     saveCopy(X.id, fillCopy(C, X, TS.rows)); redraw();
   }, 'sb-pri');
   fill.disabled = !TS; if (!TS) fill.title = 'Upload timesheet dulu (bagian 3)';
-  btn('Kosongkan realisasi', () => { if (!confirm('Kosongkan semua realisasi di salinan?')) return; C.rows.forEach(r => { r.units = r.units.filter(u => !u.x); r.units.forEach(u => { RF.forEach(k => { u[k] = ''; }); u.src = []; }); }); saveCopy(X.id, C); redraw(); });
+  btn('Kosongkan realisasi', () => {
+    if (!confirm('Kosongkan semua realisasi di salinan (unit, Jlh Realisasi, Close, material)?')) return;
+    C.rows.forEach(r => { r.uom = ''; r.close = ''; r.units = r.units.filter(u => !u.x); r.units.forEach(u => { RF.forEach(k => { u[k] = ''; }); u.src = []; }); r.mats.forEach(m => { m.real = ''; }); });
+    saveCopy(X.id, C); redraw();
+  });
   btn('Hapus salinan', () => { if (!confirm('Hapus salinan WO ini dari browser?')) return; try { localStorage.removeItem(CK(X.id)); } catch (e) { } redraw(); }, 'sb-del');
   const info = h('span', 'sb-fst', null, bar);
   const stamp = () => { info.textContent = 'Tersimpan di browser ' + new Date(C.at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) + '.'; };
   stamp();
-  if (!C.rows.some(r => r.units.length)) { h('p', 'rp-empty', 'Salinan ini belum punya baris unit.', sec); return; }
 
-  const w = h('div', 'rp-tw', null, sec), t = h('table', 'rp-t sb-t sb-cmp sb-ed', null, w), th = h('thead', null, null, t);
-  const r1 = h('tr', null, null, th), r2 = h('tr', null, null, th);
-  [['', 4, ''], ['Rencana unit', 5, 'sb-gw'], ['Realisasi unit (bisa diedit)', 8, 'sb-gt']].forEach(([txt, n, c]) => { const e = h('th', c, txt, r1); e.colSpan = n; });
-  [['Tanggal'], ['Shift', 'sb-c'], ['Pekerjaan'], ['Paddock'], ['Kode Unit', 'sb-split'], ['Implement'], ['Jlh', 'rn'], ['Est', 'rn'], ['Sat', 'sb-c'],
-   ['Kode Unit', 'sb-split'], ['Implement'], ['Jlh', 'rn'], ['HM/KM/Rit', 'rn'], ['Sat', 'sb-c'], ['Output', 'rn'], ['Sat output', 'sb-c'], ['Sumber']].forEach(c => h('th', c[1] || '', c[0], r2));
-  const tb = h('tbody', null, null, t);
-  const inp = (td, u, k, cls, list) => {
-    const e = h(list ? 'select' : 'input', 'sb-in' + (cls ? ' ' + cls : ''), null, td);
-    if (list) { list.forEach(o => e.add(new Option(o || '-', o))); if (u[k] && !list.includes(u[k])) e.add(new Option(u[k], u[k])); }
-    else { e.type = 'text'; if (cls === 'num') e.inputMode = 'decimal'; }
-    e.value = u[k] || ''; e.setAttribute('aria-label', k);
-    e.onchange = () => { u[k] = e.value.trim(); saveCopy(X.id, C); stamp(); };
+  // lembar WO
+  const paper = h('div', 'paper sbw', null, h('div', 'sbw-wrap', null, sec));
+  const hd = h('div', 'hd', null, paper), kv = h('div', 'kv', null, hd);
+  const pair = (box, k, v) => { h('b', null, k, box); box.append(':'); const e = h('input', null, null, box); e.type = 'text'; e.readOnly = true; e.tabIndex = -1; e.value = v || ''; };
+  [['No', X.no], ['PT', X.pt], ['Department', X.dept], ['Front', X.front], ['Mandor Shift 1', X.m1], ['Mandor Shift 2', X.m2]].forEach(([k, v]) => pair(kv, k, v));
+  const ctr = h('div', 'ctr', null, hd); const t1 = h('h1', null, 'Work Order ', ctr); h('span', 'sbw-badge', 'SALINAN', t1);
+  const kf = h('div', 'kv f', null, ctr); pair(kf, 'Forecast Start', dSlash(X.start)); pair(kf, 'Forecast End', dSlash(X.end));
+  h('div', null, null, hd);
+  const edit = (td, o, k, cls, opts) => {
+    const e = h(opts ? 'select' : 'input', 'sbw-in' + (cls ? ' ' + cls : ''), null, td);
+    if (opts) { opts.forEach(v => e.add(new Option(v || '-', v))); if (o[k] && !opts.includes(o[k])) e.add(new Option(o[k], o[k])); }
+    else { e.type = 'text'; if (/num/.test(cls || '')) e.inputMode = 'decimal'; }
+    e.value = o[k] || ''; e.setAttribute('aria-label', k);
+    e.oninput = e.onchange = () => { o[k] = e.value.trim(); save(); if (k === 'close' || k === 'uom') calcOp(); else calcUk(); };
     return e;
   };
-  let prev = null;
-  C.rows.forEach(r => {
-    if (!r.units.length) return;
-    r.units.forEach((u, k) => {
-      const tr = h('tr', (k ? '' : 'sb-day') + (u.x ? ' sb-x' : ''), null, tb);
-      if (!k) {
-        const c = (txt, cls) => { const e = h('td', cls, txt, tr); e.rowSpan = r.units.length; return e; };
-        c(r.date === prev ? '' : dTxt(r.date), 'sb-d'); c(r.shift ? 'Shift ' + r.shift : '-', 'sb-c'); c(r.job, 'rnm'); c(r.pad); prev = r.date;
-      }
-      if (u.x) { const e = h('td', 'sb-split sb-no', 'Unit di luar rencana', tr); e.colSpan = 5; }
-      else { h('td', 'sb-u sb-split', u.code || '-', tr); h('td', null, u.impl || '-', tr); h('td', 'rn', u.jlh || '-', tr); h('td', 'rn', u.est || '-', tr); h('td', 'sb-c', u.estu, tr); }
-      inp(h('td', 'sb-split', null, tr), u, 'rcode', 'code'); inp(h('td', null, null, tr), u, 'rimpl');
-      inp(h('td', null, null, tr), u, 'rjlh', 'num'); inp(h('td', null, null, tr), u, 'rhm', 'num');
-      inp(h('td', null, null, tr), u, 'rhmu', '', ['', 'HM', 'KM', 'Rit']); inp(h('td', null, null, tr), u, 'rout', 'num'); inp(h('td', null, null, tr), u, 'ruom', 'sat');
-      const sc = h('td', 'sb-src', u.src && u.src.length ? 'baris ' + u.src.join(', ') : '-', tr);
-      if (u.x) { const del = h('button', 'sb-delx', 'Hapus', sc); del.type = 'button'; del.title = 'Hapus unit di luar rencana ini'; del.onclick = () => { r.units.splice(k, 1); saveCopy(X.id, C); redraw(); }; }
-    });
+  // Operation
+  const op = h('table', 'sbw-op', null, paper);
+  const cg = h('colgroup', null, null, op); ['3%', '8%', '19.5%', '11%', '5.5%', '7.5%', '7%', '5.5%', '5.5%', '4.5%', '23%'].forEach(w => { h('col', null, null, cg).style.width = w; });
+  op.insertAdjacentHTML('beforeend', '<thead><tr><th colspan="11">Operation</th></tr><tr><th rowspan="3">No</th><th colspan="2">Pekerjaan</th><th colspan="2">Field</th><th rowspan="3">Jumlah HK</th><th rowspan="3">Jlh Realisasi</th><th colspan="3">Target Kerja</th><th rowspan="3">Keterangan</th></tr><tr><th rowspan="2">Op Code</th><th rowspan="2">Desc</th><th rowspan="2">Paddock / Block</th><th rowspan="2">Luas Area</th><th rowspan="2">Open</th><th colspan="2">Luas Area</th></tr><tr><th>Close</th><th>%</th></tr></thead>');
+  const ob = h('tbody', null, null, op), pcts = [];
+  C.rows.forEach((r, n) => {
+    const tr = h('tr', null, null, ob), td = (t, c) => h('td', 'sbw-c' + (c ? ' ' + c : ''), t, tr);
+    td(String(n + 1), 'n'); td(r.code); td(r.desc); td(r.pad); td(nTxt(r.luas), 'r'); td(nTxt(r.hk), 'r');
+    edit(h('td', null, null, tr), r, 'uom', 'num'); td(nTxt(r.open), 'r'); edit(h('td', null, null, tr), r, 'close', 'num');
+    pcts.push([td('', 'pct'), r]); td(r.shift || r.date ? ('Shift ' + (r.shift || '-') + (r.date ? ' - ' + dLong(r.date) : '')) : '');
   });
-  const tot = new Map(), add = (m, u, v) => m.set(u, (m.get(u) || 0) + v);
-  C.rows.forEach(r => r.units.forEach(u => { if (has(u.rhm)) add(tot, u.rhmu || 'HM', num(u.rhm)); }));
-  h('p', 'rp-sub', 'Total realisasi di salinan: ' + (sums(tot) || '-') + '. Perubahan tersimpan otomatis di browser ini.', sec);
+  const of = h('tfoot', null, null, op), ft = h('tr', null, null, of), fc = (t, c) => h('td', c || '', t, ft);
+  fc(''); fc(''); fc('Total', 't'); fc('');
+  const sumOf = k => { let t = 0, any = false; C.rows.forEach(r => { if (has(r[k])) { t += num(r[k]); any = true; } }); return any ? fx(t) : ''; };
+  fc(sumOf('luas'), 't'); fc(sumOf('hk'), 't'); const tU = fc('', 't'); fc(sumOf('open'), 't'); const tC = fc('', 't'), tP = fc('', 't'); fc('');
+  const pc = (c, o) => num(o) > 0 && has(c) ? Math.round(num(c) / num(o) * 100) + '%' : (num(o) > 0 ? '0%' : '');
+  const calcOp = () => { pcts.forEach(([e, r]) => { e.textContent = pc(r.close, r.open); }); tU.textContent = sumOf('uom'); tC.textContent = sumOf('close'); tP.textContent = pc(sumOf('close').replace(/\./g, '').replace(',', '.'), sumOf('open').replace(/\./g, '').replace(',', '.')); };
+  calcOp();
+  h('div', 'gap', null, paper);
+  // Unit Kerja (+ material)
+  const uk = h('table', 'sbw-uk', null, paper);
+  const cg2 = h('colgroup', null, null, uk); ['3%', '11%', '6%', '15%', '6.5%', '15.5%', '3%', '9%', '6%', '12%', '7%', '6%'].forEach(w => { h('col', null, null, cg2).style.width = w; });
+  uk.insertAdjacentHTML('beforeend', '<thead><tr><th colspan="12">Unit Kerja</th></tr><tr><th rowspan="2">No</th><th rowspan="2">Unit Kerja<br>Kode Unit / Implement</th><th colspan="2">Data Unit/Opt</th><th rowspan="2">Est<br>HM/KM/Rit</th><th rowspan="2">Realisasi<br>HM/Rit &middot; Output</th><th rowspan="2">No</th><th rowspan="2">Shift</th><th colspan="2">Data Material</th><th rowspan="2">Total<br>Kebutuhan</th><th rowspan="2">Total<br>Realisasi</th></tr><tr><th>Jlh Unit/Opt</th><th>Realisasi<br>Unit &times; Jlh</th><th>Dosis</th><th>Material</th></tr></thead>');
+  const ub = h('tbody', null, null, uk);
+  C.rows.forEach((r, n) => {
+    const rows = Math.max(r.units.length, r.mats.length, 1);
+    for (let k = 0; k < rows; k++) {
+      const tr = h('tr', k ? '' : 'sbw-first', null, ub), u = r.units[k], m = r.mats[k];
+      const span = e => { e.rowSpan = rows; return e; };
+      if (!k) span(h('td', 'sbw-c n', String(n + 1), tr));
+      if (u) {
+        const c1 = h('td', 'sbw-c sbw-ml', null, tr);
+        if (u.x) { h('i', null, '(luar rencana)', c1); const del = h('button', 'sb-delx', 'Hapus', c1); del.type = 'button'; del.title = 'Hapus unit di luar rencana ini'; del.onclick = () => { r.units.splice(k, 1); saveCopy(X.id, C); redraw(); }; }
+        else { h('b', null, u.code || '-', c1); if (u.impl) h('div', 'sbw-sub', '↳ ' + u.impl, c1); }
+        h('td', 'sbw-c r', u.x ? '' : nTxt(u.jlh), tr);
+        const c3 = h('td', 'sbw-e', null, tr), l1 = h('div', 'sbw-l', null, c3);
+        edit(l1, u, 'rcode', 'code'); h('span', null, '×', l1); edit(l1, u, 'rjlh', 'num sm');
+        const l2 = h('div', 'sbw-l', null, c3); h('span', null, '↳', l2); edit(l2, u, 'rimpl');
+        h('td', 'sbw-c r', u.x || !has(u.est) ? '' : nTxt(u.est) + ' ' + (u.estu || 'HM'), tr);
+        const c5 = h('td', 'sbw-e', null, tr), m1 = h('div', 'sbw-l', null, c5);
+        edit(m1, u, 'rhm', 'num'); edit(m1, u, 'rhmu', 'sat', ['', 'HM', 'KM', 'Rit']);
+        const m2 = h('div', 'sbw-l', null, c5); h('span', null, '·', m2); edit(m2, u, 'rout', 'num'); edit(m2, u, 'ruom', 'sat');
+        if (u.src && u.src.length) h('div', 'sbw-src', 'timesheet baris ' + u.src.join(', '), c5);
+      } else { for (let q = 0; q < 5; q++) h('td', null, null, tr); }
+      if (!k) { span(h('td', 'sbw-c n', String(n + 1), tr)); span(h('td', 'sbw-c', (r.shift ? 'Shift ' + r.shift : '') + (r.date ? ' - ' + dShort(r.date) : ''), tr)); }
+      if (m) {
+        h('td', 'sbw-c r', nTxt(m.dosis), tr); h('td', 'sbw-c', m.mat, tr); h('td', 'sbw-c r', has(m.keb) ? nTxt(m.keb) + ' ' + m.sat : '', tr);
+        const c = h('td', 'sbw-e', null, tr), l = h('div', 'sbw-l', null, c); edit(l, m, 'real', 'num'); if (m.sat) h('span', 'sbw-u', m.sat, l);
+      } else { for (let q = 0; q < 4; q++) h('td', null, null, tr); }
+    }
+  });
+  const uf = h('tfoot', null, null, uk), fr = h('tr', null, null, uf), F = [];
+  for (let q = 0; q < 12; q++) F.push(h('td', 'sbw-c sbw-t' + ([2, 3, 4, 5, 10, 11].includes(q) ? ' r' : ''), null, fr));
+  const sumN = (list, k) => { let t = 0, a = false; list.forEach(x => { if (has(x[k])) { t += num(x[k]); a = true; } }); return a ? fx(t) : ''; };
+  calcUk = () => {
+    const allU = C.rows.flatMap(r => r.units), allM = C.rows.flatMap(r => r.mats), plan = allU.filter(u => !u.x);
+    F[1].textContent = [...new Set(allU.map(u => u.code || u.rcode).filter(Boolean))].join(' + ');
+    F[2].textContent = sumN(plan, 'jlh'); F[3].textContent = sumN(allU, 'rjlh');
+    F[4].textContent = totals(plan, 'est', 'estu'); F[5].textContent = totals(allU, 'rhm', 'rhmu');
+    F[9].textContent = [...new Set(allM.map(m => m.mat).filter(Boolean))].join('\n'); F[10].textContent = totals(allM, 'keb', 'sat'); F[11].textContent = totals(allM, 'real', 'sat');
+  };
+  calcUk();
+  h('p', 'rp-sub', 'Kotak kuning bisa diisi / diedit; total ikut terhitung. Perubahan tersimpan otomatis di browser ini.', sec);
 }
