@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Work Order</title>
-<link rel="stylesheet" href="wo.css?v=27">
+<link rel="stylesheet" href="wo.css?v=28">
 </head>
 <body>
 <p id="ld" style="text-align:center;padding:30px">Memuat...</p>
@@ -44,6 +44,13 @@
  <label class="fld"><span class="fl">Department</span><select id="rDept"></select></label>
 </div><p class="rp-hint">Data diambil dari baris aktivitas WO yang tanggalnya ada di dalam rentang ini.</p></div>
 <div id="rBody"></div>
+</div></div>
+<div id="sbx" class="wrap" hidden><div class="paper">
+<div class="rp-top"><h2>Sandbox <span class="sb-tag">Input Realisasi: BKM &amp; Timesheet</span></h2></div>
+<p class="sb-note">Tempat percobaan cara input realisasi oleh admin. Halaman ini belum menyimpan apa pun ke WO.</p>
+<div class="sb-pick"><label class="fld"><span class="fl">1. Pilih WO</span><input type="search" id="sbQ" placeholder="Ketik No WO, pekerjaan, mandor, atau paddock" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sbList"></label>
+<div id="sbList" class="sb-list" role="listbox" hidden></div></div>
+<div id="sbBody"></div>
 </div></div>
 <div id="formv" hidden>
 <div class="bar" id="actions"><span id="stat"></span><div class="grp end">
@@ -162,7 +169,7 @@
 <datalist id="dlUnit"></datalist><datalist id="dlImpl"></datalist>
 <datalist id="dlMat"></datalist>
 <div id="toast" hidden></div>
-<script type="module" src="wo.js?v=28"></script>
+<script type="module" src="wo.js?v=29"></script>
 <script>
 /* Nama file PDF saat cetak: "nomor WO - Pekerjaan/Desc" (browser memakai judul halaman sebagai nama file) */
 (function(){
