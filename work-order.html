@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Work Order</title>
-<link rel="stylesheet" href="wo.css?v=26">
+<link rel="stylesheet" href="wo.css?v=27">
 </head>
 <body>
 <p id="ld" style="text-align:center;padding:30px">Memuat...</p>
 <div class="bar" id="nav" hidden><span id="who"></span><div class="grp end">
+<button class="tb opt" id="bCmp" title="Gabungkan beberapa WO jadi satu dokumen: lembar rekap + lembar tiap WO, lalu cetak / simpan PDF"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7V4a1 1 0 0 1 1-1h7l4 4v10a1 1 0 0 1-1 1h-3M4 8a1 1 0 0 1 1-1h7l4 4v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM8 14h5M8 17h5"/></svg><span class="lb">Compile WO</span></button>
 <button class="tb opt" id="bHome" title="Kembali ke menu utama"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg><span class="lb">Beranda</span></button>
 <button class="tb" id="bList" title="Lihat semua Work Order"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span class="lb">Daftar WO</span></button>
-<button class="tb" id="bRep" title="Laporan rencana vs realisasi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="lb">Laporan</span></button>
+<button class="tb opt" id="bRep" title="Laporan rencana vs realisasi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="lb">Laporan</span></button>
 <button class="tb pri" id="bNew" title="Buat Work Order baru"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="lb">WO Baru</span></button>
 <i class="sep"></i>
 <button class="tb mute opt" id="bOut" title="Keluar dari akun"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span class="lb">Keluar</span></button>
@@ -137,6 +138,12 @@
   <button type="button" class="madd" id="uAdd"></button><div class="mnote" id="uNote"></div></div>
  <div class="mfoot"><button type="button" class="g" id="uCancel">Batal</button><button type="button" id="uOk">Simpan</button></div>
 </div></div>
+<div id="cdlg" class="mdlg" hidden><div class="mbox cbox" role="dialog" aria-modal="true" aria-labelledby="cTitle">
+ <div class="mhead"><div><div class="mkind">Compile WO</div><h3 id="cTitle">Pilih Work Order yang digabung</h3><div class="msub">Hasilnya satu dokumen: lembar 1 rekap, lembar berikutnya tiap WO (tanpa BPPB/BPPS), urut menurut Forecast Start lalu No WO.</div></div><button type="button" class="mx" id="cX" aria-label="Tutup">&times;</button></div>
+ <div class="cflt"><input type="search" id="cQ" placeholder="Cari No WO, pekerjaan, mandor, paddock" aria-label="Cari WO"><select id="cDept" aria-label="Department"></select><label class="call"><input type="checkbox" id="cAll">Pilih semua yang tampil</label></div>
+ <div class="mbody"><table class="ctab"><thead><tr><th></th><th>No WO - Pekerjaan</th><th>Forecast Start</th><th>Mandor</th><th>Status</th></tr></thead><tbody id="cList"></tbody></table></div>
+ <div class="mfoot"><span class="bhint" id="cCount">Belum ada WO dipilih</span><button type="button" class="g" id="cCancel">Batal</button><button type="button" id="cGo" disabled>Compile</button></div>
+</div></div>
 <div id="bdlg" class="mdlg" hidden><div class="mbox bbox" role="dialog" aria-modal="true" aria-labelledby="bTitle">
  <div class="mhead bhead"><div class="bic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12l2 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zM4 6h16M9 12h6M9 16h6"/></svg></div><div class="bti"><div class="mkind">BPPB</div><h3 id="bTitle">Bukti Permintaan dan Pengeluaran Barang</h3><div class="msub" id="bSub"></div></div><button type="button" class="mx" id="bpX" aria-label="Tutup">&times;</button></div>
  <div class="mbody bbody"><div id="bpp"></div></div>
@@ -155,7 +162,7 @@
 <datalist id="dlUnit"></datalist><datalist id="dlImpl"></datalist>
 <datalist id="dlMat"></datalist>
 <div id="toast" hidden></div>
-<script type="module" src="wo.js?v=27"></script>
+<script type="module" src="wo.js?v=28"></script>
 <script>
 /* Nama file PDF saat cetak: "nomor WO - Pekerjaan/Desc" (browser memakai judul halaman sebagai nama file) */
 (function(){

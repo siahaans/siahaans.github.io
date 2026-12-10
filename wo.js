@@ -8,7 +8,7 @@ import {loadUnits,unitsOf,getUnit} from "./unit.js";
 
 const $=id=>document.getElementById(id);
 let db;
-const mods={},MV={laporan:3,'export-excel':23,summary:22,costing:22,audit:22};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
+const mods={},MV={compile:1,laporan:3,'export-excel':23,summary:22,costing:22,audit:22};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
 let me=null,cur={id:null,status:'open',mode:'plan'},master=null,ops=null,padFail=false,opsFail=false,luasRO=true,sel=-1;
 const MAXR=100;
 const isR=(...r)=>r.includes(me.role)||me.role==='admin';
@@ -1342,6 +1342,79 @@ async function repDraw(){
 }
 ['rFrom','rTo','rDept'].forEach(i=>$(i).addEventListener('change',repDraw));
 $('rPrint').onclick=()=>window.print();
+
+/* ---------- Compile WO (compile.js): pilih beberapa WO -> tab baru berisi lembar rekap + lembar tiap WO, siap cetak / PDF ----------
+ * Lembar WO = salinan statis form WO (diisi lewat apply() dalam mode lihat, lalu nilai input dibekukan). Tanpa BPPB/BPPS. 0 read
+ * (memakai salinan daftar WO di browser). */
+const cSel=new Set();
+const cMatch=x=>{const q=$('cQ').value.trim().toLowerCase(),dp=$('cDept').value;return(!dp||deptOf(x)===dp)&&(!q||q.split(/\s+/).every(t=>hay(x).includes(t)))};
+function cDraw(){
+ const tb=$('cList'),rows=listDocs.filter(d=>cMatch(d.x)).sort((a,b)=>startOfDoc(b.x).localeCompare(startOfDoc(a.x))||String(a.x.no||'').localeCompare(String(b.x.no||''),undefined,{numeric:true}));
+ tb.textContent='';
+ if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.className='empty';td.textContent=listDocs.length?'Tidak ada WO yang cocok.':'Belum ada Work Order.';tr.appendChild(td);tb.appendChild(tr)}
+ rows.forEach(({id,x})=>{
+  const tr=document.createElement('tr'),cb=document.createElement('input'),td=t=>{const c=document.createElement('td');if(t!=null)c.textContent=t;tr.appendChild(c);return c};
+  cb.type='checkbox';cb.checked=cSel.has(id);cb.setAttribute('aria-label','Pilih '+(x.no||''));td().appendChild(cb);
+  const c=td(),b=document.createElement('b');b.textContent=x.no||'(tanpa nomor)';c.appendChild(b);const ds=descsOf(x);if(ds.length)c.append(' - '+shortDesc(ds));
+  td(dFull(startOfDoc(x))||'-');td(x.mandor||'-');td(stOf(x)==='closed'?'Closed':'Open').className='dim';
+  const set=v=>{if(v)cSel.add(id);else cSel.delete(id);cb.checked=v;tr.classList.toggle('on',v);cCount()};
+  tr.classList.toggle('on',cb.checked);cb.onchange=()=>set(cb.checked);tr.onclick=e=>{if(e.target!==cb)set(!cb.checked)};
+  tb.appendChild(tr);
+ });
+ cCount();
+}
+function cCount(){
+ const vis=listDocs.filter(d=>cMatch(d.x)),n=cSel.size,on=vis.filter(d=>cSel.has(d.id)).length;
+ $('cAll').checked=!!vis.length&&on===vis.length;$('cAll').indeterminate=on>0&&on<vis.length;
+ $('cCount').textContent=n?n+' WO dipilih':'Belum ada WO dipilih';$('cGo').disabled=!n;$('cGo').textContent=n?'Compile '+n+' WO':'Compile';
+}
+const cHide=()=>{$('cdlg').hidden=true};
+$('bCmp').onclick=async()=>{
+ if(!okLeave())return;
+ try{await syncList(SYNC_AGE)}catch(e){if(!listDocs.length){toast('Gagal memuat daftar WO: '+(e.code||e.message));return}}
+ const sel=$('cDept'),v=sel.value,ds=[...new Set(listDocs.map(d=>deptOf(d.x)).filter(Boolean))].sort();
+ sel.textContent='';[['','Semua department'],...ds.map(d=>[d,d])].forEach(([k,t])=>sel.add(new Option(t,k)));sel.value=ds.includes(v)?v:'';
+ [...cSel].forEach(id=>{if(!listDocs.some(d=>d.id===id))cSel.delete(id)});
+ cDraw();$('cdlg').hidden=false;$('cQ').focus();
+};
+$('cQ').addEventListener('input',cDraw);$('cDept').addEventListener('change',cDraw);
+$('cAll').onchange=()=>{const v=$('cAll').checked;listDocs.filter(d=>cMatch(d.x)).forEach(d=>v?cSel.add(d.id):cSel.delete(d.id));cDraw()};
+$('cX').onclick=$('cCancel').onclick=cHide;
+$('cdlg').addEventListener('mousedown',e=>{if(e.target===$('cdlg'))cHide()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('cdlg').hidden)cHide()});
+// salinan statis lembar WO yang sedang terisi di form (nilai input dibekukan ke atribut, tombol & elemen tersembunyi dibuang)
+function paperSnap(){
+ const p=paper.cloneNode(true),src=paper.querySelectorAll('input,select,textarea'),dst=p.querySelectorAll('input,select,textarea');
+ src.forEach((e,i)=>{const c=dst[i];
+  if(e.tagName==='SELECT')[...c.options].forEach((o,j)=>j===e.selectedIndex?o.setAttribute('selected',''):o.removeAttribute('selected'));
+  else if(e.tagName==='TEXTAREA'){const d=document.createElement('div');d.className=e.className;d.style.whiteSpace='pre-wrap';d.textContent=e.value;c.replaceWith(d);return}
+  else if(e.type==='checkbox'||e.type==='radio')e.checked?c.setAttribute('checked',''):c.removeAttribute('checked');
+  else{c.setAttribute('value',e.value);if(e.type==='date'&&!e.value)c.type='text'}   // tanggal kosong: tanpa tulisan mm/dd/yyyy
+  c.removeAttribute('disabled');c.setAttribute('readonly','');
+ });
+ p.classList.remove('on','real');p.classList.add('ro');
+ p.querySelectorAll('button,[hidden],datalist,script,.ctl').forEach(e=>e.remove());   // .ctl = baris Tambah/Hapus Baris
+ return p.outerHTML;
+}
+$('cGo').onclick=async()=>{
+ const w=window.open('','_blank');                                // dibuka langsung saat klik supaya tidak diblokir browser
+ if(!w){toast('Tab baru diblokir browser. Izinkan pop-up untuk situs ini lalu klik lagi.');return}
+ w.document.write('<!doctype html><title>Menyusun Work Order...</title><p style="font:15px Arial;text-align:center;margin-top:60px">Menyusun Work Order...</p>');
+ cHide();
+ const sel=listDocs.filter(d=>cSel.has(d.id)).map(d=>({d,X:xlDoc(d)}))
+  .sort((a,b)=>String(a.X.start||'').localeCompare(String(b.X.start||''))||String(a.X.no).localeCompare(String(b.X.no),undefined,{numeric:true}));
+ const wasForm=!$('formv').hidden,prev=cur,pages=[];
+ try{
+  const{buildDoc}=await mod('compile');
+  for(const {d} of sel){cur={id:d.id,status:stOf(d.x),mode:'view'};apply(norm(d.x));pages.push(paperSnap())}
+  const base=new URL('.',location.href).href,css=new URL(document.querySelector('link[href^="wo.css"]').getAttribute('href'),location.href).href;
+  let t='';try{t=localStorage.getItem('cmpT')||''}catch(e){}
+  const html=buildDoc({docs:sel.map(o=>o.X),pages,base,css,title:t});
+  w.document.open();w.document.write(html);w.document.close();
+  toast(sel.length+' WO dikompilasi di tab baru');
+ }catch(e){try{w.document.body.textContent='Gagal menyusun: '+e.message}catch(x){}toast('Gagal compile: '+e.message)}
+ finally{cur=prev;setBase();if(wasForm)loadList()}
+};
 
 /* Kirim ke OneDrive (admin): SEMUA WO (bukan hanya yang terfilter) -> "GPA Work Order/Data WO.xlsx" di OneDrive akun Microsoft
  * yang login (ditimpa), lalu file itu terbuka di tab baru. Tab dibuka langsung saat klik supaya tidak diblokir browser. */
