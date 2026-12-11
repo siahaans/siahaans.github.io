@@ -137,4 +137,58 @@
 11140136;Agri - Land Development;Reform - Machinery Transport - 11140136;;;;;Aktif
 11140137;Agri - Land Development;Reform - Workforce Transport - 11140137;;;;;Aktif
 11140113;Agri - Land Development;Reform - Support operations - 11140113;;;;;Aktif
-1231414;Agri - Seed Planting;yes uwaw;was ues;;;;Aktif
+10509148;Agri - Seed Planting;Manual Planting - Trench - 10509148;;;;;Aktif
+10509149;Agri - Seed Planting;Manual Planting - Basal Dressing - 10509149;;;;;Aktif
+10509150;Agri - Seed Planting;Manual Planting - Manual Billet Planting - 10509150;;;;;Aktif
+10509151;Agri - Seed Planting;Manual Planting - Manual Budset Planting - 10509151;;;;;Aktif
+10509152;Agri - Seed Planting;Manual Planting - Manual Stick Planting - 10509152;;;;;Aktif
+10509153;Agri - Seed Planting;Manual Planting - Billet Planting + Pest & Disease Control - 10509153;;;;;Aktif
+10509154;Agri - Seed Planting;Manual Planting - Billet Planting + Basal Dressing - 10509154;;;;;Aktif
+10509155;Agri - Seed Planting;Manual Planting - Billet Planting + Pest & Disease Control + Basal Dressing - 10509155;;;;;Aktif
+10509156;Agri - Seed Planting;Manual Planting - Whole Stick Planting - 10509156;;;;;Aktif
+10511148;Agri - Seed Planting;Resupply - Trench - 10511148;;;;;Aktif
+10511149;Agri - Seed Planting;Resupply - Basal Dressing - 10511149;;;;;Aktif
+10511150;Agri - Seed Planting;Resupply - Manual Billet Planting - 10511150;;;;;Aktif
+10511152;Agri - Seed Planting;Resupply - Manual Stick Planting - 10511152;;;;;Aktif
+10511153;Agri - Seed Planting;Resupply - Billet Planting + Pest & Disease Control - 10511153;;;;;Aktif
+10511154;Agri - Seed Planting;Resupply - Billet Planting + Basal Dressing - 10511154;;;;;Aktif
+10511155;Agri - Seed Planting;Resupply - Billet Planting + Pest & Disease Control + Basal Dressing - 10511155;;;;;Aktif
+10511156;Agri - Seed Planting;Resupply - Whole Stick Planting - 10511156;;;;;Aktif
+10512157;Agri - Seed Planting;Harvesting - Manual Harvest - 10512157;;;;;Aktif
+10512158;Agri - Seed Planting;Harvesting - Mechanical Harvest - 10512158;;;;;Aktif
+10513159;Agri - Seed Planting;Planting - Seed Cane Handling - 10513159;;;;;Aktif
+10513160;Agri - Seed Planting;Planting - Seed Cane Transportation - 10513160;;;;;Aktif
+10514134;Agri - Seed Planting;Planting - Material Loading/Unloading - 10514134;;;;;Aktif
+10514161;Agri - Seed Planting;Planting - Pesticide Transport - 10514161;;;;;Aktif
+10514162;Agri - Seed Planting;Planting - Fertilizer Transport - 10514162;;;;;Aktif
+10514136;Agri - Seed Planting;Planting - Machinery Transport - 10514136;;;;;Aktif
+10514137;Agri - Seed Planting;Planting - Workforce Transport - 10514137;;;;;Aktif
+10514113;Agri - Seed Planting;Planting - Support operations - 10514113;;;;;Aktif
+10931157;Agri - Seed Planting;Manual Harvesting - Manual Harvest - 10931157;;;;;Aktif
+10931143;Agri - Seed Planting;Manual Harvesting - Loading - 10931143;;;;;Aktif
+10931144;Agri - Seed Planting;Manual Harvesting - Hauling - 10931144;;;;;Aktif
+10933206;Agri - Seed Planting;Manual Harvesting - Sugarcane Transport - 10933206;;;;;Aktif
+10933136;Agri - Seed Planting;Manual Harvesting - Machinery Transport - 10933136;;;;;Aktif
+10933137;Agri - Seed Planting;Manual Harvesting - Workforce Transport - 10933137;;;;;Aktif
+10933113;Agri - Seed Planting;Manual Harvesting - Support operations - 10933113;;;;;Aktif
+11034207;Agri - Seed Planting;Replanting - Billet Transportation - 11034207;;;;;Aktif
+11034208;Agri - Seed Planting;Replanting - Billet loading - 11034208;;;;;Aktif
+11034209;Agri - Seed Planting;Replanting - Billet distribution - 11034209;;;;;Aktif
+11034150;Agri - Seed Planting;Replanting - Manual Billet Planting - 11034150;;;;;Aktif
+11034195;Agri - Seed Planting;Replanting - Billet Planting - 11034195;;;;;Aktif
+11034153;Agri - Seed Planting;Replanting - Billet Planting + Pest & Disease Control - 11034153;;;;;Aktif
+11034154;Agri - Seed Planting;Replanting - Billet Planting + Basal Dressing - 11034154;;;;;Aktif
+11034155;Agri - Seed Planting;Replanting - Billet Planting + Pest & Disease Control + Basal Dressing - 11034155;;;;;Aktif
+11034198;Agri - Seed Planting;Replanting - Whole Stick Planting - Manual - 11034198;;;;;Aktif
+11034166;Agri - Seed Planting;Replanting - Pesticide Spraying - 11034166;;;;;Aktif
+11034169;Agri - Seed Planting;Replanting - Fungicide Spraying - 11034169;;;;;Aktif
+11034172;Agri - Seed Planting;Replanting - Herbicide Spraying - 11034172;;;;;Aktif
+11034167;Agri - Seed Planting;Replanting - Biological Control - 11034167;;;;;Aktif
+11034149;Agri - Seed Planting;Replanting - Basal Dressing - 11034149;;;;;Aktif
+11034170;Agri - Seed Planting;Replanting - Manual Weeding - 11034170;;;;;Aktif
+11035134;Agri - Seed Planting;Replanting - Material Loading/Unloading - 11035134;;;;;Aktif
+11035162;Agri - Seed Planting;Replanting - Fertilizer Transport - 11035162;;;;;Aktif
+11035161;Agri - Seed Planting;Replanting - Pesticide Transport - 11035161;;;;;Aktif
+11035182;Agri - Seed Planting;Replanting - Seed Transport - 11035182;;;;;Aktif
+11035137;Agri - Seed Planting;Replanting - Workforce Transport - 11035137;;;;;Aktif
+11035113;Agri - Seed Planting;Replanting - Support operations - 11035113;;;;;Aktif
