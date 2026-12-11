@@ -11,7 +11,7 @@
  *      Salinan hanya disimpan di browser ini (localStorage "sbxCopy:<id WO>") - TIDAK tersambung ke WO asli / Firestore.
  * Input: dokumen hasil xlDoc() (wo.js). Nama pekerjaan tanpa kode aktivitas. Timesheet terakhir tetap dipakai saat ganti WO. */
 import { num, has, okIso, clean } from './util.js?v=22';
-import { store, key, unitKey, colName, shiftOf, tsShift, SATU, loadTimesheet, tsInfo } from './timesheet.js?v=1';
+import { store, key, unitKey, colName, shiftOf, tsShift, SATU, loadTimesheet, tsInfo } from './timesheet.js?v=2';
 
 const NF = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }), fx = x => NF.format(Math.round((x || 0) * 100) / 100);
 const DAY = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];

@@ -8,7 +8,7 @@ import {loadUnits,unitsOf,getUnit} from "./unit.js";
 
 const $=id=>document.getElementById(id);
 let db;
-const mods={},MV={timesheet:1,sandbox:6,compile:1,laporan:3,'export-excel':23,summary:22,costing:22,audit:22};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
+const mods={},MV={timesheet:2,sandbox:7,compile:1,laporan:3,'export-excel':23,summary:22,costing:22,audit:22};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
 let me=null,cur={id:null,status:'open',mode:'plan'},master=null,ops=null,padFail=false,opsFail=false,luasRO=true,sel=-1;
 const MAXR=100;
 const isR=(...r)=>r.includes(me.role)||me.role==='admin';
@@ -1416,13 +1416,13 @@ function tsDraw(){
   el('span','msub','  \u00b7  rencana '+(c.e.est?c.e.est+' '+(c.e.estu||'HM'):'-')+((c.e.rhm||c.e.rout)?'  \u00b7  realisasi sekarang: '+[c.e.rhm&&c.e.rhm+' '+(c.e.rhmu||'HM'),c.e.rout&&c.e.rout+' '+(c.e.ruom||'Ha')].filter(Boolean).join(' \u00b7 '):''),hd);
   if(!c.rows.length){el('div','tsn','Tidak ada baris timesheet ber-CoA untuk unit ini di tanggal ini.',box);return}
   const t=el('table','mtab tst',null,box),h=el('tr',null,null,el('thead',null,null,t));
-  ['','Baris','Shift','Jam','Paddock','Keterangan','Jumlah (U)','UOM (V)','Hasil (W)','Satuan (X)'].forEach(x=>el('th',null,x,h));
+  ['','Baris','Shift','Jam','Paddock','Keterangan (AD)','Kode Aktivitas (AF)','Operation (AI)','Jumlah (U)','UOM (V)','Hasil (W)','Satuan (X)'].forEach(x=>el('th',null,x,h));
   const tb=el('tbody',null,null,t);
   c.rows.forEach(r=>{
    const x=el('tr',r.mine?'':'oth',null,tb),cb=el('input',null,null,el('td','c',null,x));cb.type='checkbox';cb.checked=r.on;cb.setAttribute('aria-label','Pakai baris '+r.t.r);
    cb.onchange=()=>{r.on=cb.checked;tsDraw()};
    el('td','c dim',String(r.t.r),x);el('td','c',r.s?r.s+(r.mine?'':' (lain)'):'-',x);el('td','c',(r.t.jam1||'?')+' - '+(r.t.jam2||'?'),x);el('td',null,r.t.pad||'-',x);
-   const k=el('td','ket',r.t.ket||r.t.op||'-',x);k.title=[r.t.ket,r.t.op,r.t.opr&&'Operator: '+r.t.opr,'CoA '+r.t.coa].filter(Boolean).join('\n');
+   el('td','ket',r.t.ket||'-',x).title=[r.t.opr&&'Operator: '+r.t.opr,'CoA '+r.t.coa].filter(Boolean).join('\n');el('td','act',r.t.act||'-',x);el('td','act',r.t.op||'-',x);
    el('td','r',r.t.hasQty?nTxt(r.t.qty):'-',x);el('td','c',r.t.uom||'-',x);el('td','r',r.t.hasHasil?nTxt(r.t.hasil):'-',x);el('td','c',r.t.sat||'-',x);
   });
   const v=tsVals(c,c.e);if(v)any=true;
