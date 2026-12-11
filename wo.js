@@ -482,7 +482,7 @@ $('uOk').onclick=()=>{
    const has=n.rcode||n.rimpl||n.rjlh||n.rhm||n.rout;
    if(e.x){if(has){if(n.rcode&&!n.rjlh)n.rjlh='1';out.push(n)}return}
    if(has){n.rcode=n.rcode||n.code;n.rimpl=n.rimpl==='-'?'':(n.rimpl||n.impl);n.rjlh=n.rjlh||n.jlh||'1'}
-   else{n.rcode=n.rimpl=n.rjlh=n.rhm=n.rout=''}
+   else{n.rcode=n.rimpl=n.rjlh=n.rhm=n.rout='';delete n.tsk}
    out.push(n);
   });
  }
@@ -1353,25 +1353,49 @@ const TSV='timesheet';
 let tsCur=null;
 const tsStore=async()=>(await mod(TSV)).store;
 const rowDate=tr=>tr.dataset.date||startEl.value,rowShift=tr=>tr.querySelector('.sh').value;
+/* Paddock: tiap baris timesheet punya "Paddock Aktual" (awalnya dari kolom Paddock timesheet, mis. "J-008" = JAGF-2-J-008 di master;
+ * bila tidak ada di master = paddock rencana). Paddock Aktual = rencana -> masuk baris ini. Berbeda -> masuk baris lain dengan tanggal,
+ * shift, Op Code, dan paddock yang sama; bila belum ada, dibuat baris baru paling bawah dengan Open kosong (= di luar rencana).
+ * Baris timesheet yang sudah dimasukkan dicatat di unit (tsk) supaya tidak terpakai dua kali. */
+const padOf=tr=>tr.querySelector('[data-k=paddock]').value.trim(),codeOf=tr=>tr.querySelector('[data-k=code]').value.trim();
+const tsKey=t=>[t.date,t.uk,t.jam1,t.jam2,nk(t.pad)].join('|');
+let padIdx=null;
+function padRes(v){              // paddock timesheet -> nama di Master Paddock (nama persis, atau 2 bagian terakhir sama & hanya satu)
+ v=String(v||'').trim();if(!v||!master)return'';
+ const it=getPaddock(master,v);if(it)return it.paddock;
+ if(!padIdx||padIdx.m!==master){const x=new Map();new Set(master.map(p=>p.paddock)).forEach(p=>{const k=nk(p.split('-').slice(-2).join(''));x.set(k,x.has(k)?null:p)});padIdx={m:master,x}}
+ return padIdx.x.get(nk(v))||'';
+}
+function tsUsed(){const m=new Map();ukRows().forEach((u,k)=>getUnits(u).forEach(e=>(e.tsk||[]).forEach(x=>{if(!m.has(x))m.set(x,k)})));return m}
+function tsSrc(i){const tr=opRows()[i];return{i,pad:padOf(tr),code:codeOf(tr),desc:tr.querySelector('[data-k=desc]').value.trim(),date:rowDate(tr),sh:rowShift(tr)}}
+function tsDest(S,r){            // {k: indeks baris tujuan} atau {k:-1, key, pad, sh} = baris baru
+ const a=r.act;
+ if(!a||!S.pad||nk(a)===nk(S.pad))return{k:S.i};
+ const sh=r.s||S.sh;
+ const k=opRows().findIndex((t,j)=>j!==S.i&&rowDate(t)===S.date&&rowShift(t)===sh&&nk(padOf(t))===nk(a)&&nk(codeOf(t))===nk(S.code));
+ return k>=0?{k}:{k:-1,key:S.date+'|'+sh+'|'+nk(a),pad:a,sh};
+}
 async function tsCands(i){
  const T=await mod(TSV),ts=T.store.ts,tr=opRows()[i],u=ukRows()[i];if(!ts||!tr||!u)return[];
- const date=rowDate(tr),sh=rowShift(tr),planned=new Set();
+ const S=tsSrc(i),planned=new Set(),used=tsUsed();
  opRows().forEach((t,k)=>getUnits(ukRows()[k]).forEach(e=>{if(!e.x&&e.code)planned.add(rowDate(t)+'|'+T.unitKey(e.code)+'|'+rowShift(t))}));
  return getUnits(u).map((e,k)=>({e,k})).filter(({e})=>!e.x&&(e.code||e.rcode)).map(({e,k})=>{
   const uk=T.unitKey(e.code||e.rcode);
-  const rows=ts.rows.filter(t=>t.date===date&&t.uk===uk).map(t=>{const s=T.tsShift(t);return{t,s,mine:!s||s===sh||!planned.has(date+'|'+uk+'|'+s)}})
+  const rows=ts.rows.filter(t=>t.date===S.date&&t.uk===uk).map(t=>{
+    const s=T.tsShift(t),r={t,s,key:tsKey(t),act:padRes(t.pad)||S.pad,mine:!s||s===S.sh||!planned.has(S.date+'|'+uk+'|'+s)};
+    const at=used.get(r.key);r.used=at!=null&&at!==tsDest(S,r).k?at:-1;return r})
    .sort((a,b)=>(a.t.jam1||'99').localeCompare(b.t.jam1||'99')||a.t.r-b.t.r);
   return{e,k,rows};
  });
 }
 async function tsMark(){
  const ts=(await tsStore()).ts;
- $('bTs').classList.toggle('ok',!!ts);$('bTs').querySelector('.lb').textContent=ts?'Timesheet \u2713':'Timesheet';
+ $('bTs').classList.toggle('ok',!!ts);$('bTs').querySelector('.lb').textContent=ts?'Timesheet ✓':'Timesheet';
  $('bTs').title=ts?'Timesheet: '+ts.name+' ('+ts.rows.length+' baris ber-CoA). Klik untuk ganti file.':'Upload timesheet unit (.xlsx) untuk mengisi realisasi unit lewat tombol Cek di tiap baris Unit Kerja';
  for(let i=0;i<ukRows().length;i++){
   const b=ukRows()[i].querySelector('.tsck');if(!b)continue;
   if(!ts){b.textContent='Cek';b.className='tsck';continue}
-  const n=(await tsCands(i)).reduce((a,c)=>a+c.rows.filter(r=>r.mine).length,0);
+  const n=(await tsCands(i)).reduce((a,c)=>a+c.rows.filter(r=>r.mine&&r.used<0).length,0);
   b.textContent='Cek\n'+n;b.className='tsck '+(n?'hit':'none');b.title=n?n+' baris timesheet cocok (tanggal, shift, unit). Klik untuk melihat & memasukkan.':'Tidak ada baris timesheet yang cocok. Klik untuk melihat detail.';
  }
 }
@@ -1387,58 +1411,112 @@ ukBody.addEventListener('click',async e=>{
  if(!(await tsStore()).ts){tsCur=i;$('tsFile').value='';$('tsFile').click();return}
  tsOpen(i);
 },true);
-let tsDlg=null;   // {i, cands}
+let tsDlg=null;   // {i, S, cands, T}
 const n2=v=>String(Math.round(v*100)/100).replace('.',',');
-// nilai realisasi tiap unit dari baris timesheet yang dicentang
-function tsVals(c,cur){
- const on=c.rows.filter(r=>r.on);if(!on.length)return null;
+// nilai realisasi satu unit dari baris timesheet yang dicentang (cur = isian unit tujuan, untuk Implement/Jlh yang sudah ada)
+function tsVals(on,c,cur){
+ if(!on.length)return null;
  const q=on.filter(r=>r.t.hasQty),hs=on.filter(r=>r.t.hasHasil);
- return{rcode:on[0].t.unit,rimpl:cur.rimpl||c.e.impl||'',rjlh:cur.rjlh||c.e.jlh||'1',rhm:n2(q.reduce((a,r)=>a+r.t.qty,0)),rhmu:tsDlg.T.SATU((q[0]||on[0]).t.uom)||'HM',
-  rout:hs.length?n2(hs.reduce((a,r)=>a+r.t.hasil,0)):'',ruom:(hs[0]&&hs[0].t.sat)||cur.ruom||'Ha'};
+ return{rcode:on[0].t.unit,rimpl:cur.rimpl||cur.impl||c.e.impl||'',rjlh:cur.rjlh||cur.jlh||c.e.jlh||'1',rhm:n2(q.reduce((a,r)=>a+r.t.qty,0)),rhmu:tsDlg.T.SATU((q[0]||on[0]).t.uom)||'HM',
+  rout:hs.length?n2(hs.reduce((a,r)=>a+r.t.hasil,0)):'',ruom:(hs[0]&&hs[0].t.sat)||cur.ruom||'Ha',tsk:on.map(r=>r.key)};
+}
+const tsGk=d=>d.k>=0?'#'+d.k:d.key;
+// baris yang dicentang dari satu unit, dikelompokkan per baris tujuan (baris ini lebih dulu)
+function tsSplit(c){
+ const S=tsDlg.S,m=new Map();
+ c.rows.forEach(r=>{if(!r.on)return;const d=tsDest(S,r),k=tsGk(d);if(!m.has(k))m.set(k,{d,rows:[]});m.get(k).rows.push(r)});
+ return[...m.values()].sort((a,b)=>(b.d.k===S.i)-(a.d.k===S.i));
+}
+const tsOut=k=>!opRows()[k].querySelector('.open').value.trim();
+function tsUnitAt(k,c){            // isian unit yang akan diisi di baris k (rencana dengan unit sama, atau unit di luar rencana)
+ const T=tsDlg.T,uk=T.unitKey(c.e.code||c.e.rcode),L=getUnits(ukRows()[k]);
+ return L.find(x=>!x.x&&T.unitKey(x.code)===uk)||L.find(x=>x.x&&T.unitKey(x.rcode)===uk)||null;
 }
 async function tsOpen(i){
  const T=await mod(TSV),tr=opRows()[i];if(!tr)return;
- const cands=await tsCands(i);cands.forEach(c=>c.rows.forEach(r=>{r.on=r.mine}));
- tsDlg={i,cands,T};
- const desc=tr.querySelector('[data-k=desc]').value.trim(),dt=rowDate(tr);
- $('tTitle').textContent='Baris '+(i+1)+(desc?' \u00b7 '+desc:'');
- $('tSub').textContent=['Shift '+(rowShift(tr)||'-'),dt?dFull(dt):'',T.store.ts.name].filter(Boolean).join(' \u00b7 ');
+ const cands=await tsCands(i);cands.forEach(c=>c.rows.forEach(r=>{r.on=r.mine&&r.used<0}));
+ tsDlg={i,S:tsSrc(i),cands,T};
+ const desc=tsDlg.S.desc,dt=tsDlg.S.date;
+ $('tTitle').textContent='Baris '+(i+1)+(desc?' · '+desc:'');
+ $('tSub').textContent=['Shift '+(rowShift(tr)||'-'),dt?dFull(dt):'','Paddock rencana '+(tsDlg.S.pad||'-'),T.store.ts.name].filter(Boolean).join(' · ');
  tsDraw();$('tdlg').hidden=false;$('tInput').focus();
 }
 function tsDraw(){
- const {cands}=tsDlg,B=$('tBody'),el=(t,c,x,p)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;if(p)p.appendChild(e);return e};
+ const {cands,S}=tsDlg,B=$('tBody'),el=(t,c,x,p)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;if(p)p.appendChild(e);return e};
  B.textContent='';
- if(!cands.length)el('div','mempty','Baris ini belum punya rencana unit.',B);
+ if(!cands.length)el('div','mempty','Baris ini tidak punya rencana unit. Timesheet untuk pekerjaan di luar rencana dimasukkan lewat tombol Cek di baris rencananya (isi Paddock Aktual yang berbeda).',B);
+ if(master&&!$('dlTsPad')){const d=el('datalist',null,null,document.body);d.id='dlTsPad';[...new Set(master.map(p=>p.paddock))].forEach(p=>{el('option',null,null,d).value=p})}
+ const nw=new Map();   // baris baru: kunci -> nomor baris yang akan dibuat
+ cands.forEach(c=>tsSplit(c).forEach(({d})=>{if(d.k<0&&!nw.has(d.key))nw.set(d.key,opRows().length+nw.size+1)}));
+ const where=d=>d.k===S.i?'baris '+(S.i+1)
+  :d.k>=0?'baris '+(d.k+1)+(tsOut(d.k)?' (luar rencana)':'')
+  :'baris baru'+(nw.has(d.key)?' '+nw.get(d.key):'')+' (luar rencana)';
  let any=false;
  cands.forEach(c=>{
   const box=el('div','tsu',null,B),hd=el('div','tsh',null,box);
-  el('b',null,c.e.code||c.e.rcode,hd);if(c.e.impl)el('span','msub',' \u21b3 '+c.e.impl,hd);
-  el('span','msub','  \u00b7  rencana '+(c.e.est?c.e.est+' '+(c.e.estu||'HM'):'-')+((c.e.rhm||c.e.rout)?'  \u00b7  realisasi sekarang: '+[c.e.rhm&&c.e.rhm+' '+(c.e.rhmu||'HM'),c.e.rout&&c.e.rout+' '+(c.e.ruom||'Ha')].filter(Boolean).join(' \u00b7 '):''),hd);
+  el('b',null,c.e.code||c.e.rcode,hd);if(c.e.impl)el('span','msub',' ↳ '+c.e.impl,hd);
+  el('span','msub','  ·  rencana '+(c.e.est?c.e.est+' '+(c.e.estu||'HM'):'-')+((c.e.rhm||c.e.rout)?'  ·  realisasi sekarang: '+[c.e.rhm&&c.e.rhm+' '+(c.e.rhmu||'HM'),c.e.rout&&c.e.rout+' '+(c.e.ruom||'Ha')].filter(Boolean).join(' · '):''),hd);
   if(!c.rows.length){el('div','tsn','Tidak ada baris timesheet ber-CoA untuk unit ini di tanggal ini.',box);return}
   const t=el('table','mtab tst',null,box),h=el('tr',null,null,el('thead',null,null,t));
-  ['','Baris','Shift','Jam','Paddock','Keterangan (AD)','Kode Aktivitas (AF)','Operation (AI)','Jumlah (U)','UOM (V)','Hasil (W)','Satuan (X)'].forEach(x=>el('th',null,x,h));
+  ['','Baris','Shift','Jam','Paddock (M)','Paddock Rencana','Paddock Aktual','Keterangan (AD)','Kode Aktivitas (AF)','Operation (AI)','Jumlah (U)','UOM (V)','Hasil (W)','Satuan (X)'].forEach(x=>el('th',null,x,h));
   const tb=el('tbody',null,null,t);
   c.rows.forEach(r=>{
-   const x=el('tr',r.mine?'':'oth',null,tb),cb=el('input',null,null,el('td','c',null,x));cb.type='checkbox';cb.checked=r.on;cb.setAttribute('aria-label','Pakai baris '+r.t.r);
+   const d=tsDest(S,r),x=el('tr',(r.mine?'':'oth')+(r.used>=0?' usd':''),null,tb),cb=el('input',null,null,el('td','c',null,x));cb.type='checkbox';cb.checked=r.on;cb.setAttribute('aria-label','Pakai baris '+r.t.r);
    cb.onchange=()=>{r.on=cb.checked;tsDraw()};
-   el('td','c dim',String(r.t.r),x);el('td','c',r.s?r.s+(r.mine?'':' (lain)'):'-',x);el('td','c',(r.t.jam1||'?')+' - '+(r.t.jam2||'?'),x);el('td',null,r.t.pad||'-',x);
+   el('td','c dim',String(r.t.r),x);el('td','c',r.s?r.s+(r.mine?'':' (lain)'):'-',x);el('td','c nw',(r.t.jam1||'?')+' - '+(r.t.jam2||'?'),x);el('td',null,r.t.pad||'-',x);
+   el('td','pr',S.pad||'-',x);
+   const pc=el('td','pa',null,x),pi=el('input',null,null,pc);pi.value=r.act;pi.setAttribute('list','dlTsPad');pi.autocomplete='off';pi.spellcheck=false;pi.setAttribute('aria-label','Paddock aktual baris '+r.t.r);
+   pi.onchange=()=>{const v=pi.value.trim();r.act=padRes(v)||v;tsDraw()};
+   el('div','tsd'+(d.k===S.i?'':' out'),r.used>=0?'sudah di baris '+(r.used+1):'→ '+where(d),pc);
    el('td','ket',r.t.ket||'-',x).title=[r.t.opr&&'Operator: '+r.t.opr,'CoA '+r.t.coa].filter(Boolean).join('\n');el('td','act',r.t.act||'-',x);el('td','act',r.t.op||'-',x);
    el('td','r',r.t.hasQty?nTxt(r.t.qty):'-',x);el('td','c',r.t.uom||'-',x);el('td','r',r.t.hasHasil?nTxt(r.t.hasil):'-',x);el('td','c',r.t.sat||'-',x);
   });
-  const v=tsVals(c,c.e);if(v)any=true;
-  el('div','tss',v?'Akan diinput: '+v.rcode+' \u00d7 '+v.rjlh+'  \u00b7  '+v.rhm+' '+v.rhmu+(v.rout?'  \u00b7  output '+v.rout+' '+v.ruom:''):'Tidak ada baris yang dicentang: realisasi unit ini tidak diubah.',box);
+  const gs=tsSplit(c);
+  if(!gs.length)el('div','tss','Tidak ada baris yang dicentang: realisasi unit ini tidak diubah.',box);
+  gs.forEach(({d,rows})=>{
+   any=true;const v=tsVals(rows,c,d.k===S.i?c.e:d.k>=0?tsUnitAt(d.k,c)||{}:{});
+   const pl=d.k===S.i?'':' · '+(d.k>=0?padOf(opRows()[d.k])+' · Shift '+rowShift(opRows()[d.k]):d.pad+' · Shift '+d.sh);
+   el('div','tss'+(d.k===S.i?'':' out'),'Akan diinput ke '+where(d)+pl+': '+v.rcode+' × '+v.rjlh+'  ·  '+v.rhm+' '+v.rhmu+(v.rout?'  ·  output '+v.rout+' '+v.ruom:''),box);
+  });
  });
  $('tInput').disabled=$('tEdit').disabled=!any;
  $('tHint').textContent=any?'Belum tersimpan ke server sampai Anda klik Simpan WO.':'Centang baris timesheet yang mau dipakai.';
 }
-function tsPatch(list){tsDlg.cands.forEach(c=>{const e=list[c.k],v=e&&tsVals(c,e);if(v)Object.assign(e,v)})}
+// isi WO: baris lain / baris baru diisi langsung (seperti Simpan di form Realisasi Unit); baris ini diisi langsung (INPUT) atau dibuka di form (Edit dulu)
+function tsApply(edit){
+ const {i,S,cands,T}=tsDlg,parts=new Map(),done=[],ks=[];let src=null;
+ cands.forEach(c=>tsSplit(c).forEach(({d,rows})=>{const g=tsGk(d);if(!parts.has(g))parts.set(g,{d,list:[]});parts.get(g).list.push({c,rows})}));
+ parts.forEach(p=>{
+  if(p.d.k===i){src=p;return}
+  let k=p.d.k;
+  if(k<0){
+   if(opRows().length>=MAXR){alert('Maksimal '+MAXR+' baris: baris di luar rencana untuk paddock '+p.d.pad+' tidak dibuat.');return}
+   const o=mkRow({code:S.code,desc:S.desc,paddock:p.d.pad,shift:p.d.sh,date:S.date});renum();sync();resolvePad(o);calc();lock();
+   k=opRows().indexOf(o);done.push('baris baru '+(k+1)+' (luar rencana)');
+  }else done.push('baris '+(k+1)+(tsOut(k)?' (luar rencana)':''));
+  uOpen(k,'real');const L=uCur.list;
+  p.list.forEach(({c,rows})=>{
+   const uk=T.unitKey(c.e.code||c.e.rcode);
+   let e=L.find(x=>!x.x&&T.unitKey(x.code)===uk)||L.find(x=>x.x&&T.unitKey(x.rcode)===uk);
+   if(!e){e=Object.assign(UE(),{x:true});L.push(e)}
+   Object.assign(e,tsVals(rows,c,e));
+  });
+  $('uOk').click();ks.push(k);
+ });
+ if(src){
+  uOpen(i,'real');src.list.forEach(({c,rows})=>{const e=uCur.list[c.k];if(e)Object.assign(e,tsVals(rows,c,e))});
+  if(edit)uDraw();else $('uOk').click();
+  done.unshift('baris '+(i+1));
+ }else if(edit&&ks.length){uOpen(ks[0],'real')}
+ return done;
+}
 const tsHide=()=>{$('tdlg').hidden=true};
 $('tX').onclick=$('tCancel').onclick=()=>{tsHide();tsDlg=null};
 $('tInput').onclick=()=>{
- const {i}=tsDlg;tsHide();uOpen(i,'real');tsPatch(uCur.list);$('uOk').click();tsDlg=null;tsMark();
- toast('Realisasi unit baris '+(i+1)+' diisi dari timesheet. Klik Simpan untuk menyimpan WO.');
+ tsHide();const done=tsApply(false);tsDlg=null;tsMark();
+ toast('Realisasi dari timesheet diisi ke '+done.join(', ')+'. Klik Simpan untuk menyimpan WO.');
 };
-$('tEdit').onclick=()=>{const {i}=tsDlg;tsHide();uOpen(i,'real');tsPatch(uCur.list);uDraw();tsDlg=null};
+$('tEdit').onclick=()=>{tsHide();const done=tsApply(true);tsDlg=null;tsMark();if(done.length>1)toast('Juga diisi: '+done.slice(1).join(', ')+'. Klik Simpan untuk menyimpan WO.')};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('tdlg').hidden){tsHide();tsDlg=null}});
 
 /* ---------- Sandbox (admin, sandbox.js): percobaan input realisasi dari BKM & timesheet ----------
