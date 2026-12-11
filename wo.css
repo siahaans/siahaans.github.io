@@ -545,11 +545,11 @@ button.nt[hidden]{display:none}
 .paper.on.real #uk td.n .tsck.hit{background:#1a7f4b;border-color:#1a7f4b;color:#fff}
 .paper.on.real #uk td.n .tsck.none{border-color:var(--mute);color:var(--mute)}
 #bTs.ok{border-color:#1a7f4b;color:#1a7f4b}
-.tbox{width:min(980px,100%)}
-.tsu{margin:0 0 12px;padding:8px 10px;border:1px solid var(--grey);border-radius:8px}
+.tbox{width:min(1240px,100%)}
+.tsu{margin:0 0 12px;padding:8px 10px;border:1px solid var(--grey);border-radius:8px;overflow-x:auto}
 .tsh{margin-bottom:6px;font-size:13px}.tsn{color:var(--mute);font-style:italic;font-size:12px}
 .tst{font-size:11.5px}.tst td{height:auto;padding:3px 5px}.tst td.c{text-align:center}.tst td.r{text-align:right}.tst td.dim{color:var(--mute)}
-.tst td.ket{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tst td.ket{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tst td.act{min-width:120px;max-width:230px;line-height:1.3}
 .tst tr.oth td{color:var(--mute)}.tst input[type=checkbox]{width:15px;height:15px;cursor:pointer}
 .tss{margin-top:6px;font-size:12px;font-weight:700;color:#1a7f4b}
 #tInput{background:#1a7f4b;border-color:#1a7f4b;color:#fff;font-weight:700}#tInput:disabled,#tEdit:disabled{opacity:.5;cursor:not-allowed}
