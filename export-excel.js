@@ -12,6 +12,7 @@
  * Pemakaian:
  *   exportWorkbook({root: elemenPaperWO, timeline: model, tlInfo: {title}, filename})
  *   exportData({docs: [{id, no, pt, dept, front, m1, m2, start, end, close, closed, by, at, rows}], filename})
+ *   exportTable({sheets: [{name, cols: [{t, w, nf}], rows: [[...]]}], filename})   - tabel datar (mis. Master Paddock)
  */
 import { SHIFTS, STATUS, cardLines, pillText, fmt, dayInfo } from './timeline.js';
 import { has, okIso, pk, matsOf, matAct, satAct } from './util.js?v=22';
@@ -490,4 +491,20 @@ export function exportData(o) {
   if (o.noSave) return { ...res, blob: wb.toBlob() };      // dipakai "Kirim ke OneDrive" (ms.js): file tidak diunduh
   save(wb, o.filename, 'Data WO');
   return res;
+}
+
+/* Tabel datar: tiap sheet = header biru + baris data, dengan filter & baris judul dibekukan.
+ * cols: [{t: judul, w: lebar, nf: format angka (opsional)}], rows: array nilai per baris (angka tetap angka). */
+export function exportTable(o) {
+  const wb = new Workbook(), out = [];
+  (o.sheets || []).forEach(S => {
+    const sh = wb.add(S.name, { data: true, grid: true, landscape: true, freeze: [1, 1], filter: true }), C = S.cols;
+    sh.cols = C.map(c => c.w || 12);
+    const hs = wb.st.get({ sz: 9, b: true, color: 'FFFFFF', fill: '1F3A73', h: 'center', v: 'center', wrap: true }), ds = C.map(c => wb.st.get(c.nf ? { nf: c.nf } : {}));
+    C.forEach((c, j) => sh.set(1, j + 1, c.t, hs)); sh.height(1, 30);
+    S.rows.forEach((r, n) => r.forEach((v, j) => { if (v !== '' && v != null && v === v) sh.set(n + 2, j + 1, v, ds[j]); }));
+    out.push(S.rows.length);
+  });
+  save(wb, o.filename, 'Data');
+  return out;
 }

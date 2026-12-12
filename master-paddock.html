@@ -64,7 +64,7 @@ dialog input:focus{outline:2px solid #4da3ff;outline-offset:-1px}
 <div id="app" hidden>
  <div class="top"><span id="who"></span><button class="g" id="bGh" hidden>&#9881; GitHub</button><button class="g" id="bHome">&larr; Beranda</button><button class="g" id="bWO">Work Order</button><button class="g" id="bOps">Master Operation</button><button class="g" id="bOut">Keluar</button></div>
  <div class="paper">
-  <div class="h1r"><h1>Master Paddock</h1><button class="g" id="bImp" hidden>&#8679; Impor Excel</button><button id="bAdd" hidden>+ Tambah Paddock</button></div>
+  <div class="h1r"><h1>Master Paddock</h1><button class="g" id="bXls" title="Unduh paddock yang tampil (sesuai pencarian &amp; filter) ke Excel">&#8681; Export Excel</button><button class="g" id="bImp" hidden>&#8679; Impor Excel</button><button id="bAdd" hidden>+ Tambah Paddock</button></div>
   <p class="sub">Seluruh paddock (lahan) di PT beserta luas yang sudah tertanam. Status tanam dihitung otomatis dari net area dan data tanam.</p>
   <div class="stats" id="stats"></div>
   <div class="tools">
@@ -136,7 +136,7 @@ import {detectDelim,parseCSV} from "./csv.js";
 
 const $=id=>document.getElementById(id);
 const MAX=600,r4=n=>Math.round(n*10000)/10000,key=s=>String(s||'').trim().toLowerCase(),ha=n=>n==null?'':fmtLuas(n);
-let bT=null,bM=null,tEdits=[],mEdits=[],all=[],sm=null,isAdmin=false,email='',sortK=null,sortD=1,tsF='',timer;
+let bT=null,bM=null,tEdits=[],mEdits=[],all=[],shown=[],sm=null,isAdmin=false,email='',sortK=null,sortD=1,tsF='',timer;
 
 function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{e.hidden=true},3800)}
 async function getRole(u){try{const {snap}=await connect(u.uid);return snap.exists()?(snap.data().role||''):''}catch(e){return ''}}
@@ -202,6 +202,7 @@ function render(){
   const x=v(a),y=v(b);
   return (typeof x==='number'||typeof y==='number'?((x??-1)-(y??-1)):String(x??'').localeCompare(String(y??''),'id',{numeric:true}))*sortD;
  });
+ shown=res;
  const touched=sm?sm.touched:new Set(),fr=document.createDocumentFragment();
  res.slice(0,MAX).forEach((it,i)=>{
   const tr=document.createElement('tr');tr.className='m'+(i%2?' alt':'')+(touched.has(key(it.paddock))?' chg':'');
@@ -234,6 +235,23 @@ $('ff').onchange=()=>{fillBlocks();render()};$('fb').onchange=$('fv').onchange=r
 $('chips').onclick=e=>{const b=e.target.closest('[data-ts]');if(!b)return;tsF=b.dataset.ts;render()};
 $('bReset').onclick=()=>{$('q').value='';$('ff').value='';fillBlocks();$('fb').value='';$('fv').value='';tsF='';sortK=null;sortD=1;render();$('q').focus()};
 document.querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{const k=th.dataset.k;sortD=sortK===k?-sortD:1;sortK=k;render()});
+/* ---------- Export Excel: paddock yang tampil (sesuai pencarian, filter, urutan) + baris data tanamnya ---------- */
+$('bXls').onclick=async()=>{
+ if(!shown.length){toast('Tidak ada paddock untuk di-export.');return}
+ const b=$('bXls');b.disabled=true;
+ try{
+  const {exportTable}=await import('./export-excel.js?v=24'),N='#,##0.00',num=v=>typeof v==='number'?v:'';
+  const P=[{t:'PID',w:16},{t:'Farm',w:7},{t:'Blok',w:7},{t:'Subsidiary',w:26},{t:'Project',w:9},{t:'Net Area (Ha)',w:12,nf:N},{t:'Dirt Road Area (Ha)',w:12,nf:N},{t:'Area Useless (Ha)',w:12,nf:N},
+   {t:'Tertanam (Ha)',w:12,nf:N},{t:'Sisa (Ha)',w:11,nf:N},{t:'Status',w:15},{t:'Keterangan',w:34},{t:'Varietas',w:22},{t:'Jumlah Baris Tanam',w:10}];
+  const T=[{t:'PID',w:16},{t:'Farm',w:7},{t:'Blok',w:7},{t:'Varietas',w:14},{t:'Status Tanaman',w:24},{t:'Luas Tanam (Ha)',w:13,nf:N}];
+  const pr=shown.map(it=>[it.paddock,it.farm||'',it.block||'',it.subsidiary||'',it.project||'',num(it.net),num(it.road),num(it.useless),num(it.tanam),num(it.sisa),TS[it.ts],it.ts==='chk'?checkReason(it):'',it.varietas||'',it.rows.length]);
+  const tr=shown.flatMap(it=>it.rows.map(r=>[it.paddock,it.farm||'',it.block||'',r.varietas||'',r.status||'',num(r.luas)]));
+  const f=$('q').value.trim()||$('ff').value||$('fb').value||$('fv').value||tsF;
+  exportTable({filename:'Master Paddock '+new Date().toLocaleDateString('sv-SE')+(f?' (filter)':''),sheets:[{name:'Paddock',cols:P,rows:pr},{name:'Data Tanam',cols:T,rows:tr}]});
+  toast('Excel diunduh: '+pr.length+' paddock, '+tr.length+' baris data tanam'+(f?' (sesuai filter)':'')+(sm&&sm.n?'. Termasuk perubahan yang belum disimpan ke GitHub.':'.'));
+ }catch(e){toast('Gagal membuat Excel: '+e.message)}
+ finally{b.disabled=false}
+};
 $('bHome').onclick=()=>{location.href='index.html'};$('bWO').onclick=()=>{location.href='work-order.html'};$('bOps').onclick=()=>{location.href='master-operation.html'};$('bOut').onclick=()=>signOut(auth);
 
 /* ---------- dialog edit / tambah paddock: data lahan + baris tanam ---------- */
