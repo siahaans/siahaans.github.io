@@ -14,8 +14,8 @@
   var TF_NAME = ['M15', 'H1', 'H4', 'D1', 'W1'];
   var TF_SEC = [900, 3600, 14400, 86400, 604800];
   var TF_WEIGHT = [1, 2, 3, 3, 4];
-  var G = { OK: 0, BROKEN: 1, SESSION: 2, NEWS: 3, SPREAD: 4, SPIKE: 5, VOLAT: 6, RISK: 7, ROOM: 8, SRMIN: 9, COUNT: 10 };
-  var GATE_NAME = ['ok', 'jebol', 'sesi', 'berita', 'spread', 'lonjakan', 'volatil', 'risiko', 'ruang', 'S/R'];
+  var G = { OK: 0, BROKEN: 1, SESSION: 2, NEWS: 3, SPREAD: 4, SPIKE: 5, VOLAT: 6, RISK: 7, ROOM: 8, SRMIN: 9, USER: 10, COUNT: 11 };
+  var GATE_NAME = ['ok', 'jebol', 'sesi', 'berita', 'spread', 'lonjakan', 'volatil', 'risiko', 'ruang', 'S/R', 'filter Anda'];
   var BUCKET_NAME = ['<70', '70-79', '80-89', '90+'];
 
   function defaultParams() {
@@ -30,7 +30,17 @@
       maxSpread: 0, maxCandleAtr: 3.0, minAtrRatio: 0.5, maxAtrRatio: 2.5, maxRiskAtr: 3.0, requireRoom: true,
       slBufferAtr: 0.3, rr: 2.0,
       historyBars: 3000, maxForwardBars: 96, statsMinScore: 55, minSample: 20,
-      adaptive: false
+      adaptive: false,
+      // filter eksperimen (nilai bawaan = tidak menyaring apa pun)
+      dirFilter: 0,        // 0 = beli & jual, 1 = hanya beli, -1 = hanya jual
+      trendFilter: 0,      // 0 mati, 1 jangan melawan H4, 2 jangan melawan H1 & H4, 3 wajib searah H4
+      setupMask: 7,        // bit 0 pantulan zona, bit 1 retest breakout, bit 2 sweep & reclaim
+      minPattern: 0,       // 0 semua ... 4 hanya pin bar
+      minTf: 1,            // jumlah timeframe minimum di zona
+      maxTests: 0,         // lewati zona yang sudah disentuh >= N kali dalam 2 hari (0 = mati)
+      rsiBuyMax: 100, rsiSellMin: 0, adxMax: 0,
+      dayMask: 31,         // bit 0 Senin ... bit 4 Jumat
+      beAtR: 0             // geser SL ke harga masuk setelah profit X R (0 = mati)
     };
   }
 
@@ -65,15 +75,15 @@
   function stateName(st) { return st > 0 ? 'NAIK' : st < 0 ? 'TURUN' : 'CAMPURAN'; }
   function patternName(p) { return p === 4 ? 'Pin bar' : p === 3 ? 'Engulfing' : p === 2 ? 'Two-bar reversal' : p === 1 ? 'Close kuat' : 'Lemah'; }
   function setupName(k) { return k === 1 ? 'Retest breakout' : k === 2 ? 'Sweep & reclaim' : 'Pantulan zona'; }
-  function resultName(r) { return r === 1 ? 'kena TP' : r === -1 ? 'kena SL' : r === 2 ? 'kedaluwarsa' : 'masih berjalan'; }
+  function resultName(r) { return r === 1 ? 'kena TP' : r === -1 ? 'kena SL' : r === 2 ? 'kedaluwarsa' : r === 3 ? 'impas (BE)' : 'masih berjalan'; }
 
-  function newStat() { return { win: 0, loss: 0, expired: 0, open: 0, hit1r: 0 }; }
+  function newStat() { return { win: 0, loss: 0, be: 0, expired: 0, open: 0, hit1r: 0 }; }
 
   function probInfo(res, s, minSample) {
     var bk = bucket(s.score);
     var d = s.dir > 0 ? res.buy[bk] : res.sell[bk];
-    var nd = d.win + d.loss, scope = 'arah sama';
-    if (nd < minSample) { d = res.all[bk]; nd = d.win + d.loss; scope = 'semua arah'; }
+    var nd = d.win + d.loss + d.be, scope = 'arah sama';
+    if (nd < minSample) { d = res.all[bk]; nd = d.win + d.loss + d.be; scope = 'semua arah'; }
     if (nd === 0) return { n: 0, pct: null, low: null, small: true, scope: scope };
     return { n: nd, pct: Math.round(100 * d.win / nd), low: Math.round(100 * wilsonLow(d.win, nd)), small: nd < minSample, scope: scope };
   }
@@ -454,6 +464,25 @@
       return s;
     }
 
+    function userFilterOk(s) {
+      if (p.dirFilter && s.dir !== p.dirFilter) return false;
+      if (p.trendFilter === 1 && s.h4State === -s.dir) return false;
+      if (p.trendFilter === 2 && (s.h4State === -s.dir || s.h1State === -s.dir)) return false;
+      if (p.trendFilter === 3 && s.h4State !== s.dir) return false;
+      if ((p.setupMask & (1 << s.setup)) === 0) return false;
+      if (s.pattern < p.minPattern) return false;
+      if (bitCount(s.tfMask) < p.minTf) return false;
+      if (p.maxTests > 0 && s.tests >= p.maxTests) return false;
+      if (s.dir > 0 && s.rsi > p.rsiBuyMax) return false;
+      if (s.dir < 0 && s.rsi < p.rsiSellMin) return false;
+      if (p.adxMax > 0 && s.adx > p.adxMax) return false;
+      if (p.dayMask !== 31) {
+        var dow = new Date(t[s.bar] * 1000).getUTCDay(), di = dow === 0 ? 0 : dow === 6 ? 4 : dow - 1;   // Minggu malam ikut Senin
+        if ((p.dayMask & (1 << di)) === 0) return false;
+      }
+      return true;
+    }
+
     function checkGates(s, tt) {
       var b = s.bar;
       if (s.broken) return G.BROKEN;
@@ -468,6 +497,7 @@
       if (s.risk > p.maxRiskAtr * atr[b]) return G.RISK;
       if (p.requireRoom && s.roomR < 1) return G.ROOM;
       if (s.srPts < p.minSRScore) return G.SRMIN;
+      if (!userFilterOk(s)) return G.USER;
       return G.OK;
     }
 
@@ -479,27 +509,38 @@
       return s.score >= p.statsMinScore ? s : null;
     }
 
-    function simulate(s) {
-      s.result = 0; s.hit1R = false;
-      var end = Math.min(s.bar + p.maxForwardBars, lc);
-      for (var k = s.bar + 1; k <= end; k++) {
-        if (s.dir > 0) {
-          if (l[k] <= s.sl) { s.result = -1; s.closeBar = k; return; }
-          if (h[k] >= s.tp1) s.hit1R = true;
-          if (h[k] >= s.tp) { s.result = 1; s.closeBar = k; return; }
+    // jalur harga setelah sinyal: SL dicek lebih dulu di setiap candle (konservatif).
+    // Bila beAtR > 0: setelah harga mencapai profit beAtR × risiko, SL dipindah ke harga masuk mulai candle berikutnya.
+    function simPath(dir, bar, entry, sl, tp1, tp, o) {
+      o.result = 0; o.hit1R = false; o.closeBar = Infinity; o.r = 0;
+      var risk = dir > 0 ? entry - sl : sl - entry, cur = sl, be = false;
+      var beOn = p.beAtR > 0, beLvl = entry + dir * p.beAtR * risk;
+      var end = Math.min(bar + p.maxForwardBars, lc);
+      for (var k = bar + 1; k <= end; k++) {
+        if (dir > 0) {
+          if (l[k] <= cur) { o.result = be ? 3 : -1; o.r = be ? 0 : -1; o.closeBar = k; return o; }
+          if (h[k] >= tp1) o.hit1R = true;
+          if (h[k] >= tp) { o.result = 1; o.r = (tp - entry) / risk; o.closeBar = k; return o; }
+          if (beOn && !be && h[k] >= beLvl) { be = true; cur = entry; }
         } else {
-          if (h[k] >= s.sl) { s.result = -1; s.closeBar = k; return; }
-          if (l[k] <= s.tp1) s.hit1R = true;
-          if (l[k] <= s.tp) { s.result = 1; s.closeBar = k; return; }
+          if (h[k] >= cur) { o.result = be ? 3 : -1; o.r = be ? 0 : -1; o.closeBar = k; return o; }
+          if (l[k] <= tp1) o.hit1R = true;
+          if (l[k] <= tp) { o.result = 1; o.r = (entry - tp) / risk; o.closeBar = k; return o; }
+          if (beOn && !be && l[k] <= beLvl) { be = true; cur = entry; }
         }
       }
-      if (s.bar + p.maxForwardBars <= lc) { s.result = 2; s.closeBar = end; }
+      o.r = risk > 0 && end >= 0 ? dir * (c[end] - entry) / risk : 0;   // nilai di harga penutupan terakhir
+      if (bar + p.maxForwardBars <= lc) { o.result = 2; o.closeBar = end; }
+      return o;
     }
+
+    function simulate(s) { simPath(s.dir, s.bar, s.entry, s.sl, s.tp1, s.tp, s); }
 
     function addStat(st, s) {
       if (s.result === 1) st.win++;
       else if (s.result === -1) st.loss++;
       else if (s.result === 2) st.expired++;
+      else if (s.result === 3) st.be++;
       else st.open++;
       if (s.result !== 0 && s.hit1R) st.hit1r++;
     }
@@ -516,28 +557,16 @@
         if (ratio < p.minAtrRatio || ratio > p.maxAtrRatio) return G.VOLAT;
       }
       if (s.srPts < p.minSRScore) return G.SRMIN;
+      if (!userFilterOk(s)) return G.USER;
       return G.OK;
     }
 
     function simulateV(s, vi) {
       var v = s.v[vi];
       if (v.sim) return v;
-      v.sim = true; v.result = 0; v.hit1R = false; v.closeBar = Infinity;
+      v.sim = true; v.result = 0; v.hit1R = false; v.closeBar = Infinity; v.r = 0;
       if (!v.valid) return v;
-      var end = Math.min(s.bar + p.maxForwardBars, lc);
-      for (var k = s.bar + 1; k <= end; k++) {
-        if (s.dir > 0) {
-          if (l[k] <= v.sl) { v.result = -1; v.closeBar = k; return v; }
-          if (h[k] >= v.tp1) v.hit1R = true;
-          if (h[k] >= v.tp) { v.result = 1; v.closeBar = k; return v; }
-        } else {
-          if (h[k] >= v.sl) { v.result = -1; v.closeBar = k; return v; }
-          if (l[k] <= v.tp1) v.hit1R = true;
-          if (l[k] <= v.tp) { v.result = 1; v.closeBar = k; return v; }
-        }
-      }
-      if (s.bar + p.maxForwardBars <= lc) { v.result = 2; v.closeBar = end; }
-      return v;
+      return simPath(s.dir, s.bar, s.entry, v.sl, v.tp1, v.tp, v);
     }
 
     // ---------------- tahap 1: kumpulkan setup di setiap candle
@@ -648,21 +677,21 @@
       function log(bb, type, text, action) { journal.push({ bar: bb, time: t[bb] + TF_SEC[0], type: type, text: text, action: action }); }
 
       function comboStats(c, from, to, now) {
-        var w = 0, lo = 0;
+        var w = 0, lo = 0, be = 0;
         for (var q = 0; q < baseSigs.length; q++) {
           var es = baseSigs[q];
           if (es.bar < from || es.bar >= to) continue;
           if (!comboPass(es, c)) continue;
           var v = simulateV(es, c.sl);
           if (!v.valid || v.closeBar > now) continue;
-          if (v.result === 1) w++; else if (v.result === -1) lo++;
+          if (v.result === 1) w++; else if (v.result === -1) lo++; else if (v.result === 3) be++;
         }
-        var nn = w + lo;
+        var nn = w + lo + be;
         return { n: nn, w: w, l: lo, e: nn ? (w * p.rr - lo) / nn : 0 };
       }
 
       function closedSorted() {
-        return known.filter(function (r) { return r.result === 1 || r.result === -1; })
+        return known.filter(function (r) { return r.result === 1 || r.result === -1 || r.result === 3; })
           .sort(function (x, y) { return x.closeBar - y.closeBar || x.bar - y.bar; });
       }
 
@@ -709,7 +738,7 @@
           var groups = {};
           win.forEach(function (r) {
             var k = catKey(r, dim), gg = groups[k] || (groups[k] = { n: 0, w: 0, l: 0 });
-            gg.n++; if (r.result === 1) gg.w++; else gg.l++;
+            gg.n++; if (r.result === 1) gg.w++; else if (r.result === -1) gg.l++;
           });
           Object.keys(groups).forEach(function (k) {
             var gg = groups[k];
@@ -799,7 +828,7 @@
         if (!comboPass(cs, pol) || !cs.v[pol.sl].valid) { rej.aturan++; continue; }
         var v = simulateV(cs, pol.sl);
         var a = Object.assign({}, cs, { sl: v.sl, risk: v.risk, tp1: v.tp1, tp: v.tp, roomR: v.roomR, result: v.result, hit1R: v.hit1R,
-          closeBar: v.closeBar, slBuf: v.buf, policy: comboText(pol), adaptive: true });
+          closeBar: v.closeBar, r: v.r, slBuf: v.buf, policy: comboText(pol), adaptive: true });
         sigs.push(a); pending.push(a);
       }
 
@@ -850,6 +879,7 @@
     res.atrRatio = atrAvg[lc] > 0 ? atr[lc] / atrAvg[lc] : 0;
     res.lastClosed = lc;
     res.lastClosedTime = t[lc];
+    res.startBar = start;
     res.sessionOkNow = sessionOk(p, nowBroker);
     res.newsBlockedNow = newsBlocked(nowBroker);
     if (newsOk) {

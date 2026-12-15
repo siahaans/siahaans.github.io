@@ -156,13 +156,51 @@ th{font-weight:600;color:var(--muted);font-size:13px}
 </style>
 <section>
   <h2 id="statTitle">Statistik peluang</h2>
+  <p class="small" id="statPeriod" style="margin:0 0 8px"></p>
   <div class="scroll"><table class="num"><thead><tr><th>Skor</th><th>n</th><th>Kena TP</th><th>Min 95%</th><th>Kena 1R</th><th>Ekspektansi</th></tr></thead><tbody id="stats"></tbody></table></div>
   <p class="small" id="statNote"></p>
 </section>
 
-<section>
+<style>
+.labcmp td:nth-child(2){font-weight:600}
+.labcmp th:nth-child(2),.labcmp td:nth-child(2){background:var(--panel)}
+.caution{background:var(--panel);border-left:4px solid var(--slate);border-radius:8px;padding:10px 12px;font-size:14px;margin:12px 0 0}
+h3.sub{font-size:17px;margin:22px 0 8px}
+.ggrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px 20px}
+.gbox h4{font-size:14px;margin:0 0 2px;color:var(--muted);font-weight:600}
+.gbox table{font-size:14px}
+.gbox th,.gbox td{padding:5px 4px}
+tr.muted td{color:var(--muted)}
+.explog td.desc{white-space:normal;text-align:left;min-width:240px;max-width:420px}
+.explog td.desc small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.explog th:nth-child(2){text-align:left}
+.explog tr.cur td{background:var(--panel)}
+.explog td.acts div{display:flex;gap:6px;justify-content:flex-end;align-items:center}
+button.mini{min-height:36px;padding:0 10px;font-size:14px}
+.rowbtn{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+</style>
+<section id="lab">
+  <h2>Hasil eksperimen</h2>
+  <p class="small" style="margin:0 0 10px">Setiap kali Anda menekan <b>Simpan &amp; hitung ulang</b>, semua candle yang sudah ditarik dihitung ulang dengan settingan baru, tanpa memakai jatah API. Kolom kanan memakai pengaturan bawaan pabrik pada data dan periode yang sama, sebagai pembanding.</p>
+  <div class="scroll"><table class="num labcmp"><thead><tr><th>Ukuran</th><th>Settingan Anda</th><th>Bawaan pabrik</th></tr></thead><tbody id="labCmp"></tbody></table></div>
+  <p class="small" id="labNote"></p>
+  <p class="caution">Cara membaca: settingan yang benar-benar lebih baik biasanya positif di <b>paruh lama dan paruh baru</b>, bukan hanya totalnya. Makin banyak parameter disetel agar cocok dengan data ±2 bulan ini, makin besar kemungkinan hasil bagusnya hanya kebetulan. Usahakan minimal 30 sinyal selesai sebelum menyimpulkan.</p>
+
+  <h3 class="sub">Hasil per kelompok (settingan Anda)</h3>
+  <p class="small" style="margin:0 0 8px">Untuk menemukan bagian yang sering kalah. Baris abu-abu = kurang dari 5 sinyal.</p>
+  <div class="ggrid" id="labGroups"></div>
+
+  <h3 class="sub">Catatan eksperimen</h3>
+  <p class="small" style="margin:0 0 8px">Setiap settingan yang pernah Anda hitung, terbaru di atas. Tekan <b>Pakai</b> untuk kembali ke settingan itu. Angkanya dari data saat diuji, jadi bisa berubah sedikit bila dihitung lagi.</p>
+  <div class="scroll"><table class="num explog"><thead><tr><th>Diuji</th><th>Perubahan dari bawaan</th><th>Sinyal</th><th>Kena TP</th><th>Total</th><th>Rata-rata</th><th>Paruh lama / baru</th><th></th></tr></thead><tbody id="expLog"></tbody></table></div>
+  <div class="rowbtn"><button type="button" class="mini" id="btnExpClear" hidden>Hapus semua catatan</button></div>
+</section>
+
+<section id="riwayat">
   <h2>Riwayat sinyal</h2>
-  <div class="scroll"><table class="num"><thead><tr><th>Waktu (jam HP)</th><th>Arah</th><th>Skor</th><th>Setup</th><th>Hasil</th></tr></thead><tbody id="hist"></tbody></table></div>
+  <p class="small" id="histSum" style="margin:0 0 8px"></p>
+  <div class="scroll"><table class="num"><thead><tr><th>Waktu (jam HP)</th><th>Arah</th><th>Skor</th><th>Setup</th><th>Tren H4</th><th>Masuk</th><th>SL</th><th>TP</th><th>Hasil</th><th>R</th></tr></thead><tbody id="hist"></tbody></table></div>
+  <div class="rowbtn"><button type="button" class="mini" id="btnHistAll" hidden>Tampilkan semua</button></div>
 </section>
 
 <style>
@@ -176,7 +214,24 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
 .form .check input{min-height:auto;width:22px;height:22px}
 .help{font-size:14px;color:var(--muted);margin:0 0 12px}
 .help a{color:var(--slate)}
-#saveMsg{font-size:14px;color:var(--green);margin-left:8px}
+#saveMsg{font-size:14px;color:var(--green)}
+.savebar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.savebar a{font-size:14px;color:var(--slate)}
+details.adv{background:var(--bg);border:1px solid var(--rule);padding:4px 14px}
+details.adv summary span{font-weight:400;color:var(--muted);font-size:14px;margin-left:6px}
+.xg{border:0;border-top:1px solid var(--rule);margin:0;padding:14px 0 4px}
+.xg legend{font-family:"Source Serif 4",Georgia,serif;font-weight:600;font-size:18px;color:var(--ink);padding:0 8px 0 0}
+.xg .help{margin:4px 0 10px}
+.xgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px 16px}
+.form .xf{display:grid;gap:4px;font-size:14px;color:var(--muted);align-content:start;border-left:3px solid transparent;padding-left:8px;margin-left:-11px}
+.form .xf.check{display:grid;grid-template-columns:22px minmax(0,1fr);gap:4px 8px;align-items:center}
+.form .xf.check small{grid-column:2}
+.xf .lt{color:var(--ink)}
+.xf small{font-size:12.5px;line-height:1.4;color:var(--muted)}
+.form .xf.chg{border-left-color:var(--slate)}
+.xf.chg .lt::after{content:" · diubah";color:var(--slate);font-weight:600}
+.bitrow{display:flex;flex-wrap:wrap;gap:6px 14px}
+.bitrow .check{font-size:15px}
 </style>
 <section>
   <details id="settings">
@@ -196,12 +251,18 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
       <label class="check wide"><input id="fSess" type="checkbox" checked> Pakai filter jam trading</label>
       <label class="check wide"><input id="fNews" type="checkbox" checked> Hindari berita USD berdampak tinggi (otomatis bila tersedia)</label>
       <label class="wide">Jam berita penting hari ini, UTC (opsional, mis. 13:30,15:00)<input id="fNewsMan" type="text" placeholder="13:30,15:00"></label>
-      <label>Candle historis untuk statistik<select id="fHist"><option>1500</option><option>2000</option><option selected>3000</option><option>4000</option><option value="4400">4400 (maks)</option></select></label>
+      <label>Candle M15 historis untuk statistik<select id="fHist"><option>1500</option><option>2000</option><option selected>3000</option><option>4000</option><option value="4400">4400 (maks)</option></select></label>
       <label class="check wide"><input id="fAdapt" type="checkbox" checked> Evaluasi otomatis saat SL beruntun (mode adaptif)</label>
       <label class="check"><input id="fOnlyStrong" type="checkbox"> Peringatkan hanya sinyal KUAT</label>
       <label class="check"><input id="fVib" type="checkbox" checked> Getar saat ada sinyal</label>
       <label class="check"><input id="fWake" type="checkbox"> Layar tetap menyala selama halaman terbuka</label>
-      <div class="wide"><button class="primary" type="submit">Simpan &amp; hitung ulang</button><span id="saveMsg" role="status"></span></div>
+      <details class="adv wide" id="adv">
+        <summary>Pengaturan lanjutan untuk eksperimen <span id="advCount"></span></summary>
+        <p class="help" style="margin-top:4px">Semua nilai bawaan di sini sama dengan perilaku sebelumnya. Ubah satu atau dua hal saja per percobaan, supaya jelas apa yang membuat hasil berubah. Kolom yang diubah ditandai garis biru.</p>
+        <div id="advFields"></div>
+        <div class="rowbtn" style="margin-bottom:12px"><button type="button" id="btnResetX">Kembalikan pengaturan lanjutan ke bawaan</button></div>
+      </details>
+      <div class="wide savebar"><button class="primary" type="submit">Simpan &amp; hitung ulang</button><span id="saveMsg" role="status"></span><a href="#lab" id="saveLink" hidden>Lihat Hasil eksperimen ↑</a></div>
     </form>
   </details>
 </section>
@@ -210,7 +271,7 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
   <p>Data: Twelve Data XAU/USD (harga emas spot, bukan harga persis Exness; isi "Selisih harga ke Exness" agar SL/TP sesuai). Statistik dihitung maju candle demi candle tanpa melihat masa depan, dan bukan jaminan hasil. Halaman hanya memperbarui diri selama terbuka di layar.</p>
 </footer>
 </main>
-<script src="engine.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="engine.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
