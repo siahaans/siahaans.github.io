@@ -12,12 +12,12 @@
   function load(k, d) { try { var s = localStorage.getItem(k); return s ? JSON.parse(s) : d; } catch (e) { return d; } }
 
   var DEF = { key: '', sym: 'XAU/USD', off: 0, min: 70, strong: 80, minSR: 40, rr: 2, s1: 8, s2: 21, sess: true, news: true,
-    newsMan: '', hist: 3000, onlyStrong: false, vib: true, wake: false, bars: 96 };
+    newsMan: '', hist: 3000, onlyStrong: false, vib: true, wake: false, bars: 96, adapt: true };
   var cfg = Object.assign({}, DEF, load(LS_CFG, {}));
 
   var series = [null, null, null, null, null];
   var dataKey = '';
-  var result = null, resultParams = null;
+  var result = null, resultParams = null, view = null;
   var busy = false, timer = null, nextAt = 0, lastOkMs = 0, lastError = '';
   var audioCtx = null, wakeLock = null;
   var news = load(LS_NEWS, null);
@@ -28,7 +28,7 @@
   function fmtTime(sec) { var d = new Date(sec * 1000); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
   function fmtDayTime(sec) { var d = new Date(sec * 1000); return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + ' ' + fmtTime(sec); }
   function sigLabel(s, p) { return (s.dir > 0 ? 'BELI' : 'JUAL') + (s.score >= p.strongScore ? ' KUAT' : ''); }
-  function isActive(r) { return !!r.last && r.last.result === 0 && r.lastClosed - r.last.bar <= 1; }
+  function isActive(vw, r) { return !!vw.last && vw.last.result === 0 && r.lastClosed - vw.last.bar <= 1; }
   function el(tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
 
@@ -43,6 +43,7 @@
     p.minScore = cfg.min; p.strongScore = cfg.strong; p.minSRScore = cfg.minSR; p.rr = cfg.rr;
     p.sessionStart = cfg.s1; p.sessionEnd = cfg.s2; p.useSession = cfg.sess;
     p.historyBars = cfg.hist; p.maxSpread = 0;   // spread tidak tersedia dari sumber data
+    p.adaptive = !!cfg.adapt;
     return p;
   }
 
@@ -243,6 +244,8 @@
     if (!r.ok) throw new Error(r.error);
     r.news = nw;
     result = r; resultParams = p;
+    view = (p.adaptive && r.adaptive) ? { adaptive: true, signals: r.adaptive.signals, last: r.adaptive.last, lastIsNew: r.adaptive.lastIsNew }
+                                      : { adaptive: false, signals: r.signals, last: r.last, lastIsNew: r.lastIsNew };
     setStatus('ok', 'Diperbarui ' + fmtTime(nowS) + ' · dihitung ' + ms + ' ms');
     handleAlert(r, p);
     render();
@@ -281,19 +284,23 @@
   }
 
   function probText(r, s, p) {
+    if (view && view.adaptive && r.adaptive) {
+      var st = r.adaptive.stats, na = st.win + st.loss;
+      if (na >= p.minSample) return Math.round(100 * st.win / na) + '% (n=' + na + ' sinyal mode adaptif, batas bawah ' + Math.round(100 * E.wilsonLow(st.win, na)) + '%)';
+    }
     var pi = E.probInfo(r, s, p.minSample);
     if (!pi.n) return 'belum ada data';
     return pi.pct + '% (n=' + pi.n + (pi.small ? ', sampel kecil' : ', batas bawah ' + pi.low + '%') + ')';
   }
 
   function handleAlert(r, p) {
-    if (!r.last) return;
+    if (!view.last) return;
     var seen = +load(LS_NOTI, 0) || 0;
-    if (r.last.time <= seen) return;
-    save(LS_NOTI, r.last.time);
-    if (!r.lastIsNew) return;                       // sinyal lama: cukup ditandai sudah dilihat
-    if (cfg.onlyStrong && r.last.score < p.strongScore) return;
-    var s = r.last;
+    if (view.last.time <= seen) return;
+    save(LS_NOTI, view.last.time);
+    if (!view.lastIsNew) return;                    // sinyal lama: cukup ditandai sudah dilihat
+    if (cfg.onlyStrong && view.last.score < p.strongScore) return;
+    var s = view.last;
     var title = sigLabel(s, p) + ' ' + cfg.sym + ' · Skor ' + Math.round(s.score);
     var body = E.setupName(s.setup) + ' · SL ' + px(s.sl) + ' · TP ' + px(s.tp) + ' · Peluang ' + probText(r, s, p);
     beep();
@@ -328,15 +335,16 @@
     drawChart();
     renderCards(r, p);
     renderDetail(r, p);
+    renderAdaptive(r, p);
     renderStats(r, p);
     renderHist(r, p);
   }
 
   function renderHero(r, p) {
-    var card = $('sigCard'), s = r.last, lv = $('sigLevels');
+    var card = $('sigCard'), s = view.last, lv = $('sigLevels');
     card.className = 'sig';
     clear(lv);
-    if (s && isActive(r)) {
+    if (s && isActive(view, r)) {
       card.classList.add(s.dir > 0 ? 'buy' : 'sell');
       $('sigLabel').textContent = sigLabel(s, p);
       $('sigMeta').textContent = 'Skor ' + Math.round(s.score) + ' · ' + E.setupName(s.setup) + ' · ' + E.patternName(s.pattern) +
@@ -351,6 +359,7 @@
       if (r.support) txt += 'Support terdekat ' + px(r.support.price) + '. ';
       if (r.resistance) txt += 'Resistance terdekat ' + px(r.resistance.price) + '. ';
       txt += 'Dicek lagi setiap candle 15 menit selesai.';
+      if (view.adaptive && r.adaptive && (r.adaptive.paused || r.adaptive.blocks.length || !r.adaptive.isBase)) txt += ' ' + adaptiveStateText(r.adaptive) + '.';
       $('sigMeta').textContent = txt;
       $('sigProb').textContent = s ? ('Sinyal terakhir: ' + sigLabel(s, p) + ' ' + fmtDayTime(s.time) + ', ' + E.resultName(s.result) + '.') : '';
     }
@@ -389,7 +398,7 @@
     var cw = (W - padL - padR) / N;
     var lo = Infinity, hi = -Infinity, i;
     for (i = start; i < s.n; i++) { if (s.l[i] < lo) lo = s.l[i]; if (s.h[i] > hi) hi = s.h[i]; }
-    var act = isActive(r) ? r.last : null;
+    var act = isActive(view, r) ? view.last : null;
     if (act) { lo = Math.min(lo, act.sl, act.tp); hi = Math.max(hi, act.sl, act.tp); }
     var span = hi - lo || 1;
     lo -= span * 0.06; hi += span * 0.06;
@@ -446,7 +455,7 @@
     }
 
     // penanda sinyal
-    r.signals.forEach(function (sg) {
+    view.signals.forEach(function (sg) {
       if (sg.bar < start || sg.bar >= s.n) return;
       var xs = x(sg.bar), colS = sg.dir > 0 ? P.up : P.dn;
       var ys = sg.dir > 0 ? y(s.l[sg.bar]) + 10 : y(s.h[sg.bar]) - 10;
@@ -521,7 +530,7 @@
 
   function renderDetail(r, p) {
     var d = $('detail'); clear(d); d.className = '';
-    var s = r.last;
+    var s = view.last;
     if (!s) { d.className = 'muted'; d.textContent = 'Belum ada sinyal dengan skor ≥ ' + p.minScore + ' di ' + p.historyBars + ' candle terakhir.'; return; }
     var head = el('p', sigLabel(s, p) + ' · ' + fmtDayTime(s.time) + ' · ' + E.setupName(s.setup) + ' · ' + E.patternName(s.pattern) + ' · ' + E.resultName(s.result));
     head.style.margin = '0 0 12px';
@@ -537,6 +546,7 @@
       bars.appendChild(row);
     });
     d.appendChild(bars);
+    if (s.adaptive && !/dasar/.test(s.policy)) d.appendChild(el('p', 'Disaring mode adaptif dengan: ' + s.policy + '.', 'small'));
     var info = el('p', 'Zona ' + px(s.level) + ' · kekuatan ' + s.strength.toFixed(1) + ' · TF ' + E.maskStr(s.tfMask) +
       ' · RSI ' + s.rsi.toFixed(1) + ' · ADX ' + s.adx.toFixed(1) + ' · SL ' + px(s.sl) + ' · TP2 ' + px(s.tp), 'small');
     d.appendChild(info);
@@ -544,6 +554,49 @@
     [[s.roundNum > 0, 'angka bulat'], [s.flip, 'zona berbalik peran'], [s.retest, 'retest breakout'], [s.sweep, 'sweep likuiditas'],
      [s.volSpike, 'lonjakan volume'], [s.divergence, 'divergensi RSI'], [s.counterTrend, 'melawan tren H4']].forEach(function (t) { if (t[0]) tags.appendChild(el('span', t[1])); });
     if (tags.childNodes.length) d.appendChild(tags);
+  }
+
+  function adaptiveStateText(A) {
+    if (A.paused) return 'Mode adaptif: sinyal dijeda karena pasar tidak normal';
+    var parts = [];
+    if (!A.isBase) parts.push('penyesuaian aktif (' + A.policyText + ')');
+    A.blocks.forEach(function (b) { parts.push('"' + b.text + '" dimatikan sampai ' + fmtDayTime(b.until)); });
+    return parts.length ? 'Mode adaptif: ' + parts.join('; ') : 'Mode adaptif: normal, memakai pengaturan dasar';
+  }
+
+  function renderAdaptive(r, p) {
+    var st = $('adState'), cmp = $('adCmp'), note = $('adNote'), jr = $('adJournal');
+    clear(cmp); clear(jr);
+    if (!p.adaptive || !r.adaptive) {
+      st.textContent = 'Mode adaptif mati. Aktifkan di Pengaturan.';
+      note.textContent = '';
+      return;
+    }
+    var A = r.adaptive;
+    st.textContent = adaptiveStateText(A);
+    function box(label, s0) {
+      var n0 = s0.win + s0.loss, ev = n0 ? (s0.win * p.rr - s0.loss) / n0 : 0;
+      if (Math.abs(ev) < 0.005) ev = 0;
+      var d = el('div');
+      d.appendChild(el('b', label));
+      d.appendChild(el('span', n0 ? Math.round(100 * s0.win / n0) + '% kena TP' : '–'));
+      d.appendChild(el('p', n0 ? ('n=' + n0 + ' · ekspektansi ' + (ev >= 0 ? '+' : '') + ev.toFixed(2) + 'R') : 'belum ada sinyal selesai', 'small'));
+      cmp.appendChild(d);
+    }
+    box('Tanpa evaluasi (dasar)', A.base);
+    box('Dengan evaluasi otomatis', A.stats);
+    note.textContent = 'Keduanya dihitung maju candle demi candle pada ' + p.historyBars + ' candle yang sama; setiap keputusan hanya memakai hasil yang sudah terjadi saat itu. ' +
+      'Sinyal yang disaring: ' + A.rej.jeda + ' karena jeda anomali, ' + A.rej.pola + ' karena pola, ' + A.rej.aturan + ' karena penyesuaian.';
+    var list = A.journal.slice(-8).reverse();
+    if (!list.length) { jr.appendChild(el('p', 'Belum ada SL beruntun yang memicu evaluasi.', 'muted')); return; }
+    list.forEach(function (j) {
+      var row = el('div', null, 'jr');
+      var top = el('div'); top.appendChild(el('span', j.type, 'bd ' + j.type)); top.appendChild(el('span', fmtDayTime(j.time), 'muted num'));
+      row.appendChild(top);
+      row.appendChild(el('p', j.text));
+      row.appendChild(el('p', j.action, 'act'));
+      jr.appendChild(row);
+    });
   }
 
   function renderStats(r, p) {
@@ -573,7 +626,7 @@
 
   function renderHist(r, p) {
     var tb = $('hist'); clear(tb);
-    var list = r.signals.slice(-12).reverse();
+    var list = view.signals.slice(-12).reverse();
     if (!list.length) { var tr0 = el('tr'); var td0 = el('td', 'Belum ada sinyal.', 'muted'); td0.colSpan = 5; tr0.appendChild(td0); tb.appendChild(tr0); return; }
     list.forEach(function (s) {
       var tr = el('tr');
@@ -592,7 +645,7 @@
     $('fMin').value = cfg.min; $('fStrong').value = cfg.strong; $('fMinSR').value = cfg.minSR; $('fRR').value = cfg.rr;
     $('fS1').value = cfg.s1; $('fS2').value = cfg.s2; $('fSess').checked = cfg.sess; $('fNews').checked = cfg.news;
     $('fNewsMan').value = cfg.newsMan; $('fHist').value = String(cfg.hist); $('fOnlyStrong').checked = cfg.onlyStrong;
-    $('fVib').checked = cfg.vib; $('fWake').checked = cfg.wake; $('selBars').value = String(cfg.bars);
+    $('fVib').checked = cfg.vib; $('fWake').checked = cfg.wake; $('selBars').value = String(cfg.bars); $('fAdapt').checked = cfg.adapt;
     sessHelp();
   }
 
@@ -609,7 +662,7 @@
     c.min = Math.round(num('fMin', 70, 0, 100)); c.strong = Math.round(num('fStrong', 80, 0, 100)); c.minSR = Math.round(num('fMinSR', 40, 0, 70));
     c.rr = num('fRR', 2, 0.5, 10); c.s1 = Math.round(num('fS1', 8, 0, 23)); c.s2 = Math.round(num('fS2', 21, 0, 24));
     c.sess = $('fSess').checked; c.news = $('fNews').checked; c.newsMan = $('fNewsMan').value.trim();
-    c.hist = parseInt($('fHist').value, 10) || 3000; c.onlyStrong = $('fOnlyStrong').checked; c.vib = $('fVib').checked; c.wake = $('fWake').checked;
+    c.hist = parseInt($('fHist').value, 10) || 3000; c.onlyStrong = $('fOnlyStrong').checked; c.vib = $('fVib').checked; c.wake = $('fWake').checked; c.adapt = $('fAdapt').checked;
     return c;
   }
 

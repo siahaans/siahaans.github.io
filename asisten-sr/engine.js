@@ -29,7 +29,8 @@
       useNews: true, newsBeforeMin: 30, newsAfterMin: 30,
       maxSpread: 0, maxCandleAtr: 3.0, minAtrRatio: 0.5, maxAtrRatio: 2.5, maxRiskAtr: 3.0, requireRoom: true,
       slBufferAtr: 0.3, rr: 2.0,
-      historyBars: 3000, maxForwardBars: 96, statsMinScore: 55, minSample: 20
+      historyBars: 3000, maxForwardBars: 96, statsMinScore: 55, minSample: 20,
+      adaptive: false
     };
   }
 
@@ -291,6 +292,12 @@
       while (a <= z) { var m = (a + z) >>> 1; if (newsT[m] >= lo) { idx = m; z = m - 1; } else a = m + 1; }
       return idx;
     }
+    function newsNearAt(tt, minutes) {
+      if (!newsOk || newsT.length === 0 || tt < newsFrom) return false;
+      var lo = tt - minutes * 60, a = 0, z = newsT.length - 1, idx = newsT.length;
+      while (a <= z) { var m = (a + z) >>> 1; if (newsT[m] >= lo) { idx = m; z = m - 1; } else a = m + 1; }
+      return idx < newsT.length && newsT[idx] <= tt + minutes * 60;
+    }
     function newsBlocked(tt) {
       if (!p.useNews || !newsOk || newsT.length === 0 || tt < newsFrom) return false;
       var idx = newsIndexFrom(tt);
@@ -419,6 +426,29 @@
       s.roomR = nearest < 0 ? 99 : nearest / risk;
       s.roomPts = s.roomR >= p.rr ? 5 : (s.roomR >= 1 ? 2 : 0);
 
+      // varian SL untuk evaluasi adaptif: dasar, +0.3 ATR, +0.6 ATR (TP ikut menyesuaikan R)
+      s.v = [];
+      for (var vi = 0; vi < 3; vi++) {
+        var bf = p.slBufferAtr + 0.3 * vi;
+        var slv = dir > 0 ? Math.min(bestL - zone, l[b]) - bf * a0 : Math.max(bestL + zone, h[b]) + bf * a0;
+        var rk = dir > 0 ? entry - slv : slv - entry;
+        var rmv = nearest < 0 ? 99 : (rk > 0 ? nearest / rk : 0);
+        s.v.push({ buf: bf, sl: slv, risk: rk, tp1: entry + dir * rk, tp: entry + dir * p.rr * rk, roomR: rmv,
+          valid: rk > 0 && rk <= p.maxRiskAtr * a0 && (!p.requireRoom || rmv >= 1), sim: false, result: 0, hit1R: false, closeBar: Infinity });
+      }
+
+      // fitur kondisi pasar saat sinyal
+      s.atrRatio = atrAvg[b] > 0 ? atr[b] / atrAvg[b] : 1;
+      s.rangeAtr = atr[b - 1] > 0 ? rng / atr[b - 1] : 1;
+      s.hour = new Date(t[b] * 1000).getUTCHours();
+      s.newsNear = newsNearAt(tt, 60);
+      // berapa kali zona ini sudah diuji dalam 2 hari terakhir (tidak termasuk sentuhan yang sedang berlangsung)
+      var touchAt = function (kk) { return l[kk] <= bestL + zone && h[kk] >= bestL - zone; };
+      var kt = b - 1, kmin2 = Math.max(0, b - 192), tests = 0, prevT = false;
+      while (kt >= kmin2 && touchAt(kt)) kt--;
+      for (; kt >= kmin2; kt--) { var tch = touchAt(kt); if (tch && !prevT) tests++; prevT = tch; }
+      s.tests = tests;
+
       s.score = s.srPts + s.trendPts + s.momPts + s.regimePts + s.roomPts;
       s.setup = s.retest ? 1 : (s.sweep ? 2 : 0);
       return s;
@@ -474,14 +504,71 @@
       if (s.result !== 0 && s.hit1R) st.hit1r++;
     }
 
-    // ---------------- jalankan
-    var lastBuy = -1000000, lastSell = -1000000;
-    for (var b = start; b <= lc; b++) {
-      var tt = t[b] + TF_SEC[0];
+    function gateNoVariant(s, tt) {
+      var b = s.bar;
+      if (s.broken) return G.BROKEN;
+      if (!sessionOk(p, t[b])) return G.SESSION;
+      if (newsBlocked(tt)) return G.NEWS;
+      if (p.maxSpread > 0 && spr[b] * point > p.maxSpread) return G.SPREAD;
+      if (atr[b - 1] > 0 && (h[b] - l[b]) > p.maxCandleAtr * atr[b - 1]) return G.SPIKE;
+      if (atrAvg[b] > 0) {
+        var ratio = atr[b] / atrAvg[b];
+        if (ratio < p.minAtrRatio || ratio > p.maxAtrRatio) return G.VOLAT;
+      }
+      if (s.srPts < p.minSRScore) return G.SRMIN;
+      return G.OK;
+    }
+
+    function simulateV(s, vi) {
+      var v = s.v[vi];
+      if (v.sim) return v;
+      v.sim = true; v.result = 0; v.hit1R = false; v.closeBar = Infinity;
+      if (!v.valid) return v;
+      var end = Math.min(s.bar + p.maxForwardBars, lc);
+      for (var k = s.bar + 1; k <= end; k++) {
+        if (s.dir > 0) {
+          if (l[k] <= v.sl) { v.result = -1; v.closeBar = k; return v; }
+          if (h[k] >= v.tp1) v.hit1R = true;
+          if (h[k] >= v.tp) { v.result = 1; v.closeBar = k; return v; }
+        } else {
+          if (h[k] >= v.sl) { v.result = -1; v.closeBar = k; return v; }
+          if (l[k] <= v.tp1) v.hit1R = true;
+          if (l[k] <= v.tp) { v.result = 1; v.closeBar = k; return v; }
+        }
+      }
+      if (s.bar + p.maxForwardBars <= lc) { v.result = 2; v.closeBar = end; }
+      return v;
+    }
+
+    // ---------------- tahap 1: kumpulkan setup di setiap candle
+    var bars = [], eligible = [], b, tt;
+    for (b = start; b <= lc; b++) {
+      tt = t[b] + TF_SEC[0];
       buildActive(tt);
-      var sb = null, ss = null;
-      if (b - lastBuy > p.cooldownBars) sb = candidate(b, 1, tt);
-      if (b - lastSell > p.cooldownBars) ss = candidate(b, -1, tt);
+      var e = { buy: findSetup(b, 1, tt), sell: findSetup(b, -1, tt), gBuy: 0, gSell: 0, nvBuy: 0, nvSell: 0 };
+      [['buy', 'gBuy', 'nvBuy'], ['sell', 'gSell', 'nvSell']].forEach(function (k) {
+        var sg = e[k[0]];
+        if (!sg) return;
+        sg.required = p.minScore + (sg.counterTrend ? p.counterTrendExtra : 0);
+        e[k[1]] = checkGates(sg, tt);
+        e[k[2]] = gateNoVariant(sg, tt);
+        if (e[k[2]] === G.OK && sg.score >= sg.required) eligible.push(sg);
+      });
+      bars.push(e);
+    }
+
+    // ---------------- tahap 2: jalur dasar (aturan tetap)
+    var lastBuy = -1000000, lastSell = -1000000;
+    for (b = start; b <= lc; b++) {
+      var eb = bars[b - start], sb = null, ss = null;
+      if (b - lastBuy > p.cooldownBars && eb.buy) {
+        if (eb.gBuy !== G.OK) res.rej[eb.gBuy]++;
+        else if (eb.buy.score >= p.statsMinScore) sb = eb.buy;
+      }
+      if (b - lastSell > p.cooldownBars && eb.sell) {
+        if (eb.gSell !== G.OK) res.rej[eb.gSell]++;
+        else if (eb.sell.score >= p.statsMinScore) ss = eb.sell;
+      }
       if (sb && ss) { if (sb.score >= ss.score) ss = null; else sb = null; }
       var s = sb || ss;
       if (!s) continue;
@@ -491,12 +578,243 @@
       var bk = bucket(s.score);
       addStat(res.all[bk], s);
       addStat(s.dir > 0 ? res.buy[bk] : res.sell[bk], s);
-      s.required = p.minScore + (s.counterTrend ? p.counterTrendExtra : 0);
       if (s.score >= s.required) {
         res.sigCount++;
         res.signals.push(s);
         res.last = s;
       }
+    }
+
+    // ---------------- tahap 3: mode adaptif (evaluasi diri saat SL beruntun)
+    if (p.adaptive) res.adaptive = runAdaptive();
+
+    function sessionBucket(hr) { return hr < 7 ? 0 : hr < 12 ? 1 : hr < 17 ? 2 : 3; }
+    function catKey(r, dim) {
+      if (dim === 'h4') return r.dir + '|' + r.h4State;
+      if (dim === 'h1') return r.dir + '|' + r.h1State;
+      if (dim === 'setup') return 'x|' + r.setup;
+      if (dim === 'sesi') return 'x|' + sessionBucket(r.hour);
+      return 'x|' + (r.tests === 0 ? 0 : r.tests <= 2 ? 1 : 2);
+    }
+    function catText(dim, key) {
+      var pr = key.split('|'), a1 = +pr[0], a2 = +pr[1];
+      var arah = a1 > 0 ? 'BELI' : 'JUAL';
+      if (dim === 'h4') return arah + ' saat tren H4 ' + stateName(a2);
+      if (dim === 'h1') return arah + ' saat tren H1 ' + stateName(a2);
+      if (dim === 'setup') return 'setup ' + setupName(a2);
+      if (dim === 'sesi') return 'sinyal di sesi ' + ['Asia (00–07 UTC)', 'London (07–12 UTC)', 'New York (12–17 UTC)', 'sore (17–24 UTC)'][a2];
+      return ['zona yang baru pertama diuji', 'zona yang sudah diuji 1–2 kali', 'zona yang sudah diuji 3 kali atau lebih'][a2];
+    }
+    function comboPass(s, c) {
+      if (s.score < s.required + c.boost) return false;
+      if (c.trend >= 1 && s.h1State === -s.dir) return false;
+      if (c.trend >= 2 && s.h4State === -s.dir) return false;
+      if (c.tests === 1 && s.tests >= 3) return false;
+      return true;
+    }
+    function comboText(c) {
+      var parts = [];
+      if (c.boost) parts.push('skor minimum +' + c.boost);
+      if (c.trend === 1) parts.push('wajib tidak melawan tren H1');
+      if (c.trend === 2) parts.push('wajib tidak melawan tren H1 dan H4');
+      if (c.sl) parts.push('SL diperlebar ' + (0.3 * c.sl).toFixed(1) + ' ATR');
+      if (c.tests) parts.push('lewati zona yang sudah diuji 3 kali atau lebih');
+      return parts.length ? parts.join(', ') : 'pengaturan dasar';
+    }
+    function sameCombo(a, c) { return a.boost === c.boost && a.trend === c.trend && a.sl === c.sl && a.tests === c.tests; }
+    function fmtE(x) { return (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(2) + 'R'; }
+    function binomTail(m, k, q) {
+      var tot = 0;
+      for (var j = k; j <= m; j++) {
+        var cmb = 1;
+        for (var x = 0; x < j; x++) cmb = cmb * (m - x) / (x + 1);
+        tot += cmb * Math.pow(q, j) * Math.pow(1 - q, m - j);
+      }
+      return tot;
+    }
+
+    function runAdaptive() {
+      var BASE = { boost: 0, trend: 0, sl: 0, tests: 0 };
+      var COMBOS = [];
+      [0, 5, 10].forEach(function (bo) { [0, 1, 2].forEach(function (tr) { [0, 1, 2].forEach(function (sl) { [0, 1].forEach(function (te) {
+        COMBOS.push({ boost: bo, trend: tr, sl: sl, tests: te });
+      }); }); }); });
+      var pol = BASE, blocks = [], pauseUntil = -1, pauseCalm = false;
+      var pending = [], known = [], sigs = [], journal = [];
+      var rej = { jeda: 0, pola: 0, aturan: 0 };
+      var baseSigs = res.signals, bi = 0;
+      var lastEval = -1000000, lastReview = -1000000;
+
+      function log(bb, type, text, action) { journal.push({ bar: bb, time: t[bb] + TF_SEC[0], type: type, text: text, action: action }); }
+
+      function comboStats(c, from, to, now) {
+        var w = 0, lo = 0;
+        for (var q = 0; q < baseSigs.length; q++) {
+          var es = baseSigs[q];
+          if (es.bar < from || es.bar >= to) continue;
+          if (!comboPass(es, c)) continue;
+          var v = simulateV(es, c.sl);
+          if (!v.valid || v.closeBar > now) continue;
+          if (v.result === 1) w++; else if (v.result === -1) lo++;
+        }
+        var nn = w + lo;
+        return { n: nn, w: w, l: lo, e: nn ? (w * p.rr - lo) / nn : 0 };
+      }
+
+      function closedSorted() {
+        return known.filter(function (r) { return r.result === 1 || r.result === -1; })
+          .sort(function (x, y) { return x.closeBar - y.closeBar || x.bar - y.bar; });
+      }
+
+      function triggered() {
+        var cl = closedSorted();
+        if (cl.length < 6) return false;
+        var last6 = cl.slice(-6), nl = last6.filter(function (r) { return r.result === -1; }).length;
+        var last3 = cl.slice(-3).every(function (r) { return r.result === -1; });
+        return nl >= 4 || last3;
+      }
+
+      function evaluate(bb) {
+        var cl = closedSorted(), last6 = cl.slice(-6);
+        var losses = last6.filter(function (r) { return r.result === -1; }), nL = losses.length;
+        var head = 'SL beruntun: kalah ' + nL + ' dari ' + last6.length + ' sinyal terakhir. ';
+
+        // 1) anomali?
+        var an = 0, why = { vol: 0, news: 0, spike: 0, stop: 0 };
+        losses.forEach(function (r) {
+          var isA = false;
+          if (r.atrRatio >= 1.8) { why.vol++; isA = true; }
+          if (r.newsNear) { why.news++; isA = true; }
+          if (r.rangeAtr >= 2.2) { why.spike++; isA = true; }
+          var cb = r.closeBar;
+          if (cb <= lc && atr[cb - 1] > 0 && (h[cb] - l[cb]) >= 2.5 * atr[cb - 1]) { why.stop++; isA = true; }
+          if (isA) an++;
+        });
+        if (nL > 0 && an / nL >= 0.6) {
+          var ws = [];
+          if (why.vol) ws.push(why.vol + ' saat volatilitas di atas 1,8× normal');
+          if (why.news) ws.push(why.news + ' dekat jadwal berita');
+          if (why.spike) ws.push(why.spike + ' dari candle lonjakan');
+          if (why.stop) ws.push(why.stop + ' tersapu candle yang sangat panjang');
+          pauseUntil = bb + 8; pauseCalm = true;
+          log(bb, 'ANOMALI', head + an + ' dari ' + nL + ' kekalahan terjadi dalam kondisi tidak normal (' + ws.join(', ') + ').',
+            'Sinyal dijeda minimal 2 jam sampai volatilitas kembali di bawah 1,4× normal. Parameter tidak diubah.');
+          return;
+        }
+
+        // 2) pola berulang?
+        var win = cl.filter(function (r) { return r.bar >= bb - 2000; }), best = null;
+        var p0 = Math.max(0.2, win.length ? win.filter(function (r) { return r.result === 1; }).length / win.length : 1 / (1 + p.rr));
+        ['h4', 'h1', 'setup', 'sesi', 'zona'].forEach(function (dim) {
+          var groups = {};
+          win.forEach(function (r) {
+            var k = catKey(r, dim), gg = groups[k] || (groups[k] = { n: 0, w: 0, l: 0 });
+            gg.n++; if (r.result === 1) gg.w++; else gg.l++;
+          });
+          Object.keys(groups).forEach(function (k) {
+            var gg = groups[k];
+            if (gg.n < 8) return;
+            var wr = gg.w / gg.n, ex = (gg.w * p.rr - gg.l) / gg.n;
+            if (wr > 0.2 || ex > -0.4) return;
+            // peluang hasil seburuk ini terjadi kebetulan bila sebenarnya sama dengan rata-rata
+            if (1 - binomTail(gg.n, gg.w + 1, p0) >= 0.02) return;
+            var share = losses.filter(function (r) { return catKey(r, dim) === k; }).length / Math.max(1, nL);
+            if (share < 0.5) return;
+            if (blocks.some(function (bl) { return bl.dim === dim && bl.key === k && bl.until >= bb; })) return;
+            if (!best || ex < best.ex) best = { dim: dim, key: k, n: gg.n, w: gg.w, l: gg.l, ex: ex };
+          });
+        });
+        if (best) {
+          blocks.push({ dim: best.dim, key: best.key, until: bb + 192 });
+          log(bb, 'POLA', head + 'Ditemukan pola berulang: ' + catText(best.dim, best.key) + ' kalah ' + best.l + ' dari ' + best.n +
+            ' kali dalam ±3 minggu terakhir (ekspektansi ' + fmtE(best.ex) + '). Peluang ini hanya kebetulan kurang dari 2%.',
+            'Jenis sinyal "' + catText(best.dim, best.key) + '" tidak dimunculkan selama 2 hari, lalu dinilai ulang.');
+          return;
+        }
+
+        // 3) perlu penyesuaian kecil?
+        var W = 1200, cur = comboStats(pol, bb - W, bb + 1, bb), cur0 = comboStats(pol, bb - 2 * W, bb - W, bb), tw = null;
+        if (cur.n >= 5) {
+          COMBOS.forEach(function (c) {
+            if (sameCombo(c, pol)) return;
+            var s1 = comboStats(c, bb - W, bb + 1, bb);
+            if (s1.n < 10 || s1.e < 0.1 || s1.e - cur.e < 0.3) return;
+            var s0 = comboStats(c, bb - 2 * W, bb - W, bb);
+            if (s0.n >= 5 && cur0.n >= 5 && s0.e < cur0.e - 0.1) return;
+            var strict = c.boost / 5 + c.trend + c.sl + c.tests;
+            if (!tw || s1.e > tw.s1.e + 1e-9 || (Math.abs(s1.e - tw.s1.e) < 1e-9 && strict < tw.strict)) tw = { c: c, s1: s1, s0: s0, strict: strict };
+          });
+        }
+        if (tw) {
+          log(bb, 'PENYESUAIAN', head + 'Tidak ada anomali atau pola tunggal. Diuji ' + COMBOS.length + ' variasi parameter pada ±12 hari terakhir: ' +
+            comboText(tw.c) + ' memberi ekspektansi ' + fmtE(tw.s1.e) + ' (n=' + tw.s1.n + ') dibanding ' + fmtE(cur.e) + ' (n=' + cur.n + ') dengan pengaturan sekarang, dan tidak memburuk di ±12 hari sebelumnya.',
+            'Dipakai mulai sekarang: ' + comboText(tw.c) + '. Aturan utama Anda tetap berlaku.');
+          pol = tw.c;
+          return;
+        }
+
+        // 4) masih wajar
+        var pw = cl.length >= 10 ? cl.filter(function (r) { return r.result === 1; }).length / cl.length : 1 / (1 + p.rr);
+        var pr = binomTail(last6.length, nL, 1 - pw);
+        log(bb, 'WAJAR', head + 'Tidak ditemukan anomali, pola berulang, atau penyesuaian yang terbukti lebih baik. Dengan tingkat menang ' +
+          Math.round(pw * 100) + '%, kalah ' + nL + ' dari ' + last6.length + ' masih bisa terjadi secara kebetulan (peluang ' + Math.round(pr * 100) + '%).',
+          'Tidak ada perubahan.');
+      }
+
+      function review(bb) {
+        var W = 1200, sb1 = comboStats(BASE, bb - W, bb + 1, bb), sc1 = comboStats(pol, bb - W, bb + 1, bb);
+        if (sb1.n >= 8 && (sc1.n < 5 || sb1.e >= sc1.e - 0.05)) {
+          log(bb, 'NORMAL', 'Peninjauan berkala: pengaturan dasar sekarang sama baiknya (' + fmtE(sb1.e) + ', n=' + sb1.n + ') dengan penyesuaian (' +
+            fmtE(sc1.e) + ', n=' + sc1.n + ').', 'Kembali ke pengaturan dasar.');
+          pol = BASE;
+        }
+      }
+
+      for (var bb = start; bb <= lc; bb++) {
+        // hasil sinyal yang selesai sampai candle ini
+        var newLoss = false;
+        for (var pi = pending.length - 1; pi >= 0; pi--) {
+          if (pending[pi].closeBar <= bb) {
+            if (pending[pi].result === -1) newLoss = true;
+            known.push(pending[pi]); pending.splice(pi, 1);
+          }
+        }
+        if (pauseCalm && bb > pauseUntil && atrAvg[bb] > 0 && atr[bb] / atrAvg[bb] <= 1.4) {
+          pauseCalm = false;
+          log(bb, 'NORMAL', 'Volatilitas sudah kembali ' + (atr[bb] / atrAvg[bb]).toFixed(1) + '× normal.', 'Jeda selesai, sinyal kembali dimunculkan.');
+        }
+        if (newLoss && bb - lastEval >= 16 && triggered()) { evaluate(bb); lastEval = bb; }
+        else if (!sameCombo(pol, BASE) && bb - lastEval >= 192 && bb - lastReview >= 192) { review(bb); lastReview = bb; }
+
+        // sinyal jalur dasar di candle ini (jika ada) disaring dengan kebijakan saat ini
+        while (bi < baseSigs.length && baseSigs[bi].bar < bb) bi++;
+        if (bi >= baseSigs.length || baseSigs[bi].bar !== bb) continue;
+        var cs = baseSigs[bi];
+        if (bb <= pauseUntil || pauseCalm) { rej.jeda++; continue; }
+        var blocked = false;
+        for (var q = 0; q < blocks.length; q++) {
+          if (blocks[q].until >= bb && catKey(cs, blocks[q].dim) === blocks[q].key) { blocked = true; break; }
+        }
+        if (blocked) { rej.pola++; continue; }
+        if (!comboPass(cs, pol) || !cs.v[pol.sl].valid) { rej.aturan++; continue; }
+        var v = simulateV(cs, pol.sl);
+        var a = Object.assign({}, cs, { sl: v.sl, risk: v.risk, tp1: v.tp1, tp: v.tp, roomR: v.roomR, result: v.result, hit1R: v.hit1R,
+          closeBar: v.closeBar, slBuf: v.buf, policy: comboText(pol), adaptive: true });
+        sigs.push(a); pending.push(a);
+      }
+
+      var st = newStat(), base = newStat();
+      sigs.forEach(function (x) { addStat(st, x); });
+      res.signals.forEach(function (x) { addStat(base, x); });
+      var lastA = sigs.length ? sigs[sigs.length - 1] : null;
+      var activeBlocks = blocks.filter(function (bl) { return bl.until >= lc; }).map(function (bl) {
+        return { text: catText(bl.dim, bl.key), until: t[bl.until] ? t[bl.until] : (t[lc] + (bl.until - lc) * TF_SEC[0]) };
+      });
+      return {
+        enabled: true, signals: sigs, last: lastA, lastIsNew: !!lastA && lastA.bar === lc, stats: st, base: base,
+        journal: journal, policy: pol, policyText: comboText(pol), isBase: sameCombo(pol, BASE),
+        paused: lc <= pauseUntil || pauseCalm, blocks: activeBlocks, rej: rej
+      };
     }
 
     // ---------------- kondisi saat ini

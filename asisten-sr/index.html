@@ -123,6 +123,29 @@ canvas{width:100%;display:block;border-radius:12px;background:var(--panel);touch
 </section>
 
 <style>
+.adstate{font-size:17px;font-weight:600;margin:0 0 6px}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.cmp div{background:var(--panel);border-radius:10px;padding:12px}
+.cmp b{display:block;font-size:13px;color:var(--muted);font-weight:400}
+.cmp span{font-size:22px;font-weight:600}
+.jr{border-top:1px solid var(--rule);padding:10px 0}
+.jr .bd{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;margin-right:8px;color:#fff;background:var(--slate)}
+.jr .bd.ANOMALI,.jr .bd.POLA{background:var(--red)}
+.jr .bd.NORMAL{background:var(--green)}
+.jr .bd.WAJAR{background:var(--muted)}
+.jr p{margin:6px 0 0;font-size:15px}
+.jr .act{font-weight:600}
+</style>
+<section>
+  <h2>Evaluasi otomatis</h2>
+  <p class="adstate" id="adState">–</p>
+  <p class="small" style="margin:0">Saat terjadi SL beruntun, sistem memeriksa sendiri: apakah ini anomali pasar, pola yang berulang, atau perlu penyesuaian kecil. Mode ini hanya boleh menyaring sinyal atau memperlebar SL, tidak pernah melonggarkan aturan utama Anda.</p>
+  <div class="cmp num" id="adCmp"></div>
+  <p class="small" id="adNote"></p>
+  <div id="adJournal"></div>
+</section>
+
+<style>
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:15px}
 th,td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--rule);white-space:nowrap}
@@ -173,7 +196,8 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
       <label class="check wide"><input id="fSess" type="checkbox" checked> Pakai filter jam trading</label>
       <label class="check wide"><input id="fNews" type="checkbox" checked> Hindari berita USD berdampak tinggi (otomatis bila tersedia)</label>
       <label class="wide">Jam berita penting hari ini, UTC (opsional, mis. 13:30,15:00)<input id="fNewsMan" type="text" placeholder="13:30,15:00"></label>
-      <label>Candle historis untuk statistik<select id="fHist"><option>1500</option><option>2000</option><option selected>3000</option><option>4000</option></select></label>
+      <label>Candle historis untuk statistik<select id="fHist"><option>1500</option><option>2000</option><option selected>3000</option><option>4000</option><option value="4400">4400 (maks)</option></select></label>
+      <label class="check wide"><input id="fAdapt" type="checkbox" checked> Evaluasi otomatis saat SL beruntun (mode adaptif)</label>
       <label class="check"><input id="fOnlyStrong" type="checkbox"> Peringatkan hanya sinyal KUAT</label>
       <label class="check"><input id="fVib" type="checkbox" checked> Getar saat ada sinyal</label>
       <label class="check"><input id="fWake" type="checkbox"> Layar tetap menyala selama halaman terbuka</label>
@@ -186,7 +210,7 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
   <p>Data: Twelve Data XAU/USD (harga emas spot, bukan harga persis Exness; isi "Selisih harga ke Exness" agar SL/TP sesuai). Statistik dihitung maju candle demi candle tanpa melihat masa depan, dan bukan jaminan hasil. Halaman hanya memperbarui diri selama terbuka di layar.</p>
 </footer>
 </main>
-<script src="engine.js"></script>
-<script src="app.js"></script>
+<script src="engine.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
