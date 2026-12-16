@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Setting Nomor WO</title>
+<link rel="stylesheet" href="base.css">
+<style>
+:root{--bg:#e9ebef;--paper:#fff;--ink:#111;--mute:#5b6270;--line:#c9cdd4;--head:#1f3a73;--grey:#f1f3f6;--inp:#fff;--hl:#fff8c6;--chg:rgba(46,160,67,.16);--ok:#1a7f4b;--bad:#b3261e;--warn:#a35a00;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#15171b;--paper:#1e2127;--ink:#e8e8e8;--mute:#9aa0aa;--line:#3a3f48;--head:#2c4f94;--grey:#262a31;--inp:#1e2127;--hl:#4a4520;--chg:rgba(46,160,67,.28);--warn:#e0a040}}
+.top{max-width:1040px;margin:0 auto 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button.dg{background:var(--bad);border-color:var(--bad);color:#fff}
+.paper{max-width:1040px;margin:0 auto;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:16px}
+h1{margin:0;font-size:20px}
+.lead{margin:4px 0 14px;color:var(--mute);font-size:13px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:6px 13px;display:inline-flex;align-items:center;gap:7px}
+.tabs button:hover{border-color:var(--head)}
+.tabs button.on{background:var(--head);border-color:var(--head);color:#fff}
+.tabs .ct{font-size:11px;font-weight:700;min-width:20px;padding:0 6px;border-radius:999px;background:var(--grey);color:var(--ink);text-align:center}
+.tabs button.on .ct{background:rgba(255,255,255,.25);color:#fff}
+.tabs button.chg::after{content:"";width:7px;height:7px;border-radius:50%;background:#2ea043}
+section{margin-bottom:18px}
+h2{margin:0;font-size:15px}
+.fmt{padding:12px 14px;border:1px solid var(--line);border-radius:6px;background:var(--grey)}
+.fmt h2{margin-bottom:10px}
+.fgrid{display:grid;grid-template-columns:2fr 1fr 1.3fr;gap:10px}
+.fgrid label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute)}
+.fgrid input,.fgrid select{height:36px;padding:0 9px;border:1px solid var(--line);border-radius:4px;background:var(--inp);color:var(--ink);font:inherit;font-size:14px}
+#fPola{font-family:Consolas,Menlo,monospace;letter-spacing:.02em}
+.fgrid input:focus,.fgrid select:focus,td input:focus{outline:2px solid #4da3ff;outline-offset:-1px}
+.fgrid :disabled{opacity:1;color:var(--ink);background:transparent;border-style:dashed}
+.tok{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--mute)}
+.tok button{padding:2px 8px;font:12px Consolas,Menlo,monospace;background:var(--paper);color:var(--head);border:1px solid var(--line);border-radius:999px}
+.tok button:hover{border-color:var(--head)}
+.prev{margin-top:10px;font-size:13px}
+.prev b{font:700 15px Consolas,Menlo,monospace;color:var(--head);margin-left:4px}
+.prev small{color:var(--mute);margin-left:6px}
+.fmsg{margin:6px 0 0;font-size:12.5px;line-height:1.5}
+.fmsg .e{color:var(--bad)}.fmsg .w{color:var(--warn)}
+.h2r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.h2r h2{margin-right:auto}
+.h2r h2 small{font-weight:400;color:var(--mute);font-size:13px}
+.h2r input{height:32px;padding:0 9px;border:1px solid var(--line);border-radius:4px;background:var(--inp);color:var(--ink);font:inherit;font-size:13px;width:220px}
+.kerr{margin-bottom:10px;padding:9px 12px;border:1px solid var(--bad);background:rgba(179,38,30,.1);border-radius:6px;font-size:13px;color:var(--bad)}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th{text-align:left}
+td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th.no,td.no{width:40px;text-align:right}td.no{color:var(--mute)}
+td.kd{width:130px;font:700 13px Consolas,Menlo,monospace}
+td.ex{width:190px;font:13px Consolas,Menlo,monospace;color:var(--mute);white-space:nowrap}
+td.act{width:40px;text-align:right}
+td input{width:100%;height:30px;padding:0 8px;border:1px solid var(--line);border-radius:4px;background:var(--inp);color:var(--ink);font:inherit;font-size:13px}
+td.kd input{font:700 13px Consolas,Menlo,monospace;text-transform:uppercase}
+tbody tr.alt{background:var(--grey)}
+tbody tr.chg td{background:var(--chg)}
+tbody tr.bad td.kd input,tbody tr.bad td.kd{color:var(--bad);border-color:var(--bad)}
+.hlp{font-size:12px;color:var(--mute);line-height:1.5;margin:8px 0 0}
+dialog{width:min(640px,94vw);padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)}
+dialog input[type=text],dialog input[type=password]{width:100%;height:36px;padding:0 9px;margin-top:3px;border:1px solid var(--line);border-radius:4px;background:var(--inp);color:var(--ink);font:inherit;font-size:14px}
+dialog textarea{width:100%;padding:8px;border:1px solid var(--line);border-radius:4px;background:var(--inp);color:var(--ink);font:13px Consolas,Menlo,monospace}
+.ghx{font-size:12px;color:var(--mute);line-height:1.5;margin:0 0 10px}
+@media(max-width:700px){.fgrid{grid-template-columns:1fr 1fr}.fgrid .pola{grid-column:1/-1}.h2r input{width:100%;order:3}}
+</style>
+</head>
+<body>
+<p id="ld" style="text-align:center;padding:30px">Memuat...</p>
+<div id="app" hidden>
+ <div class="top"><span id="who"></span><button class="g" id="bGh" hidden>&#9881; GitHub</button><button class="g" id="bHome">&larr; Beranda</button><button class="g" id="bWO">Work Order</button><button class="g" id="bOut">Keluar</button></div>
+ <div class="paper">
+  <h1>Setting Nomor WO</h1>
+  <p class="lead">Tiap Department punya format nomor dan daftar kode pekerjaan sendiri. Kode adalah huruf singkat yang masuk ke No WO.</p>
+  <div class="tabs" id="tabs" role="tablist" aria-label="Department"></div>
+  <div class="pend" id="pend" hidden><span id="pendTxt"></span><button id="bPush">Simpan ke GitHub</button><button class="g" id="bDiscard">Batalkan</button></div>
+  <section class="fmt" aria-labelledby="hFmt">
+   <h2 id="hFmt">Format Nomor WO</h2>
+   <div class="fgrid">
+    <label class="pola">Pola nomor<input id="fPola" type="text" autocomplete="off" spellcheck="false" placeholder="contoh: GPA_{KODE}_{NO}"></label>
+    <label>Panjang nomor urut<select id="fDigit"></select></label>
+    <label>Nomor urut mulai lagi dari 1<select id="fReset"></select></label>
+   </div>
+   <div class="tok" id="tok"></div>
+   <div class="prev">Contoh No WO:<b id="fPrev">-</b><small id="fPrev2"></small></div>
+   <div class="fmsg" id="fMsg"></div>
+  </section>
+  <section aria-labelledby="hKode">
+   <div class="h2r"><h2 id="hKode">Kode <small id="kCt"></small></h2><input id="q" type="search" placeholder="Cari kode / keterangan..." autocomplete="off"><button class="g" id="bPaste" hidden>Tempel Daftar</button><button id="bAdd" hidden>+ Tambah Kode</button></div>
+   <div class="kerr" id="kErr" hidden></div>
+   <div class="scroll"><table>
+    <thead><tr><th class="no">No</th><th>Kode</th><th>Keterangan</th><th>Contoh No WO</th><th id="thAct" hidden></th></tr></thead>
+    <tbody id="tb"></tbody>
+   </table></div>
+   <p id="msg"></p>
+   <p class="hlp" id="kHlp"></p>
+  </section>
+ </div>
+</div>
+
+<dialog id="dlgPaste">
+ <h2>Tempel Daftar Kode</h2>
+ <p class="ghx">Satu kode per baris. Bisa ditulis <b>Keterangan = KODE</b> (mis. <code>PC Pre = PPRE</code>), atau dari Excel: kolom Kode lalu Keterangan. Kode yang sudah ada diperbarui keterangannya, yang baru ditambahkan di bawah.</p>
+ <textarea id="pTxt" rows="10" spellcheck="false"></textarea>
+ <p class="derr" id="pErr"></p>
+ <div class="dbtn"><span style="flex:1"></span><button type="button" class="g" id="pCancel">Batal</button><button type="button" id="pOk">Tambahkan</button></div>
+</dialog>
+
+<dialog id="dlgGh">
+ <h2>Pengaturan GitHub</h2>
+ <p class="ghx">Setting Nomor WO disimpan sebagai <b>commit</b> ke file JSON di GitHub (token yang sama dengan halaman Master). Token butuh akses <b>Contents: Read and write</b> hanya untuk repo ini dan disimpan di browser ini saja.</p>
+ <label>Repo (pemilik/nama)<input id="ghRepo" type="text" autocomplete="off" placeholder="siahaans/siahaans.github.io"></label>
+ <label>Branch (kosongkan = branch utama)<input id="ghBranch" type="text" autocomplete="off"></label>
+ <label>Path file<input id="ghPath" type="text" autocomplete="off" placeholder="nomor-wo.json"></label>
+ <label>Token<input id="ghToken" type="password" autocomplete="off" placeholder="github_pat_..."></label>
+ <p class="derr" id="ghMsg"></p>
+ <div class="dbtn"><button type="button" class="g" id="ghTest">Uji Koneksi</button><button type="button" class="dg" id="ghClear">Hapus Token</button><span style="flex:1"></span><button type="button" class="g" id="ghClose">Tutup</button><button type="button" id="ghSave">Simpan</button></div>
+</dialog>
+
+<div id="toast" hidden></div>
+<script type="module">
+import {auth,signOut,onAuthStateChanged,connect} from "./firebase.js?v=20";
+import {ls} from "./util.js";
+import {createGithub} from "./github.js";
+import {DEPTS} from "./operation.js";
+import {TOKENS,RESETS,normCfg,parseNomorWO,serializeNomorWO,fmtNomor,formatIssues,loadNomorWOText,setPendingNomorWO} from "./nomor-wo.js?v=1";
+
+const $=id=>document.getElementById(id);
+const short=d=>d.replace(/^Agri - /,''),today=new Date().toLocaleDateString('sv-SE');
+const cfgSig=c=>JSON.stringify(normCfg(c));
+let base=null,work=null,dept=ls('nwDept')||'Agri - Upkeep & Manuring',isAdmin=false,email='',timer;
+
+function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{e.hidden=true},3800)}
+async function getRole(u){try{const {snap}=await connect(u.uid);return snap.exists()?(snap.data().role||''):''}catch(e){return ''}}
+
+onAuthStateChanged(auth,async u=>{
+ if(!u){location.replace('index.html');return}
+ email=u.email||'';$('who').textContent=email;
+ try{
+  const [role,text]=await Promise.all([getRole(u),loadNomorWOText()]);
+  isAdmin=role==='admin';setBase(text);
+  $('bGh').hidden=$('bAdd').hidden=$('bPaste').hidden=$('thAct').hidden=!isAdmin;
+  ['fPola','fDigit','fReset'].forEach(i=>{$(i).disabled=!isAdmin});$('tok').hidden=!isAdmin;
+  $('ld').hidden=true;$('app').hidden=false;
+  draw();
+ }catch(e){$('ld').textContent='Gagal memuat nomor-wo.json: '+e.message+'.'}
+});
+
+/* ---------- data: base = isi file, work = salinan yang sedang diubah ---------- */
+const depts=()=>[...new Set(DEPTS.concat(Object.keys(work.dept)))];
+function setBase(text){
+ base=parseNomorWO(text);work=parseNomorWO(serializeNomorWO(base));
+ Object.values(work.dept).forEach(c=>c.kode.forEach(k=>{k._o=k.kode+'\u0000'+k.ket}));
+ if(!depts().includes(dept))dept='Agri - Upkeep & Manuring';
+}
+const cur=()=>work.dept[dept]||(work.dept[dept]=normCfg({}));
+const nKode=d=>((work.dept[d]||{}).kode||[]).filter(k=>k.kode||k.ket).length;   // baris kosong tidak dihitung
+const changed=()=>depts().filter(d=>cfgSig(work.dept[d])!==cfgSig(base.dept[d]));
+function kodeIssues(c){
+ const out=[],seen=new Map();
+ c.kode.forEach((k,i)=>{if(k.kode){const u=k.kode;if(!seen.has(u))seen.set(u,[]);seen.get(u).push(i+1)}});
+ const dup=[...seen].filter(([,v])=>v.length>1);
+ if(dup.length)out.push('Kode ganda: '+dup.map(([k,v])=>k+' (baris '+v.join(', ')+')').join('; ')+'.');
+ const nk=c.kode.map((k,i)=>!k.kode&&k.ket?i+1:0).filter(Boolean),nt=c.kode.map((k,i)=>k.kode&&!k.ket?i+1:0).filter(Boolean);   // baris yang kosong semua diabaikan (tidak ikut disimpan)
+ if(nk.length)out.push('Kode belum diisi di baris '+nk.join(', ')+'.');
+ if(nt.length)out.push('Keterangan belum diisi di baris '+nt.join(', ')+'.');
+ return{out,dup:new Set(dup.map(([k])=>k))};
+}
+function pend(){
+ const ch=changed();$('pend').hidden=!ch.length;
+ $('pendTxt').textContent='Perubahan belum disimpan ke GitHub: '+ch.map(short).join(', ')+'.';
+ document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('chg',ch.includes(b.dataset.d)));
+}
+addEventListener('beforeunload',e=>{if(work&&changed().length){e.preventDefault();e.returnValue=''}});
+
+/* ---------- tampilan ---------- */
+function draw(){drawTabs();drawFmt();drawKode();pend()}
+function drawTabs(){
+ const box=$('tabs');box.replaceChildren();
+ depts().forEach(d=>{
+  const b=document.createElement('button');b.type='button';b.dataset.d=d;b.className=d===dept?'on':'';b.setAttribute('role','tab');b.setAttribute('aria-selected',String(d===dept));
+  b.append(short(d));const c=document.createElement('span');c.className='ct';c.textContent=nKode(d);b.appendChild(c);
+  b.onclick=()=>{dept=d;ls('nwDept',d);$('q').value='';draw()};box.appendChild(b);
+ });
+}
+if(!$('fDigit').length){for(let i=1;i<=8;i++){const o=document.createElement('option');o.value=i;o.textContent=i+' digit ('+'1'.padStart(i,'0')+')';$('fDigit').appendChild(o)}
+ Object.keys(RESETS).forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=RESETS[k];$('fReset').appendChild(o)});
+ $('tok').append('Sisipkan:');TOKENS.forEach(([t,l])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.title=l;b.onclick=()=>insTok(t);$('tok').appendChild(b)})}
+function drawFmt(){const c=cur();$('fPola').value=c.format;$('fDigit').value=c.digit;$('fReset').value=c.reset;fmtInfo()}
+function fmtInfo(){
+ const c=cur(),k=(c.kode.find(x=>x.kode)||{}).kode||'KODE',iss=c.format?formatIssues(c):[],w=[];
+ $('fPrev').textContent=c.format&&!iss.length?fmtNomor(c,k,1,today):'-';
+ $('fPrev2').textContent=c.format&&!iss.length?'lalu '+fmtNomor(c,k,2,today)+', '+fmtNomor(c,k,3,today)+', ...':c.format?'':'Belum diatur untuk department ini.';
+ if(c.format&&!iss.length){
+  if(!/\{KODE\}/i.test(c.format))w.push('Pola tanpa {KODE}: semua kode memakai satu urutan nomor yang sama.');
+  else w.push('Nomor urut dihitung terpisah untuk tiap kode.');
+  if(c.reset==='year'&&!/\{(TAHUN|THN)\}/i.test(c.format))w.push('Nomor mulai lagi tiap tahun, tapi pola tidak memuat {TAHUN}/{THN}: nomor tahun depan bisa sama dengan tahun ini.');
+  if(c.reset==='month'&&!(/\{BULAN\}/i.test(c.format)&&/\{(TAHUN|THN)\}/i.test(c.format)))w.push('Nomor mulai lagi tiap bulan, sebaiknya pola memuat {BULAN} dan {TAHUN}/{THN} supaya tidak ada nomor yang sama.');
+ }
+ const m=$('fMsg');m.replaceChildren();
+ iss.forEach(t=>{const d=document.createElement('div');d.className='e';d.textContent='⚠ '+t;m.appendChild(d)});
+ w.forEach(t=>{const d=document.createElement('div');d.className=/bisa sama|sebaiknya|tanpa/.test(t)?'w':'';d.textContent=t;m.appendChild(d)});
+ if(!c.format)m.replaceChildren();
+}
+const exOf=(c,k)=>c.format&&!formatIssues(c).length&&k?fmtNomor(c,k,1,today):'-';
+function drawKode(){
+ const c=cur(),terms=$('q').value.toLowerCase().split(/\s+/).filter(Boolean),fr=document.createDocumentFragment(),{dup}=kodeIssues(c);
+ let n=0;
+ c.kode.forEach((k,i)=>{
+  if(terms.length&&!terms.every(t=>(k.kode+' '+k.ket).toLowerCase().includes(t)))return;
+  const tr=document.createElement('tr');tr.className=rowCls(k,n++,dup);
+  const td=cls=>{const x=document.createElement('td');if(cls)x.className=cls;tr.appendChild(x);return x};
+  td('no').textContent=i+1;
+  const kd=td('kd'),kt=td('kt'),ex=td('ex');ex.textContent=exOf(c,k.kode);
+  if(isAdmin){
+   const a=document.createElement('input');a.value=k.kode;a.maxLength=12;a.setAttribute('aria-label','Kode baris '+(i+1));a.autocomplete='off';a.spellcheck=false;
+   const b=document.createElement('input');b.value=k.ket;b.setAttribute('aria-label','Keterangan baris '+(i+1));b.autocomplete='off';
+   a.oninput=()=>{const p=a.selectionStart,v=a.value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(v!==a.value){a.value=v;a.setSelectionRange(Math.min(p,v.length),Math.min(p,v.length))}k.kode=v;ex.textContent=exOf(c,v);live()};
+   b.oninput=()=>{k.ket=b.value.trim();live()};
+   kd.appendChild(a);kt.appendChild(b);
+   const x=document.createElement('button');x.type='button';x.className='g sm';x.textContent='×';x.title='Hapus kode '+(k.kode||'ini');x.setAttribute('aria-label','Hapus baris '+(i+1));
+   x.onclick=()=>{c.kode.splice(i,1);drawKode();drawTabs();fmtInfo();pend();toast('Kode dihapus (belum disimpan ke GitHub).')};td('act').appendChild(x);
+  }else{kd.textContent=k.kode;kt.textContent=k.ket}
+  fr.appendChild(tr);
+ });
+ $('tb').replaceChildren(fr);
+ $('kCt').textContent=nKode(dept)+' kode';
+ $('msg').textContent=!c.kode.length?'Belum ada kode untuk department ini.'+(isAdmin?' Klik "+ Tambah Kode" atau "Tempel Daftar".':''):!n?'Tidak ada yang cocok.':'';
+ $('kHlp').textContent=isAdmin?'Kode otomatis huruf besar (huruf dan angka saja) dan tidak boleh sama dalam satu department. Mengubah atau menghapus kode tidak mengubah No WO yang sudah ada.':'Hanya admin yang bisa mengubah setting ini.';
+ kErr();
+}
+const rowCls=(k,n,dup)=>[n%2?'alt':'',k._o!==k.kode+'\u0000'+k.ket?'chg':'',dup.has(k.kode)?'bad':''].filter(Boolean).join(' ');
+function kErr(){const {out}=kodeIssues(cur());$('kErr').hidden=!out.length;$('kErr').textContent=out.join(' ')}
+// saat mengetik: tandai baris berubah / ganda tanpa menggambar ulang tabel (fokus tetap)
+function live(){
+ const c=cur(),{dup}=kodeIssues(c),rows=$('tb').rows;let n=0;
+ [...rows].forEach(tr=>{const i=+tr.cells[0].textContent-1,k=c.kode[i];if(k)tr.className=rowCls(k,n++,dup)});
+ kErr();pend();fmtInfo();drawTabsCount();
+}
+const drawTabsCount=()=>document.querySelectorAll('#tabs button').forEach(b=>{b.querySelector('.ct').textContent=nKode(b.dataset.d)});
+$('q').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(drawKode,120)});
+
+/* ---------- format ---------- */
+function setFmt(){const c=cur();c.format=$('fPola').value.trim();c.digit=+$('fDigit').value;c.reset=$('fReset').value;fmtInfo();[...$('tb').rows].forEach(tr=>{const k=c.kode[+tr.cells[0].textContent-1];if(k)tr.querySelector('td.ex').textContent=exOf(c,k.kode)});pend()}
+$('fPola').oninput=$('fDigit').onchange=$('fReset').onchange=setFmt;
+function insTok(t){const i=$('fPola'),s=i.selectionStart??i.value.length,e=i.selectionEnd??s;i.value=i.value.slice(0,s)+t+i.value.slice(e);i.focus();i.setSelectionRange(s+t.length,s+t.length);setFmt()}
+
+/* ---------- tambah / tempel ---------- */
+$('bAdd').onclick=()=>{
+ const c=cur();if(c.kode.some(k=>!k.kode&&!k.ket)){toast('Isi dulu baris kosong yang ada.');}
+ else c.kode.push({kode:'',ket:''});
+ $('q').value='';drawKode();drawTabsCount();pend();
+ const r=$('tb').rows[$('tb').rows.length-1];if(r){r.scrollIntoView({block:'nearest'});r.querySelector('input').focus()}
+};
+$('bPaste').onclick=()=>{$('pTxt').value='';$('pErr').textContent='';$('dlgPaste').showModal();$('pTxt').focus()};
+$('pCancel').onclick=()=>$('dlgPaste').close();
+$('pOk').onclick=()=>{
+ const c=cur(),cl=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');let add=0,upd=0,bad=[];
+ $('pTxt').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).forEach(l=>{
+  let kode,ket;
+  if(l.includes('=')){const p=l.lastIndexOf('=');ket=l.slice(0,p).trim();kode=cl(l.slice(p+1))}
+  else{const p=l.split(/\t|;/);kode=cl(p[0]);ket=(p.slice(1).join(' ')||'').trim()}
+  if(!kode||!ket){bad.push(l);return}
+  const ex=c.kode.find(k=>k.kode===kode);
+  if(ex){if(ex.ket!==ket){ex.ket=ket;upd++}}else{c.kode=c.kode.filter(k=>k.kode||k.ket);c.kode.push({kode,ket});add++}
+ });
+ if(!add&&!upd){$('pErr').textContent=bad.length?'Tidak ada baris yang terbaca. Contoh: PC Pre = PPRE':'Semua kode sudah ada dengan keterangan yang sama.';return}
+ $('dlgPaste').close();$('q').value='';drawKode();drawTabsCount();fmtInfo();pend();
+ toast(add+' kode ditambahkan'+(upd?', '+upd+' diperbarui':'')+(bad.length?', '+bad.length+' baris dilewati':'')+'. Klik "Simpan ke GitHub" untuk menerapkannya.');
+};
+$('bDiscard').onclick=()=>{if(confirm('Batalkan semua perubahan yang belum disimpan?')){setBase(serializeNomorWO(base));draw()}};
+$('bHome').onclick=()=>{location.href='index.html'};
+$('bWO').onclick=()=>{location.href='work-order.html'};
+$('bOut').onclick=()=>signOut(auth);
+
+/* ---------- GitHub: simpan sebagai commit (hanya department yang berubah, digabung ke versi terbaru) ---------- */
+const {ghCfg,fileUrl,b64dec,b64enc,gh,ghErr,openGh}=createGithub({key:'ghCfgNomorWO',path:'nomor-wo.json',toast});
+$('bPush').onclick=async()=>{
+ const ch=changed();if(!ch.length){toast('Tidak ada perubahan.');return}
+ const probs=[];ch.forEach(d=>{const c=normCfg(work.dept[d]),f=c.format||c.kode.length?formatIssues(c):[],k=kodeIssues(work.dept[d]).out;if(f.length||k.length)probs.push(short(d)+': '+f.concat(k).join(' '))});
+ if(probs.length){alert('Perbaiki dulu sebelum menyimpan:\n\n'+probs.join('\n'));return}
+ if(!ls('ghToken')){openGh('Isi token GitHub dulu untuk bisa menyimpan.');return}
+ const c=ghCfg();
+ if(!confirm('Simpan Setting Nomor WO ('+ch.map(short).join(', ')+') ke GitHub?\n'+c.repo+' / '+c.path))return;
+ const btn=$('bPush');btn.disabled=true;btn.textContent='Menyimpan...';
+ try{
+  let newText=null,done=false;
+  for(let attempt=0;attempt<2&&!done;attempt++){
+   let f=null;try{f=await gh('GET',fileUrl(c)+(c.branch?'?ref='+encodeURIComponent(c.branch):''))}catch(e){if(e.status!==404)throw e}
+   const remoteText=f?b64dec(f.content):'',rem=parseNomorWO(remoteText);
+   ch.forEach(d=>{rem.dept[d]=normCfg(work.dept[d])});
+   newText=serializeNomorWO(rem);
+   if(newText===remoteText){done=true;break}
+   try{await gh('PUT',fileUrl(c),Object.assign({message:'Update Setting Nomor WO via web: '+ch.map(short).join(', ')+(email?' ('+email+')':''),content:b64enc(newText)},f?{sha:f.sha}:{},c.branch?{branch:c.branch}:{}));done=true}
+   catch(e){if(!((e.status===409||e.status===422)&&attempt===0))throw e}
+  }
+  if(!done)throw Object.assign(new Error('Konflik versi file di GitHub.'),{status:409});
+  setPendingNomorWO(newText);setBase(newText);draw();
+  toast('Tersimpan ke GitHub. Perubahan tampil untuk semua pengguna dalam 1-2 menit.');
+ }catch(e){
+  if(e.status===0||e.status===401)openGh(ghErr(e));else alert('Gagal menyimpan ke GitHub:\n'+ghErr(e)+'\n\nPerubahan Anda masih tertampung di halaman ini.');
+ }finally{btn.disabled=false;btn.textContent='Simpan ke GitHub'}
+};
+</script>
+</body>
+</html>
