@@ -1,0 +1,39 @@
+{
+ "v": 1,
+ "dept": {
+  "Agri - Upkeep & Manuring": {
+   "format": "GPA_{KODE}_{NO}",
+   "digit": 4,
+   "reset": "none",
+   "kode": [
+    {"kode": "PBSL", "ket": "Basal"},
+    {"kode": "PTOP", "ket": "Top Dressing"},
+    {"kode": "RSGD", "ket": "Single Dressing"},
+    {"kode": "PFEB", "ket": "PC Fertilizer Booster"},
+    {"kode": "RFEB", "ket": "RC Fertilizer Booster"},
+    {"kode": "PPRE", "ket": "PC Pre"},
+    {"kode": "PFPS", "ket": "PC Post"},
+    {"kode": "PSPS", "ket": "PC Post 2"},
+    {"kode": "PINS", "ket": "PC Insect"},
+    {"kode": "RPRE", "ket": "RC Pre"},
+    {"kode": "RFPS", "ket": "RC Post"},
+    {"kode": "RSPS", "ket": "RC Post 2"},
+    {"kode": "RINS", "ket": "RC Insect"},
+    {"kode": "PMWD", "ket": "PC Manual Weeding"},
+    {"kode": "RMWD", "ket": "RC Manual Weeding"},
+    {"kode": "PRDN", "ket": "PC Rodenticida"},
+    {"kode": "RRDN", "ket": "RC Rodenticida"},
+    {"kode": "PRPR", "ket": "PC Rippener"},
+    {"kode": "RRPR", "ket": "RC Rippener"},
+    {"kode": "PKND", "ket": "PC Knockdown"},
+    {"kode": "RKND", "ket": "RC Knockdown"},
+    {"kode": "PCFC", "ket": "PC Final Cultivator"},
+    {"kode": "RCFC", "ket": "RC Final Cultivator"},
+    {"kode": "PSUP", "ket": "PC Support Operation"},
+    {"kode": "RSUP", "ket": "RC Support Operation"},
+    {"kode": "PIRG", "ket": "PC Irrigation"},
+    {"kode": "RIRG", "ket": "RC Irrigation"}
+   ]
+  }
+ }
+}
