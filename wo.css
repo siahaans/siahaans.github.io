@@ -560,3 +560,7 @@ button.nt[hidden]{display:none}
 #tInput{background:#1a7f4b;border-color:#1a7f4b;color:#fff;font-weight:700}#tInput:disabled,#tEdit:disabled{opacity:.5;cursor:not-allowed}
 #tHint{margin-right:auto;font-size:12px}
 @media print{.tsck{display:none!important}}
+
+/* No WO: kode pekerjaan tidak dikenal (Setting Nomor WO) */
+.kv input.nwbad{background:#fde8e8;color:#b3261e}
+@media print{.kv input.nwbad{background:none;color:inherit}}

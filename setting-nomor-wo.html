@@ -34,6 +34,7 @@ h2{margin:0;font-size:15px}
 .tok{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--mute)}
 .tok button{padding:2px 8px;font:12px Consolas,Menlo,monospace;background:var(--paper);color:var(--head);border:1px solid var(--line);border-radius:999px}
 .tok button:hover{border-color:var(--head)}
+.ptinfo{margin-top:6px;font-size:12px;color:var(--mute)}
 .prev{margin-top:10px;font-size:13px}
 .prev b{font:700 15px Consolas,Menlo,monospace;color:var(--head);margin-left:4px}
 .prev small{color:var(--mute);margin-left:6px}
@@ -81,6 +82,7 @@ dialog textarea{width:100%;padding:8px;border:1px solid var(--line);border-radiu
     <label>Nomor urut mulai lagi dari 1<select id="fReset"></select></label>
    </div>
    <div class="tok" id="tok"></div>
+   <div class="ptinfo" id="ptInfo"></div>
    <div class="prev">Contoh No WO:<b id="fPrev">-</b><small id="fPrev2"></small></div>
    <div class="fmsg" id="fMsg"></div>
   </section>
@@ -122,11 +124,12 @@ import {auth,signOut,onAuthStateChanged,connect} from "./firebase.js?v=20";
 import {ls} from "./util.js";
 import {createGithub} from "./github.js";
 import {DEPTS} from "./operation.js";
-import {TOKENS,RESETS,normCfg,parseNomorWO,serializeNomorWO,fmtNomor,formatIssues,loadNomorWOText,setPendingNomorWO} from "./nomor-wo.js?v=1";
+import {TOKENS,RESETS,normCfg,parseNomorWO,serializeNomorWO,fmtNomor,formatIssues,loadNomorWOText,setPendingNomorWO} from "./nomor-wo.js?v=2";
 
 const $=id=>document.getElementById(id);
 const short=d=>d.replace(/^Agri - /,''),today=new Date().toLocaleDateString('sv-SE');
 const cfgSig=c=>JSON.stringify(normCfg(c));
+const pt0=()=>Object.values(work.pt||{})[0]||'GPA';   // contoh memakai kode PT pertama
 let base=null,work=null,dept=ls('nwDept')||'Agri - Upkeep & Manuring',isAdmin=false,email='',timer;
 
 function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{e.hidden=true},3800)}
@@ -185,14 +188,14 @@ function drawTabs(){
 if(!$('fDigit').length){for(let i=1;i<=8;i++){const o=document.createElement('option');o.value=i;o.textContent=i+' digit ('+'1'.padStart(i,'0')+')';$('fDigit').appendChild(o)}
  Object.keys(RESETS).forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=RESETS[k];$('fReset').appendChild(o)});
  $('tok').append('Sisipkan:');TOKENS.forEach(([t,l])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.title=l;b.onclick=()=>insTok(t);$('tok').appendChild(b)})}
-function drawFmt(){const c=cur();$('fPola').value=c.format;$('fDigit').value=c.digit;$('fReset').value=c.reset;fmtInfo()}
+function drawFmt(){const c=cur();$('ptInfo').textContent='{PT} mengikuti isian PT di WO: '+Object.entries(work.pt||{}).map(([n,k])=>k+' = '+n).join(' \u00b7 ')+'.';$('fPola').value=c.format;$('fDigit').value=c.digit;$('fReset').value=c.reset;fmtInfo()}
 function fmtInfo(){
  const c=cur(),k=(c.kode.find(x=>x.kode)||{}).kode||'KODE',iss=c.format?formatIssues(c):[],w=[];
- $('fPrev').textContent=c.format&&!iss.length?fmtNomor(c,k,1,today):'-';
- $('fPrev2').textContent=c.format&&!iss.length?'lalu '+fmtNomor(c,k,2,today)+', '+fmtNomor(c,k,3,today)+', ...':c.format?'':'Belum diatur untuk department ini.';
+ $('fPrev').textContent=c.format&&!iss.length?fmtNomor(c,k,1,today,pt0()):'-';
+ $('fPrev2').textContent=c.format&&!iss.length?'lalu '+fmtNomor(c,k,2,today,pt0())+', '+fmtNomor(c,k,3,today,pt0())+', ...':c.format?'':'Belum diatur untuk department ini.';
  if(c.format&&!iss.length){
   if(!/\{KODE\}/i.test(c.format))w.push('Pola tanpa {KODE}: semua kode memakai satu urutan nomor yang sama.');
-  else w.push('Nomor urut dihitung terpisah untuk tiap kode.');
+  else w.push('Nomor urut dihitung terpisah untuk tiap kode'+(/\{PT\}/i.test(c.format)?' dan tiap PT':'')+'.');
   if(c.reset==='year'&&!/\{(TAHUN|THN)\}/i.test(c.format))w.push('Nomor mulai lagi tiap tahun, tapi pola tidak memuat {TAHUN}/{THN}: nomor tahun depan bisa sama dengan tahun ini.');
   if(c.reset==='month'&&!(/\{BULAN\}/i.test(c.format)&&/\{(TAHUN|THN)\}/i.test(c.format)))w.push('Nomor mulai lagi tiap bulan, sebaiknya pola memuat {BULAN} dan {TAHUN}/{THN} supaya tidak ada nomor yang sama.');
  }
@@ -201,7 +204,7 @@ function fmtInfo(){
  w.forEach(t=>{const d=document.createElement('div');d.className=/bisa sama|sebaiknya|tanpa/.test(t)?'w':'';d.textContent=t;m.appendChild(d)});
  if(!c.format)m.replaceChildren();
 }
-const exOf=(c,k)=>c.format&&!formatIssues(c).length&&k?fmtNomor(c,k,1,today):'-';
+const exOf=(c,k)=>c.format&&!formatIssues(c).length&&k?fmtNomor(c,k,1,today,pt0()):'-';
 function drawKode(){
  const c=cur(),terms=$('q').value.toLowerCase().split(/\s+/).filter(Boolean),fr=document.createDocumentFragment(),{dup}=kodeIssues(c);
  let n=0;

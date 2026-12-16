@@ -8,7 +8,7 @@ import {loadUnits,unitsOf,getUnit} from "./unit.js";
 
 const $=id=>document.getElementById(id);
 let db;
-const mods={},MV={timesheet:2,sandbox:7,compile:1,laporan:3,'export-excel':24,summary:22,costing:22,audit:22};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
+const mods={},MV={'nomor-wo':2,timesheet:2,sandbox:7,compile:1,laporan:3,'export-excel':24,summary:22,costing:22,audit:22};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
 let me=null,cur={id:null,status:'open',mode:'plan'},master=null,ops=null,padFail=false,opsFail=false,luasRO=true,sel=-1;
 const MAXR=100;
 const isR=(...r)=>r.includes(me.role)||me.role==='admin';
@@ -1746,6 +1746,7 @@ function ui(){
  $('bClose').hidden=!(cur.mode!=='view'&&cur.id);
  $('sepC').hidden=$('bClose').hidden;
  window.scrollTo(0,0);
+ nwMode();
 }
 /* ---------- draft otomatis: isian yang belum tersimpan diingat di perangkat ini saja (0 read/write Firestore) ----------
  * base  = isi form saat dibuka / terakhir tersimpan di server. Form dianggap "berubah" bila isinya beda dari base.
@@ -1815,10 +1816,66 @@ function useDraft(r){
  if(hash(base)!==r.bh&&!confirm('WO ini sudah berubah di server sejak draft dibuat ('+dTime(r)+').\nOK = pakai draft (perubahan di server tertimpa saat Simpan).\nBatal = jangan pakai draft.'))return false;
  apply(r.d);ui();dSess=true;toast('Draft dilanjutkan');return true;
 }
+/* ---------- No WO otomatis (Setting Nomor WO): WO baru + Department yang sudah diatur -> cukup ketik kode pekerjaan.
+ * No WO = pola department, mis. {PT}_{KODE}_{NO}: kode PT mengikuti isian PT, nomor = terbesar yang sudah ada untuk PT + kode itu + 1
+ * (dihitung dari Daftar WO di perangkat, dicek ulang ke server saat Simpan). WO yang sudah tersimpan tidak diubah nomornya. */
+const noEl=S()[0],ptEl=S()[1],deptEl=S()[2];let nwSet=null,nwAuto='',dlK=null;
+const nwLoad=()=>nwSet||(nwSet=mod('nomor-wo').then(async m=>({m,d:await m.loadNomorWO()})).catch(e=>{nwSet=null;throw e}));
+async function nwCtx(){
+ if(!cur||cur.id||cur.mode==='view')return null;
+ let N;try{N=await nwLoad()}catch(e){return null}
+ const c=N.d.dept[deptVal()];
+ return c&&c.format&&/\{KODE\}/i.test(c.format)&&c.kode.length&&!N.m.formatIssues(c).length?{...N,c}:null;
+}
+async function nwMode(){
+ const X=await nwCtx();
+ noEl.classList.remove('nwbad');
+ if(!X){if(noEl.getAttribute('list')){noEl.removeAttribute('list');noEl.placeholder=noEl.title='';if(noEl.dataset.kode&&cur&&!cur.id){noEl.value=nwAuto;delete noEl.dataset.kode}}return}
+ if(!dlK){dlK=document.createElement('datalist');dlK.id='dlKode';document.body.appendChild(dlK)}
+ dlK.replaceChildren(...X.c.kode.map(k=>{const o=document.createElement('option');o.value=k.kode;o.label=k.ket;return o}));
+ noEl.setAttribute('list','dlKode');noEl.placeholder='Ketik kode, mis. '+X.c.kode[0].kode;
+ noEl.title='Ketik kode pekerjaan lalu Enter. No WO dibuat otomatis: kode PT + kode + nomor berikutnya (lihat Setting Nomor WO).';
+ if(noEl.value===nwAuto)noEl.value='';
+ if(!noEl.dataset.kode&&noEl.value){const k=X.m.kodeOf(X.c,noEl.value,startEl.value);if(k)noEl.dataset.kode=k}
+ if(noEl.dataset.kode)await nwPut(X,noEl.dataset.kode,true);
+}
+async function nwPut(X,kode,quiet){
+ noEl.dataset.kode=kode;noEl.classList.remove('nwbad');
+ const pt=X.m.ptKode(X.d,ptEl.value);
+ if(/\{PT\}/i.test(X.c.format)&&!pt){noEl.value=kode;if(!quiet)toast(ptEl.value.trim()?'PT "'+ptEl.value.trim()+'" belum punya kode PT di Setting Nomor WO.':'Isi PT dulu: No WO memakai kode PT (mis. GPA).');return null}
+ if(!listOk)try{await syncList(SYNC_AGE)}catch(e){}
+ const r=X.m.nextNomor(X.c,{pt,kode,iso:startEl.value||todayStr(),existing:listDocs.map(d=>d.x.no||(d.x.s||[])[0]||'')});
+ noEl.value=r.no;
+ if(!quiet)toast('No WO: '+r.no+(r.last?' (terakhir: '+r.last+')':' (nomor pertama untuk kode ini)'));
+ return r;
+}
+async function nwType(){
+ const X=await nwCtx();if(!X)return;
+ const k=X.m.kodeOf(X.c,noEl.value,startEl.value);
+ if(k){await nwPut(X,k);return}
+ delete noEl.dataset.kode;
+ if(noEl.value.trim()){noEl.classList.add('nwbad');toast('Kode "'+noEl.value.trim()+'" tidak ada di Setting Nomor WO ('+deptVal().replace(/^Agri - /,'')+'). Pilih dari daftar kode.')}
+}
+noEl.addEventListener('change',nwType);
+noEl.addEventListener('input',e=>{if(noEl.getAttribute('list')&&(!e.inputType||e.inputType==='insertReplacementText'))nwType()});   // dipilih dari daftar kode
+noEl.addEventListener('focus',()=>{if(noEl.dataset.kode&&noEl.getAttribute('list'))noEl.select()});
+[ptEl,deptEl,startEl].forEach(el=>el.addEventListener('change',()=>{if(cur&&!cur.id)nwMode()}));
+// Simpan WO baru: daftar WO diperbarui dulu lalu nomor dihitung ulang (nomor itu bisa saja baru dipakai pengguna lain)
+async function nwFinal(){
+ const X=await nwCtx();if(!X)return true;
+ const k=noEl.dataset.kode||X.m.kodeOf(X.c,noEl.value,startEl.value);
+ if(!k){alert('No WO belum diisi: ketik kode pekerjaan (mis. '+X.c.kode[0].kode+') di kolom No, lalu Enter.');noEl.focus();return false}
+ if(/\{PT\}/i.test(X.c.format)&&!X.m.ptKode(X.d,ptEl.value)){alert('Isi PT dulu ('+Object.keys(X.d.pt).join(' / ')+'): No WO memakai kode PT.');ptEl.focus();return false}
+ try{await syncList()}catch(e){}
+ const was=noEl.value,r=await nwPut(X,k,true);
+ if(r&&was!==r.no)toast('No WO disesuaikan menjadi '+r.no+(r.last?' (terakhir: '+r.last+')':''));
+ return !!r;
+}
 function newBlank(){
  cur={id:null,status:'open',mode:'plan'};apply(null);
  const d=new Date(),p=n=>String(n).padStart(2,'0');
  S()[0].value='WO-'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes());
+ nwAuto=S()[0].value;delete S()[0].dataset.kode;
  if(!master)loadMaster();
  if(!ops)loadOpsMaster();
  if(!umaster)loadUnitMaster();
@@ -1872,8 +1929,9 @@ async function save(status){
 }
 $('bSave').onclick=async()=>{
  if(cur.mode!=='view'){const err=validate();if(err){alert(err);return}const w=warnAll();if(w&&!confirm(w))return}
+ if(!cur.id&&!(await nwFinal()))return;
  if(!cur.id&&!$('dOpen').value)$('dOpen').value=todayStr();   // Tanggal Open WO = hari WO pertama disimpan
- if(await save('open')){toast('WO tersimpan');listPut(lastSaved.id,{...(listDocs.find(d=>d.id===lastSaved.id)||{}).x,...lastSaved.x})}
+ if(await save('open')){toast('WO tersimpan');listPut(lastSaved.id,{...(listDocs.find(d=>d.id===lastSaved.id)||{}).x,...lastSaved.x});nwMode()}   // sudah tersimpan: No WO tetap, kolom No kembali biasa
 };
 $('bClose').onclick=async()=>{
  if(cur.mode!=='view'){const err=validate();if(err){alert(err);return}const w=warnAll();if(w&&!confirm(w))return}
