@@ -33,7 +33,9 @@
     {"kode": "PSUP", "ket": "PC Support Operation"},
     {"kode": "RSUP", "ket": "RC Support Operation"},
     {"kode": "PIRG", "ket": "PC Irrigation"},
-    {"kode": "RIRG", "ket": "RC Irrigation"}
+    {"kode": "RIRG", "ket": "RC Irrigation"},
+    {"kode": "PMDE", "ket": "PC Manual Drainage"},
+    {"kode": "RMDE", "ket": "RC Manual Drainage"}
    ]
   }
  }
