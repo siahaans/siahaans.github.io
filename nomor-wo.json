@@ -1,8 +1,9 @@
 {
  "v": 1,
+ "pt": {"Global Papua Abadi": "GPA", "Murni Nusantara Mandiri": "MNM"},
  "dept": {
   "Agri - Upkeep & Manuring": {
-   "format": "GPA_{KODE}_{NO}",
+   "format": "{PT}_{KODE}_{NO}",
    "digit": 4,
    "reset": "none",
    "kode": [
