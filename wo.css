@@ -564,3 +564,40 @@ button.nt[hidden]{display:none}
 /* No WO: kode pekerjaan tidak dikenal (Setting Nomor WO) */
 .kv input.nwbad{background:#fde8e8;color:#b3261e}
 @media print{.kv input.nwbad{background:none;color:inherit}}
+
+/* ===== Sandbox: tab + Cek BKM (bkm.js) ===== */
+.sb-tabs{display:flex;gap:4px;margin:0 0 12px;border-bottom:1px solid var(--line)}
+.sb-tabs button{padding:7px 14px;border:1px solid transparent;border-bottom:none;border-radius:8px 8px 0 0;background:none;color:var(--mute);font:inherit;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:-1px}
+.sb-tabs button:hover{color:var(--ink)}
+.sb-tabs button.on{background:var(--paper);border-color:var(--line);color:var(--head)}
+.bk-up{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 10px}
+.bk-file{position:relative;display:inline-flex;align-items:center;height:34px;padding:0 14px;border-radius:8px;background:var(--head);color:#fff;font-size:13px;font-weight:600;cursor:pointer}
+.bk-file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.bk-file:focus-within{outline:2px solid color-mix(in srgb,var(--head) 60%,transparent);outline-offset:2px}
+.bk-info{font-size:12.5px;color:var(--mute)}
+.bk-empty{font-size:13px;color:var(--mute)}
+.bk-err{color:#b3261e;font-size:13px}
+.bk-warn{margin:0 0 8px;padding:6px 10px;border-radius:6px;background:color-mix(in srgb,#d97706 12%,var(--paper));font-size:12px}
+.bk-sum{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
+.bk-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer}
+.bk-chip b{font-weight:700}.bk-chip small{color:var(--mute)}
+.bk-chip.ok .bk-ic,.bk-chip.ok b{color:#1a7f4b}
+.bk-chip.bad{border-color:color-mix(in srgb,#b3261e 45%,var(--line))}.bk-chip.bad .bk-ic,.bk-chip.bad b{color:#b3261e}
+.bk-chip.on{outline:2px solid var(--head);outline-offset:-1px}
+.bk-hint,.bk-cap{margin:2px 0 8px;font-size:11.5px;color:var(--mute)}
+.bk-flt{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;margin:0 0 6px}
+.bk-flt label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--mute)}
+.bk-flt label.q{flex:1;min-width:200px;max-width:340px}
+.bk-flt select,.bk-flt input{height:32px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--paper);color:var(--ink);font:inherit;font-size:13px}
+.bk-scroll{overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:6px}
+.bk-tab{border-collapse:collapse;width:100%;font-size:12px;table-layout:auto}
+.bk-tab th{position:sticky;top:0;z-index:1;background:var(--head);color:#fff;padding:6px 7px;text-align:left;font-size:11px;white-space:nowrap}
+.bk-tab td{padding:4px 7px;border-bottom:1px solid var(--line);vertical-align:top;background:var(--paper)}
+.bk-tab td.bn{color:var(--mute);text-align:right}.bk-tab td.bc{text-align:center}.bk-tab td.bnw{white-space:nowrap}
+.bk-tab td.bds{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bk-tab td.bna,.bk-tab .bna{color:var(--mute)}
+.bk-tab td.bbad{background:color-mix(in srgb,#b3261e 14%,var(--paper));color:#b3261e;font-weight:600}
+.bk-tab tr.bw td.bn{box-shadow:inset 3px 0 #b3261e}
+.bk-tab td.bwm{min-width:300px;color:#b3261e;font-size:11.5px;line-height:1.4}
+.bk-tab td.bwm .okm{color:#1a7f4b}
+.bk-tab td.bfx input{width:130px;height:26px;border:1px solid #d97706;border-radius:5px;padding:0 6px;background:color-mix(in srgb,#fff8c6 70%,var(--paper));color:var(--ink);font:inherit;font-size:12px}

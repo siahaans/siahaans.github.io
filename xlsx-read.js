@@ -1,5 +1,5 @@
 /* xlsx-read.js - pembaca .xlsx ringan tanpa pustaka luar (dipakai impor Master Paddock, Sandbox timesheet).
- * readSheet(arrayBuffer) -> array baris (array nilai sel) dari sheet PERTAMA; baris kosong dilewati,
+ * readSheet(arrayBuffer[, namaSheet]) -> array baris (array nilai sel) dari sheet PERTAMA (atau sheet bernama itu); baris kosong dilewati,
  * nomor baris Excel aslinya ada di properti .r tiap baris. Tanggal/jam tetap angka seri Excel.
  * .xlsx = zip berisi XML; dibuka dengan DecompressionStream('deflate-raw') bawaan browser. */
 
@@ -30,13 +30,16 @@ async function unzip(buf) {
 const xml = t => new DOMParser().parseFromString(t, 'application/xml');
 const colIdx = r => { let n = 0; for (const ch of r.replace(/\d+$/, '')) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
 
-export async function readSheet(buf) {
+export async function readSheet(buf, name) {
   if (typeof DecompressionStream === 'undefined') throw new Error('Browser ini belum bisa membuka .xlsx. Simpan sebagai CSV lalu impor ulang.');
   const get = await unzip(buf);
   let path = 'xl/worksheets/sheet1.xml';
   const wb = await get('xl/workbook.xml'), rels = await get('xl/_rels/workbook.xml.rels');
   if (wb && rels) {
-    const sh = xml(wb).getElementsByTagName('sheet')[0], id = sh && (sh.getAttribute('r:id') || sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'));
+    const all = [...xml(wb).getElementsByTagName('sheet')], want = String(name || '').trim().toLowerCase();
+    const sh = want ? all.find(s => String(s.getAttribute('name') || '').trim().toLowerCase() === want) : all[0];
+    if (want && !sh) throw new Error('Sheet "' + name + '" tidak ditemukan. Sheet yang ada: ' + all.map(s => s.getAttribute('name')).join(', ') + '.');
+    const id = sh && (sh.getAttribute('r:id') || sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'));
     const rel = [...xml(rels).getElementsByTagName('Relationship')].find(r => r.getAttribute('Id') === id);
     if (rel) { const tg = rel.getAttribute('Target'); path = tg.startsWith('/') ? tg.slice(1) : 'xl/' + tg.replace(/^\.\//, ''); }
   }
