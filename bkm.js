@@ -423,6 +423,7 @@ async function renderOlah(root, toast) {
   S.o.open = S.o.open || {};
   const tb0 = el('div', 'bk-tree-b', null, L);
   const ex = el('button', 'bk-un', 'Buka semua', tb0), cl = el('button', 'bk-un', 'Tutup semua', tb0); ex.type = cl.type = 'button';
+  const leg = el('div', 'bk-leg', 'Tingkat:', tb0); [['WO', '#1e3a8a'], ['Operasi', '#7c3aed'], ['Paddock', '#0f766e'], ['Orang', '#94a3b8']].forEach(([t, c]) => { el('span', null, t, leg).style.background = c; });
   const lw = el('div', 'bk-scroll', null, L), lt = el('table', 'bk-tab bk-ol'), lh = el('tr', null, null, el('thead', null, null, lt)), lb = el('tbody', null, null, lt);
   ['No WO / Deskripsi / Paddock / Orang', 'Orang', 'HK', 'Luas (Ha)', 'Unit · HM/KM · Output'].forEach(h => el('th', null, h, lh));
   const paths = [];
@@ -430,7 +431,7 @@ async function renderOlah(root, toast) {
     paths.push(path);
     const s = stats(n.xs, m), open = !!S.o.open[path], tr = el('tr', 'bgrp lv' + lv + (open ? ' on' : ''), null, lb); tr.tabIndex = 0;
     const c0 = el('td', 'blab', null, tr), lab = el('span', 'blv', null, c0);
-    el('span', 'bcar', open ? '\u25be' : '\u25b8', lab); el(lv === 1 ? 'b' : 'span', null, n.label, lab);
+    el('span', 'bcar', open ? '\u25be' : '\u25b8', lab); el('span', 'blb', ['WO', 'Operasi', 'Paddock'][lv - 1], lab); el(lv === 1 ? 'b' : 'span', null, n.label, lab);
     if (lv === 2) { c0.title = n.full; if (n.code && S.M.ops && !n.found) el('span', 'bwarn', ' (kode tidak ada di Master Operation)', lab); }
     if (s.warn) el('span', 'bwarn', ' \u26a0 ' + s.warn, lab);
     el('td', 'bc', String(s.names.size), tr); el('td', 'bc', fmtN(s.hk), tr);
@@ -443,7 +444,7 @@ async function renderOlah(root, toast) {
     else n.xs.forEach(x => {                                                        // orang
       const v = x.v, dr = el('tr', 'bdet' + (x.w.length ? ' bw' : ''), null, lb), noU = !txt(v.unit), out = nv(v.out);
       const c = el('td', 'blab', null, dr), lb4 = el('span', 'blv', null, c);
-      el('span', null, txt(v.nama) || '(tanpa nama)', lb4); el('small', null, ' baris ' + x.r + (txt(v.mandor) ? ' · ' + txt(v.mandor) : ''), lb4);
+      el('span', 'blb', 'Orang', lb4); el('span', null, txt(v.nama) || '(tanpa nama)', lb4); el('small', null, ' baris ' + x.r + (txt(v.mandor) ? ' · ' + txt(v.mandor) : ''), lb4);
       if (x.w.length) { el('span', 'bwarn', ' \u26a0', lb4); c.title = x.w.map(w => w.msg).join('\n'); }
       el('td', 'bc', '', dr); el('td', 'bc', isNaN(x.hk) ? txt(v.hk) || '-' : fmtN(x.hk), dr);
       el('td', 'bc', noU && out && key(v.uom) === 'ha' ? fmtN(out) : '', dr);
