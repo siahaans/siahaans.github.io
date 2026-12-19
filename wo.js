@@ -8,7 +8,7 @@ import {loadUnits,unitsOf,getUnit} from "./unit.js";
 
 const $=id=>document.getElementById(id);
 let db;
-const mods={},MV={bkm:2,'nomor-wo':2,timesheet:2,sandbox:7,compile:1,laporan:3,'export-excel':24,summary:22,costing:22,audit:22};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
+const mods={},MV={bkm:3,'nomor-wo':2,timesheet:2,sandbox:7,compile:1,laporan:3,'export-excel':24,summary:22,costing:22,audit:22};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
 let me=null,cur={id:null,status:'open',mode:'plan'},master=null,ops=null,padFail=false,opsFail=false,luasRO=true,sel=-1;
 const MAXR=100;
 const isR=(...r)=>r.includes(me.role)||me.role==='admin';
@@ -1532,7 +1532,7 @@ async function loadSbx(){
 function sbTab(t){
  ls('sbxTab',t);$('sbTabs').querySelectorAll('button').forEach(b=>{const on=b.dataset.t===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on))});
  $('sbBkm').hidden=t!=='bkm';$('sbTs').hidden=t!=='ts';
- if(t==='bkm')mod('bkm').then(m=>m.renderBkm($('sbBkm'),toast),e=>{$('sbBkm').textContent='Gagal memuat Cek BKM: '+e.message});
+ if(t==='bkm')mod('bkm').then(m=>m.renderBkm($('sbBkm'),toast,{list:async()=>{if(!listOk)try{await syncList(SYNC_AGE)}catch(e){}return listDocs.map(xlDoc)}}),e=>{$('sbBkm').textContent='Gagal memuat Cek BKM: '+e.message});
  else sbTsLoad();
 }
 $('sbTabs').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(b)sbTab(b.dataset.t)});
