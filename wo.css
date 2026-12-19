@@ -640,3 +640,11 @@ button.nt[hidden]{display:none}
 .bk-ol .bwarn{font-size:11px;font-weight:400;color:#b45309}
 .bk-ow td,.bk-ol td{font-size:11.5px}
 .bk-ol td.bds,.bk-ow td.bds{max-width:150px}.bk-ol td.bun,.bk-ow td.bun{min-width:150px}.bk-ol td.bun div+div{margin-top:2px}
+/* Olah kiri: pohon No WO > Deskripsi > Paddock > Orang */
+.bk-tree-b{display:flex;gap:10px;margin:6px 0 0}
+.bk-ol td.blab{min-width:230px}.bk-ol .blv{display:inline-block}
+.bk-ol .bcar{display:inline-block;width:14px;color:var(--mute)}
+.bk-ol tr.lv1 td{background:color-mix(in srgb,#2563eb 9%,var(--paper))}
+.bk-ol tr.lv2 .blv{padding-left:16px}.bk-ol tr.lv3 .blv{padding-left:32px}.bk-ol tr.bdet .blv{padding-left:50px}
+.bk-ol tr.lv2 td{font-weight:600}
+.bk-ol tr.bdet small{color:var(--mute)}
