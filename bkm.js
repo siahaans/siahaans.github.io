@@ -326,7 +326,8 @@ export function renderBkm(root, toast, ctx) {
 /* ======================= OLAH: kiri = ringkasan BKM per tanggal, kanan = WO pilihan (terpisah) =======================
  * Kiri: baris berkode K per tanggal, dikelompokkan No WO > Paddock (> Shift bila diisi): jumlah orang, HK,
  * luas = Output ber-UoM Ha dari baris tanpa unit, per unit (kode disamakan lewat Penyesuaian Unit): implement, HM/KM, Output per UoM.
- * Klik baris untuk melihat baris karyawannya. Kanan: pilih WO apa saja dari Daftar WO, tampil baris Operation-nya.
+ * Klik baris untuk melihat baris karyawannya. Kanan: pilih WO apa saja dari Daftar WO, tampil RENCANA baris Operation-nya
+ * (Open, HK rencana, unit rencana; realisasi tidak ditampilkan, baris di luar rencana disembunyikan).
  * Kedua sisi tidak saling terhubung. Tidak ada yang ditulis ke WO. */
 const UMAP = 'bkmUnitMap';
 const umap = () => { try { return JSON.parse(localStorage.getItem(UMAP) || '{}') || {}; } catch (e) { return {}; } };
@@ -444,27 +445,28 @@ async function renderOlah(root, toast) {
   rs.value = W ? W.id : ''; rs.onchange = () => { S.o.pick = rs.value; S.o.wd = ''; renderOlah(root, toast); };
   if (!W) { el('p', 'bk-sumline', docs.length ? 'Pilih WO untuk melihat baris Operation-nya. No WO yang ada di BKM bisa dilihat di sebelah kiri.' : 'Daftar WO tidak tersedia.', R); }
   else {
-    const rows = (W.rows || []).map((r, i) => ({ r, i, iso: r.date || W.start || '' })), wd = [...new Set(rows.map(x => x.iso))].sort();
+    const plan = r => txt(r.open) || txt(r.hk) || (r.units || []).some(u => !u.x && txt(u.code));   // baris yang punya rencana
+    const all = (W.rows || []).map((r, i) => ({ r, i, iso: r.date || W.start || '' })), rows = all.filter(x => plan(x.r)), wd = [...new Set(rows.map(x => x.iso))].sort();
     const ws = el('select', null, null, lbl(cr, 'Tanggal'));
     el('option', null, 'Semua tanggal (' + wd.length + ')', ws).value = '';
     wd.forEach(d => { el('option', null, d ? dmy(d) + ' ' + hariOf(d) : '-', ws).value = d; });
     if (S.o.wd && !wd.includes(S.o.wd)) S.o.wd = '';
     ws.value = S.o.wd || ''; ws.onchange = () => { S.o.wd = ws.value; renderOlah(root, toast); };
     const vis = rows.filter(x => !S.o.wd || x.iso === S.o.wd), sm = f => fmtN(vis.reduce((a, x) => a + nWO(x.r[f]), 0));
-    el('p', 'bk-sumline', [W.dept, W.m1 && 'Mandor ' + W.m1, vis.length + ' baris', 'Open ' + sm('open'), 'Close ' + sm('close'), 'HK rencana ' + sm('hk'), 'HK realisasi ' + sm('uom')].filter(Boolean).join(' · '), R);
+    el('p', 'bk-sumline', [W.dept, W.m1 && 'Mandor ' + W.m1, vis.length + ' baris rencana', 'Open ' + sm('open'), 'HK rencana ' + sm('hk'), all.length > rows.length && (all.length - rows.length) + ' baris di luar rencana tidak ditampilkan'].filter(Boolean).join(' · '), R);
     const rw = el('div', 'bk-scroll', null, R), t = el('table', 'bk-tab bk-ow'), hr = el('tr', null, null, el('thead', null, null, t)), tb = el('tbody', null, null, t);
-    ['No', 'Tanggal', 'Shift · Paddock', 'Open', 'Close', 'HK renc.', 'HK real.', 'Unit rencana', 'Unit realisasi'].forEach(h => el('th', null, h, hr));
+    ['No', 'Tanggal', 'Shift · Paddock', 'Deskripsi', 'Open', 'HK rencana', 'Unit rencana · Est'].forEach(h => el('th', null, h, hr));
     vis.forEach(({ r, i, iso }) => {
       const tr = el('tr', null, null, tb);
       el('td', 'bn', String(i + 1), tr); el('td', 'bnw', iso ? dmy(iso) : '-', tr);
-      el('td', 'bnw', (txt(r.shift) ? 'Shift ' + txt(r.shift) + ' · ' : '') + (txt(r.paddock) || '-'), tr).title = txt(r.desc);
-      ['open', 'close', 'hk', 'uom'].forEach(f => el('td', 'bc', txt(r[f]) || '-', tr));
-      const us = r.units || [], pc = el('td', null, null, tr), rc = el('td', null, null, tr);
-      us.filter(u => !u.x && txt(u.code)).forEach(u => el('div', 'bnw', txt(u.code) + (txt(u.impl) ? ' \u21b3 ' + txt(u.impl) : '') + (txt(u.est) ? ' · ' + txt(u.est) + ' ' + (txt(u.estu) || 'HM') : ''), pc));
-      us.filter(u => txt(u.rhm) || txt(u.rout)).forEach(u => el('div', 'bnw', (txt(u.rcode) || txt(u.code)) + (u.x ? ' (luar rencana)' : '') + ' · ' + (txt(u.rhm) || '0') + ' ' + (txt(u.rhmu) || 'HM') + (txt(u.rout) ? ' · ' + txt(u.rout) + ' ' + (txt(u.ruom) || '') : ''), rc));
-      if (!pc.childNodes.length) pc.textContent = '-'; if (!rc.childNodes.length) rc.textContent = '-';
+      el('td', 'bnw', (txt(r.shift) ? 'Shift ' + txt(r.shift) + ' · ' : '') + (txt(r.paddock) || '-'), tr);
+      el('td', 'bds', txt(r.desc) || '-', tr).title = txt(r.desc);
+      ['open', 'hk'].forEach(f => el('td', 'bc', txt(r[f]) || '-', tr));
+      const pc = el('td', 'bun', null, tr);
+      (r.units || []).filter(u => !u.x && txt(u.code)).forEach(u => el('div', null, txt(u.code) + (txt(u.impl) ? ' \u21b3 ' + txt(u.impl) : '') + (txt(u.jlh) && txt(u.jlh) !== '1' ? ' \u00d7 ' + txt(u.jlh) : '') + (txt(u.est) ? ' · ' + txt(u.est) + ' ' + (txt(u.estu) || 'HM') : ''), pc));
+      if (!pc.childNodes.length) pc.textContent = '-';
     });
-    if (!vis.length) el('p', 'bk-cap', 'Tidak ada baris di tanggal ini.', R);
+    if (!vis.length) el('p', 'bk-cap', 'Tidak ada baris rencana di tanggal ini.', R);
     rw.appendChild(t); rw.scrollTop = keepR;
   }
   lw.scrollTop = keepL;

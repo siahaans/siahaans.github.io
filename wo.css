@@ -639,4 +639,4 @@ button.nt[hidden]{display:none}
 .bk-ol tr.bdet.bw td.bn{box-shadow:inset 3px 0 #b3261e}
 .bk-ol .bwarn{font-size:11px;font-weight:400;color:#b45309}
 .bk-ow td,.bk-ol td{font-size:11.5px}
-.bk-ol td.bds{max-width:150px}.bk-ol td.bun{min-width:150px}.bk-ol td.bun div+div{margin-top:2px}
+.bk-ol td.bds,.bk-ow td.bds{max-width:150px}.bk-ol td.bun,.bk-ow td.bun{min-width:150px}.bk-ol td.bun div+div{margin-top:2px}
