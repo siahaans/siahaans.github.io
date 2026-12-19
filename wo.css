@@ -601,3 +601,13 @@ button.nt[hidden]{display:none}
 .bk-tab td.bwm{min-width:300px;color:#b3261e;font-size:11.5px;line-height:1.4}
 .bk-tab td.bwm .okm{color:#1a7f4b}
 .bk-tab td.bfx input{width:130px;height:26px;border:1px solid #d97706;border-radius:5px;padding:0 6px;background:color-mix(in srgb,#fff8c6 70%,var(--paper));color:var(--ink);font:inherit;font-size:12px}
+/* Cek BKM: tombol Solve & perbaikan */
+.bk-solve{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:6px 0 4px;padding:7px 10px;border-radius:8px;background:color-mix(in srgb,#1a7f4b 8%,var(--paper));font-size:12.5px}
+.bk-solve>span:first-child{font-weight:600}.bk-solve .bk-none{color:var(--mute)}
+.bk-sv{height:24px;padding:0 9px;border:1px solid #1a7f4b;border-radius:6px;background:#1a7f4b;color:#fff;font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;vertical-align:middle}
+.bk-sv:hover{filter:brightness(1.1)}
+.bk-sv.g{background:var(--paper);color:var(--ink);border-color:var(--line)}
+.bk-tab .bwl{margin:1px 0 3px}.bk-tab .bwl .bk-sv{height:20px;padding:0 7px;font-size:10.5px;margin-left:2px}
+.bk-tab .bk-ed{width:150px;height:24px;margin:0 4px;border:1px solid #1a7f4b;border-radius:5px;padding:0 6px;background:var(--paper);color:var(--ink);font:inherit;font-size:12px}
+.bk-tab td.bfixd{background:color-mix(in srgb,#1a7f4b 13%,var(--paper));color:#14663c;font-weight:600}
+.bk-un{border:none;background:none;padding:0 2px;color:var(--mute);font:inherit;font-size:11px;text-decoration:underline;cursor:pointer}
