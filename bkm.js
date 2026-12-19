@@ -325,8 +325,8 @@ export function renderBkm(root, toast, ctx) {
 }
 
 /* ======================= OLAH: kiri = ringkasan BKM per tanggal, kanan = WO pilihan (terpisah) =======================
- * Kiri: baris berkode K per tanggal, bertingkat No WO > Deskripsi (nama operasi dari Master Operation) > Paddock (> Shift) > Orang:
- * tiap tingkat jumlah orang, HK,
+ * Kiri: baris berkode K per tanggal, bertingkat No WO > Operasi (nama dari Master Operation), lalu tabel per Paddock (> Shift):
+ * HK Tenaga (tanpa unit) & Operator/Driver (dengan unit),
  * luas = Output ber-UoM Ha dari baris tanpa unit, per unit (kode disamakan lewat Penyesuaian Unit): implement, HM/KM, Output per UoM.
  * Klik baris untuk membuka tingkat di bawahnya. Kanan: pilih WO apa saja dari Daftar WO, tampil RENCANA baris Operation-nya
  * (Open, HK rencana, unit rencana; realisasi tidak ditampilkan, baris di luar rencana disembunyikan).
@@ -344,11 +344,11 @@ const outTxt = o => Object.entries(o).filter(([, n]) => n).map(([u, n]) => fmtN(
 
 // ringkasan sekumpulan baris BKM: orang, HK, luas (Output Ha baris tanpa unit), output lain, per unit (HM/KM, output per UoM)
 function stats(xs, m) {
-  const s = { names: new Set(), hk: 0, ha: 0, oth: {}, units: new Map(), warn: 0 };
+  const s = { names: new Set(), hk: 0, hkT: 0, hkO: 0, ha: 0, oth: {}, units: new Map(), warn: 0 };
   xs.forEach(x => {
     const v = x.v; if (x.w.length) s.warn++;
     if (txt(v.nama)) s.names.add(key(v.nama));
-    if (!isNaN(x.hk)) s.hk += x.hk;
+    if (!isNaN(x.hk)) { s.hk += x.hk; if (txt(v.unit)) s.hkO += x.hk; else s.hkT += x.hk; }   // Tenaga = tanpa unit, Operator/Driver = dengan unit
     const out = nv(v.out), uom = txt(v.uom) || '-';
     if (txt(v.unit)) {
       const code = uCode(v.unit, m), kk = key(code);
@@ -372,7 +372,6 @@ export function olahBkm(B, fix) {
   });
   return D;
 }
-const unitLine = u => u.code + (u.impl.size ? ' \u21b3 ' + [...u.impl].join(', ') : '') + ' · ' + fmtN(u.hm) + ' HM/KM' + (outTxt(u.out) ? ' · ' + outTxt(u.out) : '');
 
 async function renderOlah(root, toast) {
   const keepL = (root.querySelector('.bk-half.bkm .bk-scroll') || {}).scrollTop || 0, keepR = (root.querySelector('.bk-half.wo .bk-scroll') || {}).scrollTop || 0;
@@ -419,45 +418,64 @@ async function renderOlah(root, toast) {
   dates.forEach(d => { const o = el('option', null, (d === '?' ? 'Tanggal tidak valid' : dmy(d) + ' ' + hariOf(d)) + ' · ' + D.get(d).size + ' WO', ld); o.value = d; });
   ld.value = S.o.d; ld.onchange = () => { S.o.d = ld.value; renderOlah(root, toast); };
   const sel = S.o.d ? [S.o.d] : dates, tops = sel.flatMap(d => [...D.get(d).values()]), st0 = stats(tops.flatMap(n => n.xs), m);
-  el('p', 'bk-sumline', new Set(tops.map(n => n.label)).size + ' WO: ' + [...new Set(tops.map(n => n.label))].sort().join(', ') + ' · ' + st0.names.size + ' orang · HK ' + fmtN(st0.hk) + ' · luas ' + fmtN(st0.ha) + ' Ha', L);
+  el('p', 'bk-sumline', new Set(tops.map(n => n.label)).size + ' WO: ' + [...new Set(tops.map(n => n.label))].sort().join(', ') + ' · HK ' + fmtN(st0.hk) + ' (tenaga ' + fmtN(st0.hkT) + ', operator/driver ' + fmtN(st0.hkO) + ') · luas ' + fmtN(st0.ha) + ' Ha', L);
   S.o.open = S.o.open || {};
   const tb0 = el('div', 'bk-tree-b', null, L);
   const ex = el('button', 'bk-un', 'Buka semua', tb0), cl = el('button', 'bk-un', 'Tutup semua', tb0); ex.type = cl.type = 'button';
-  const leg = el('div', 'bk-leg', 'Tingkat:', tb0); [['WO', '#1e3a8a'], ['Operasi', '#7c3aed'], ['Paddock', '#0f766e'], ['Orang', '#94a3b8']].forEach(([t, c]) => { el('span', null, t, leg).style.background = c; });
+  const leg = el('div', 'bk-leg', 'Tenaga = HK tanpa unit · Operator/Driver = HK dengan unit', tb0);
   const lw = el('div', 'bk-scroll', null, L), lt = el('table', 'bk-tab bk-ol'), lh = el('tr', null, null, el('thead', null, null, lt)), lb = el('tbody', null, null, lt);
-  ['No WO / Deskripsi / Paddock / Orang', 'Orang', 'HK', 'Luas (Ha)', 'Unit · HM/KM · Output'].forEach(h => el('th', null, h, lh));
-  const paths = [];
+  ['No WO / Operasi', 'Tenaga (HK)', 'Operator / Driver (HK)', 'Luas (Ha)', 'Unit dipakai'].forEach(h => el('th', null, h, lh));
+  const kidsOf = n => [...n.kids.values()].sort((a, b) => a.label.localeCompare(b.label));
   const node = (n, path, lv) => {
-    paths.push(path);
     const s = stats(n.xs, m), open = !!S.o.open[path], tr = el('tr', 'bgrp lv' + lv + (open ? ' on' : ''), null, lb); tr.tabIndex = 0;
     const c0 = el('td', 'blab', null, tr), lab = el('span', 'blv', null, c0);
-    el('span', 'bcar', open ? '\u25be' : '\u25b8', lab); el('span', 'blb', ['WO', 'Operasi', 'Paddock'][lv - 1], lab); el(lv === 1 ? 'b' : 'span', null, n.label, lab);
+    el('span', 'bcar', open ? '\u25be' : '\u25b8', lab); el('span', 'blb', lv === 1 ? 'WO' : 'Operasi', lab); el(lv === 1 ? 'b' : 'span', null, n.label, lab);
     if (lv === 2) { c0.title = n.full; if (n.code && S.M.ops && !n.found) el('span', 'bwarn', ' (kode tidak ada di Master Operation)', lab); }
     if (s.warn) el('span', 'bwarn', ' \u26a0 ' + s.warn, lab);
-    el('td', 'bc', String(s.names.size), tr); el('td', 'bc', fmtN(s.hk), tr);
-    el('td', 'bc', s.ha ? fmtN(s.ha) : '-', tr).title = outTxt(s.oth) ? 'Output lain (tanpa unit): ' + outTxt(s.oth) : '';
-    const uc = el('td', 'bun', null, tr); s.units.forEach(u => el('div', null, unitLine(u), uc)); if (!s.units.size) uc.textContent = '-';
+    el('td', 'bc', fmtN(s.hkT), tr); el('td', 'bc', fmtN(s.hkO), tr);
+    el('td', 'bc', s.ha ? fmtN(s.ha) : '-', tr).title = outTxt(s.oth) ? 'Output lain tenaga: ' + outTxt(s.oth) : '';
+    el('td', 'bun', [...s.units.values()].map(u => u.code).join(', ') || '-', tr);
     const tog = () => { S.o.open[path] = !S.o.open[path]; renderOlah(root, toast); };
     tr.onclick = tog; tr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tog(); } };
     if (!open) return;
-    if (lv < 3) [...n.kids.values()].sort((a, b) => a.label.localeCompare(b.label)).forEach((k, i) => node(k, path + '>' + i + ':' + key(k.label), lv + 1));
-    else n.xs.forEach(x => {                                                        // orang
-      const v = x.v, dr = el('tr', 'bdet' + (x.w.length ? ' bw' : ''), null, lb), noU = !txt(v.unit), out = nv(v.out);
-      const c = el('td', 'blab', null, dr), lb4 = el('span', 'blv', null, c);
-      el('span', 'blb', 'Orang', lb4); el('span', null, txt(v.nama) || '(tanpa nama)', lb4); el('small', null, ' baris ' + x.r + (txt(v.mandor) ? ' · ' + txt(v.mandor) : ''), lb4);
-      if (x.w.length) { el('span', 'bwarn', ' \u26a0', lb4); c.title = x.w.map(w => w.msg).join('\n'); }
-      el('td', 'bc', '', dr); el('td', 'bc', isNaN(x.hk) ? txt(v.hk) || '-' : fmtN(x.hk), dr);
-      el('td', 'bc', noU && out && key(v.uom) === 'ha' ? fmtN(out) : '', dr);
-      el('td', 'bun', [txt(v.unit) ? uCode(v.unit, m) + (txt(v.impl) ? ' \u21b3 ' + txt(v.impl) : '') + ' · ' + fmtN(nv(v.hm)) + ' HM/KM' : '', out && !(noU && key(v.uom) === 'ha') ? fmtN(out) + ' ' + txt(v.uom) : ''].filter(Boolean).join(' · ') || '-', dr);
+    if (lv === 1) kidsOf(n).forEach((k, i) => node(k, path + '>' + i + ':' + key(k.label), 2));
+    else padTable(n);
+  };
+  // di bawah Operasi: tabel per paddock (tenaga, operator/driver, unit & implement, HM/KM, output, UoM)
+  const padTable = n => {
+    const holder = el('td', 'bptd', null, el('tr', 'bpad', null, lb)); holder.colSpan = 5;
+    const t = el('table', 'bk-pt'), h = el('tr', null, null, el('thead', null, null, t)), b = el('tbody', null, null, t);
+    ['Paddock', 'Tenaga (HK)', 'Operator / Driver (HK)', 'Unit · Implement', 'HM/KM', 'Output', 'UoM'].forEach(x => el('th', null, x, h));
+    const tot = { hkT: 0, hkO: 0, hm: 0, out: {} };
+    kidsOf(n).forEach(p => {
+      const s = stats(p.xs, m), lines = [];
+      s.units.forEach(u => { const o = Object.entries(u.out).filter(([, v]) => v); (o.length ? o : [['', 0]]).forEach(([uom, v], i) => lines.push([u.code + (u.impl.size ? ' \u21b3 ' + [...u.impl].join(', ') : ''), i ? '' : fmtN(u.hm), v ? fmtN(v) : '-', uom || '-'])); tot.hm += u.hm; Object.entries(u.out).forEach(([k, v]) => addTo(tot.out, k, v)); });
+      const to = Object.entries(Object.assign(s.ha ? { Ha: s.ha } : {}, s.oth)).filter(([, v]) => v);
+      to.forEach(([uom, v]) => { lines.push(['Tenaga', '-', fmtN(v), uom]); addTo(tot.out, uom, v); });
+      if (!lines.length) lines.push(['-', '-', '-', '-']);
+      tot.hkT += s.hkT; tot.hkO += s.hkO;
+      lines.forEach((ln, i) => {
+        const r = el('tr', i ? 'cont' : 'first', null, b);
+        if (!i) {
+          const pc = el('td', 'bpp', p.label, r); pc.rowSpan = lines.length; if (s.warn) el('span', 'bwarn', ' \u26a0 ' + s.warn, pc);
+          if (s.warn) pc.title = s.warn + ' baris BKM di paddock ini masih ada peringatan';
+          el('td', 'bc', fmtN(s.hkT), r).rowSpan = lines.length; el('td', 'bc', fmtN(s.hkO), r).rowSpan = lines.length;
+        }
+        el('td', ln[0] === 'Tenaga' ? 'bten' : '', ln[0], r); el('td', 'bc', ln[1], r); el('td', 'bc', ln[2], r); el('td', 'bc', ln[3], r);
+      });
     });
+    const f = el('tr', 'btot', null, el('tfoot', null, null, t));
+    el('td', null, 'Total', f); el('td', 'bc', fmtN(tot.hkT), f); el('td', 'bc', fmtN(tot.hkO), f); el('td', null, '', f); el('td', 'bc', fmtN(tot.hm), f);
+    el('td', 'bc', outTxt(tot.out) || '-', f).colSpan = 2;
+    holder.appendChild(t);
   };
   sel.forEach(d => {
     if (!S.o.d) { const hr = el('tr', 'bdate', null, lb), c = el('td', null, d === '?' ? 'Tanggal tidak valid' : dmy(d) + ' ' + hariOf(d), hr); c.colSpan = 5; }
     [...D.get(d).values()].sort((a, b) => a.label.localeCompare(b.label)).forEach(n => node(n, d + '|' + key(n.label), 1));
   });
-  ex.onclick = () => {                                                              // buka semua tingkat untuk tanggal terpilih
-    const walk = (n, path, lv) => { S.o.open[path] = true; if (lv < 3) [...n.kids.values()].sort((a, b) => a.label.localeCompare(b.label)).forEach((k, i) => walk(k, path + '>' + i + ':' + key(k.label), lv + 1)); };
-    sel.forEach(d => [...D.get(d).values()].forEach(n => walk(n, d + '|' + key(n.label), 1))); renderOlah(root, toast);
+  ex.onclick = () => {                                                              // buka semua WO & Operasi untuk tanggal terpilih
+    sel.forEach(d => [...D.get(d).values()].forEach(n => { const p = d + '|' + key(n.label); S.o.open[p] = true; kidsOf(n).forEach((k, i) => { S.o.open[p + '>' + i + ':' + key(k.label)] = true; }); }));
+    renderOlah(root, toast);
   };
   cl.onclick = () => { S.o.open = {}; renderOlah(root, toast); };
   lw.appendChild(lt);
