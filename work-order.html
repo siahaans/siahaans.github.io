@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Work Order</title>
-<link rel="stylesheet" href="wo.css?v=36">
+<link rel="stylesheet" href="wo.css?v=37">
 </head>
 <body>
 <p id="ld" style="text-align:center;padding:30px">Memuat...</p>
@@ -48,9 +48,13 @@
 <div id="sbx" class="wrap" hidden><div class="paper">
 <div class="rp-top"><h2>Sandbox <span class="sb-tag">Input Realisasi: BKM &amp; Timesheet</span></h2></div>
 <p class="sb-note">Tempat percobaan cara input realisasi oleh admin. Halaman ini belum menyimpan apa pun ke WO.</p>
+<div class="sb-tabs" id="sbTabs" role="tablist" aria-label="Alat Sandbox"><button type="button" data-t="bkm" role="tab">Cek BKM</button><button type="button" data-t="ts" role="tab">Timesheet &amp; Salinan WO</button></div>
+<div id="sbBkm" hidden></div>
+<div id="sbTs" hidden>
 <div class="sb-pick"><label class="fld"><span class="fl">1. Pilih WO</span><input type="search" id="sbQ" placeholder="Ketik No WO, pekerjaan, mandor, atau paddock" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sbList"></label>
 <div id="sbList" class="sb-list" role="listbox" hidden></div></div>
 <div id="sbBody"></div>
+</div>
 </div></div>
 <div id="formv" hidden>
 <div class="bar" id="actions"><span id="stat"></span><div class="grp end">
@@ -175,7 +179,7 @@
 <datalist id="dlUnit"></datalist><datalist id="dlImpl"></datalist>
 <datalist id="dlMat"></datalist>
 <div id="toast" hidden></div>
-<script type="module" src="wo.js?v=37"></script>
+<script type="module" src="wo.js?v=38"></script>
 <script>
 /* Nama file PDF saat cetak: "nomor WO - Pekerjaan/Desc" (browser memakai judul halaman sebagai nama file) */
 (function(){
