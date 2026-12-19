@@ -15,9 +15,11 @@ import { loadOps, getOpByCode } from './operation.js';
 const key = s => String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, '');
 const txt = s => String(s == null ? '' : s).trim();
 const COLS = { hari: ['hari'], tgl: ['tanggal', 'tgl'], mandor: ['namamandor'], nama: ['namakaryawan'], abs: ['kodeabsensi', 'kodeabsen', 'kodeabs', 'absensi'], hk: ['hk'],
-  desc: ['desc', 'deskripsi'], wo: ['nowo', 'nomorwo'], pad: ['blockpaddockcostcenter', 'blockpaddock', 'paddock'] };
-const LETTER = { hari: 'A', tgl: 'B', mandor: 'G', nama: 'I', abs: 'K', hk: 'L', desc: 'N', wo: 'O', pad: 'Q' };
-const FNAME = { hari: 'Hari', tgl: 'Tanggal', mandor: 'Nama Mandor', nama: 'Nama Karyawan', abs: 'Kode Absensi', hk: 'HK', desc: 'Desc', wo: 'No WO', pad: 'Paddock' };
+  desc: ['desc', 'deskripsi'], wo: ['nowo', 'nomorwo'], pad: ['blockpaddockcostcenter', 'blockpaddock', 'paddock'],
+  shift: ['shift'], unit: ['unit', 'kodeunit'], impl: ['implement'], hm: ['hmkm', 'hm', 'km'], out: ['output'], uom: ['uom'] };
+const LETTER = { hari: 'A', tgl: 'B', mandor: 'G', nama: 'I', abs: 'K', hk: 'L', desc: 'N', wo: 'O', pad: 'Q', shift: 'E', unit: 'S', impl: 'T', hm: 'U', out: 'V', uom: 'W' };
+const FNAME = { hari: 'Hari', tgl: 'Tanggal', mandor: 'Nama Mandor', nama: 'Nama Karyawan', abs: 'Kode Absensi', hk: 'HK', desc: 'Desc', wo: 'No WO', pad: 'Paddock',
+  shift: 'Shift', unit: 'Unit', impl: 'Implement', hm: 'HM/KM', out: 'Output', uom: 'UoM' };
 const colNo = l => [...l].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
 export const RULES = [['tgl', 'Tanggal'], ['nama', 'Nama mandor & karyawan'], ['abs', 'Kode absensi'], ['hk', 'HK'], ['wo', 'No WO'], ['desc', 'Deskripsi (kode operasi)'], ['pad', 'Paddock']];
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -48,7 +50,7 @@ export function periodeOf(s) {
 }
 
 /* ---------- baca sheet ---------- */
-const F = ['hari', 'tgl', 'mandor', 'nama', 'abs', 'hk', 'desc', 'wo', 'pad'];
+const F = ['hari', 'tgl', 'mandor', 'nama', 'abs', 'hk', 'desc', 'wo', 'pad', 'shift', 'unit', 'impl', 'hm', 'out', 'uom'];
 export function parseBkm(rows) {
   const hi = rows.slice(0, 20).findIndex(r => r.some(v => key(v) === 'namakaryawan'));
   if (hi < 0) throw new Error('Judul kolom "Nama Karyawan" tidak ditemukan di sheet BKM Mandor.');
@@ -133,7 +135,7 @@ export function checkBkm(B, M, fix) {      // M = {ops, pads} (null = master gag
 }
 
 /* ---------- tampilan ---------- */
-const S = { B: null, name: '', sig: '', fix: {}, err: '', M: { ops: null, pads: null }, f: { d: '', show: 'all', q: '' }, edit: null };
+const S = { B: null, name: '', sig: '', fix: {}, err: '', M: { ops: null, pads: null }, f: { d: '', show: 'all', q: '' }, edit: null, mode: '', o: {}, wos: null, ctx: null, umOpen: false };
 const FIXK = s => 'bkmFix:' + s;
 const saveFix = () => { try { localStorage.setItem(FIXK(S.sig), JSON.stringify(S.fix)); } catch (e) { } };
 const setFix = (r, f, val) => {
@@ -163,7 +165,9 @@ function applyAuto(w, r) {        // nilai yang sudah sama dengan isi file tidak
   else Object.entries(w.auto).forEach(([f, v]) => put(r, f, v));
 }
 
-export function renderBkm(root, toast) {
+export function renderBkm(root, toast, ctx) {
+  if (ctx) S.ctx = ctx;
+  if (S.mode === 'olah' && S.B) return renderOlah(root, toast);
   const sc = root.querySelector('.bk-scroll'), keep = sc ? sc.scrollTop : 0;
   root.textContent = '';
   const top = el('div', 'bk-up', null, root);
@@ -177,7 +181,7 @@ export function renderBkm(root, toast) {
     try {
       if (!/\.xlsx$/i.test(f.name)) throw new Error('Gunakan file .xlsx (Excel).');
       const [rows] = await Promise.all([f.arrayBuffer().then(b => readSheet(b, 'BKM Mandor')), masters()]);
-      S.B = parseBkm(rows); S.name = f.name; S.sig = f.name + '|' + f.size + '|' + f.lastModified; S.err = ''; S.edit = null;
+      S.B = parseBkm(rows); S.name = f.name; S.sig = f.name + '|' + f.size + '|' + f.lastModified; S.err = ''; S.edit = null; S.o = {};
       try { S.fix = JSON.parse(localStorage.getItem(FIXK(S.sig)) || '{}') || {}; } catch (e) { S.fix = {}; }
       Object.keys(S.fix).forEach(r => { if (typeof S.fix[r] !== 'object') S.fix[r] = { pad: S.fix[r] }; });   // format lama: hanya perbaikan paddock
       S.f = { d: '', show: 'all', q: '' };
@@ -188,6 +192,9 @@ export function renderBkm(root, toast) {
   if (S.err) { el('p', 'bk-err', 'Gagal membaca file: ' + S.err, root); }
   if (!S.B) { el('p', 'bk-empty', 'Upload file BKM versi Excel. Yang dibaca: sheet "BKM Mandor". File hanya dicek di browser ini, tidak disimpan ke mana pun.', body); return; }
   const B = S.B, rows = B.rows, nK = rows.filter(x => x.k).length;
+  const ob = el('button', 'bk-olah', 'Olah \u2192', top); ob.type = 'button';
+  ob.title = 'Olah baris berkode K: unit, implement, HM/KM, output; lalu bandingkan dengan WO' + (rows.some(x => x.k && x.w.length) ? ' (baris yang masih ada peringatan tetap diolah dan ditandai)' : '');
+  ob.onclick = () => { S.mode = 'olah'; S.wos = null; renderBkm(root, toast); };
   info.textContent = S.name + ' · sheet BKM Mandor · ' + rows.length + ' baris' + (B.per ? ' · periode ' + dmy(B.per.from) + ' - ' + dmy(B.per.to) : '') +
     ' · K ' + nK + ', L ' + rows.filter(x => x.v.abs === 'L').length + ', M ' + rows.filter(x => x.v.abs === 'M').length;
   const notes = [];
@@ -313,5 +320,179 @@ export function renderBkm(root, toast) {
     wrap.replaceChildren(t);
   }
   draw();
+  wrap.scrollTop = keep;
+}
+
+/* ======================= OLAH: hasil BKM (kiri) dibandingkan dengan WO (kanan) =======================
+ * Hanya baris berkode K. Dikelompokkan No WO > Tanggal > Paddock (> Shift bila kolom Shift BKM diisi).
+ * Tiap kelompok: jumlah orang, total HK, luas = total Output ber-UoM Ha dari baris tanpa unit,
+ * per unit (kode disamakan lewat Penyesuaian Unit): implement, total HM/KM, total Output per UoM.
+ * WO: baris Operation dengan tanggal + paddock (+ shift) yang sama dijumlahkan: Open, Close, HK rencana (Jumlah HK),
+ * HK realisasi (Jlh Realisasi), unit realisasi (HM, output). Tidak ada yang ditulis ke WO. */
+const UMAP = 'bkmUnitMap';
+const umap = () => { try { return JSON.parse(localStorage.getItem(UMAP) || '{}') || {}; } catch (e) { return {}; } };
+const uRaw = u => txt(u).toUpperCase().replace(/\s+/g, ' ');
+const uSug = u => uRaw(u).replace(/\s+/g, '');                         // usulan: huruf besar tanpa spasi ("DT 154T" -> "DT154T")
+const uCode = (u, m) => txt(m[uRaw(u)]) || uSug(u);
+const nv = v => { const n = hkNum(v); return isNaN(n) ? 0 : n; };
+const shOf = v => { const m = /[123]/.exec(txt(v)); return m ? m[0] : ''; };
+const nWO = v => { const n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; };
+const addTo = (o, k, n) => { o[k] = (o[k] || 0) + n; };
+const outTxt = o => Object.entries(o).filter(([, n]) => n).map(([u, n]) => fmtN(n) + ' ' + u).join(' · ');
+const near = (a, b) => Math.abs(a - b) < 0.005;
+
+export function olahBkm(B, fix, m) {
+  const g = new Map();
+  B.rows.filter(x => x.k).forEach(x => {
+    const v = x.v, wo = txt(v.wo) || '(tanpa No WO)', pad = txt((fix[x.r] || {}).pad) || txt(v.pad), sh = shOf(v.shift);
+    if (!g.has(wo)) g.set(wo, { wo, desc: txt(v.desc), n: 0, warn: 0, shift: false, keys: new Map() });
+    const W = g.get(wo); W.n++; if (x.w.length) W.warn++; if (sh) W.shift = true;
+    const k = (x.iso || '?') + '|' + sh + '|' + key(pad);
+    if (!W.keys.has(k)) W.keys.set(k, { iso: x.iso, sh, pad, names: new Set(), hk: 0, ha: 0, oth: {}, units: new Map(), warn: 0, rs: [] });
+    const G = W.keys.get(k); G.rs.push(x.r); if (x.w.length) G.warn++;
+    if (txt(v.nama)) G.names.add(key(v.nama));
+    if (!isNaN(x.hk)) G.hk += x.hk;
+    const out = nv(v.out), uom = txt(v.uom) || '-';
+    if (txt(v.unit)) {
+      const code = uCode(v.unit, m), kk = key(code);
+      if (!G.units.has(kk)) G.units.set(kk, { code, impl: new Set(), hm: 0, out: {} });
+      const U = G.units.get(kk); if (txt(v.impl)) U.impl.add(txt(v.impl)); U.hm += nv(v.hm); if (out) addTo(U.out, uom, out);
+    } else if (out) { if (key(uom) === 'ha') G.ha += out; else addTo(G.oth, uom, out); }
+  });
+  return g;
+}
+// baris Operation WO dikelompokkan dengan kunci yang sama (shift hanya bila BKM memakai shift)
+export function woKeys(D, useShift) {
+  const m = new Map();
+  (D.rows || []).forEach((r, i) => {
+    const iso = r.date || D.start || '', sh = useShift ? shOf(r.shift) : '', k = iso + '|' + sh + '|' + key(r.paddock);
+    if (!m.has(k)) m.set(k, { iso, sh, pad: txt(r.paddock), open: 0, close: 0, hkP: 0, hkR: 0, hasClose: false, hasHkR: false, plan: new Map(), real: new Map(), rows: [] });
+    const G = m.get(k); G.rows.push(i + 1);
+    G.open += nWO(r.open); G.close += nWO(r.close); G.hkP += nWO(r.hk); G.hkR += nWO(r.uom);
+    if (txt(r.close)) G.hasClose = true; if (txt(r.uom)) G.hasHkR = true;
+    (r.units || []).forEach(u => {
+      if (!u.x && txt(u.code)) { const kk = key(u.code); if (!G.plan.has(kk)) G.plan.set(kk, { code: txt(u.code), est: 0 }); G.plan.get(kk).est += nWO(u.est); }
+      const rc = txt(u.rcode) || (txt(u.rhm) || txt(u.rout) ? txt(u.code) : '');
+      if (rc && (txt(u.rhm) || txt(u.rout))) {
+        const kk = key(rc); if (!G.real.has(kk)) G.real.set(kk, { code: rc, hm: 0, hmu: txt(u.rhmu) || 'HM', out: {} });
+        const R = G.real.get(kk); R.hm += nWO(u.rhm); if (txt(u.rout)) addTo(R.out, txt(u.ruom) || '-', nWO(u.rout));
+      }
+    });
+  });
+  return m;
+}
+// perbedaan satu kunci (tanggal/paddock) antara BKM dan WO
+export function diffKey(b, w) {
+  if (b && !w) return ['Tidak ada baris di WO untuk tanggal & paddock ini.'];
+  if (!b) return w.open || w.hkP || w.plan.size ? ['Tidak ada di BKM.'] : [];
+  const out = [];
+  if (!w.hasHkR) out.push('HK realisasi WO belum diisi (BKM ' + fmtN(b.hk) + ').');
+  else if (!near(b.hk, w.hkR)) out.push('HK: BKM ' + fmtN(b.hk) + ' vs WO ' + fmtN(w.hkR) + '.');
+  if (b.ha || w.hasClose) { if (!w.hasClose) out.push('Close WO belum diisi (BKM ' + fmtN(b.ha) + ' Ha).'); else if (!near(b.ha, w.close)) out.push('Luas: BKM ' + fmtN(b.ha) + ' Ha vs Close ' + fmtN(w.close) + '.'); }
+  b.units.forEach((u, kk) => {
+    const r = w.real.get(kk);
+    if (!r) out.push('Unit ' + u.code + ' ada di BKM, belum ada realisasinya di WO.');
+    else if (!near(u.hm, r.hm)) out.push('HM/KM ' + u.code + ': BKM ' + fmtN(u.hm) + ' vs WO ' + fmtN(r.hm) + '.');
+  });
+  w.real.forEach((r, kk) => { if (!b.units.has(kk)) out.push('Unit ' + r.code + ' ada di realisasi WO, tidak ada di BKM.'); });
+  return out;
+}
+
+async function renderOlah(root, toast) {
+  const sc = root.querySelector('.bk-scroll'), keep = sc ? sc.scrollTop : 0;
+  root.textContent = '';
+  const top = el('div', 'bk-up', null, root);
+  const back = el('button', 'bk-sv g bk-back', '\u2190 Kembali ke Cek BKM', top); back.type = 'button'; back.onclick = () => { S.mode = ''; renderBkm(root, toast); };
+  const K = S.B.rows.filter(x => x.k), nw = K.filter(x => x.w.length).length;
+  el('div', 'bk-info', S.name + ' · diolah ' + K.length + ' baris berkode K' + (nw ? ' · ' + nw + ' baris masih ada peringatan (tetap diolah, ditandai \u26a0)' : ''), top);
+  const m = umap(), O = olahBkm(S.B, S.fix, m);
+  if (!O.size) { el('p', 'bk-empty', 'Tidak ada baris berkode K untuk diolah.', root); return; }
+  if (!S.wos) {
+    el('p', 'bk-cap', 'Memuat daftar WO…', root);
+    try { S.wos = S.ctx && S.ctx.list ? await S.ctx.list() : []; } catch (e) { S.wos = []; toast && toast('Gagal memuat daftar WO: ' + e.message); }
+    return renderOlah(root, toast);
+  }
+
+  // Penyesuaian Unit: tiap kode unit di BKM sekali isi
+  const units = new Map();
+  K.forEach(x => { const u = uRaw(x.v.unit); if (u) units.set(u, (units.get(u) || 0) + 1); });
+  if (units.size) {
+    const dt = el('details', 'bk-um', null, root); if (S.umOpen) dt.open = true; dt.ontoggle = () => { S.umOpen = dt.open; };
+    const nAdj = [...units.keys()].filter(u => txt(m[u])).length;
+    el('summary', null, 'Penyesuaian Unit: ' + units.size + ' kode unit di BKM' + (nAdj ? ', ' + nAdj + ' disesuaikan' : ''), dt);
+    el('p', 'bk-hint', 'Samakan kode unit supaya HM/KM dan output terkelompok dengan benar dan cocok dengan kode unit di WO. Kosong = dipakai usulan (huruf besar tanpa spasi). Berlaku untuk semua file BKM di browser ini.', dt);
+    const t = el('table', 'bk-tab bk-umt'), hr = el('tr', null, null, el('thead', null, null, t)), tb = el('tbody', null, null, t);
+    ['Kode unit di BKM', 'Baris', 'Dipakai sebagai'].forEach(h => el('th', null, h, hr));
+    [...units].sort((a, b) => a[0].localeCompare(b[0])).forEach(([u, n]) => {
+      const tr = el('tr', txt(m[u]) ? 'bfixr' : '', null, tb); el('td', 'bnw', u, tr); el('td', 'bc', String(n), tr);
+      const i = el('input', 'bk-ed', null, el('td', null, null, tr)); i.value = m[u] || ''; i.placeholder = uSug(u); i.setAttribute('aria-label', 'Kode unit untuk ' + u);
+      i.onchange = () => { const mm = umap(), v = i.value.trim().toUpperCase(); if (v && v !== uSug(u)) mm[u] = v; else delete mm[u]; try { localStorage.setItem(UMAP, JSON.stringify(mm)); } catch (e) { } renderOlah(root, toast); };
+    });
+    dt.appendChild(t);
+  }
+
+  // pilihan kiri (No WO di BKM) & kanan (WO)
+  const docs = S.wos || [], ks = [...O.keys()].sort();
+  if (!S.o.wo || !O.has(S.o.wo)) S.o.wo = ks.find(w => docs.some(d => key(d.no) === key(w))) || ks[0];   // awalnya: No WO yang ada di Daftar WO
+  const W = O.get(S.o.wo);
+  S.o.pick = S.o.pick || {};
+  if (S.o.pick[S.o.wo] === undefined) { const d = docs.find(d => key(d.no) === key(S.o.wo)); S.o.pick[S.o.wo] = d ? d.id : ''; }
+  const D = docs.find(d => d.id === S.o.pick[S.o.wo]) || null;
+  const split = el('div', 'bk-split', null, root), L = el('div', 'bk-half bkm', null, split), R = el('div', 'bk-half wo', null, split);
+  el('h3', null, 'Hasil olah BKM', L);
+  const ls = el('select', null, null, el('label', null, 'No WO di BKM', L));
+  [...O.values()].sort((a, b) => a.wo.localeCompare(b.wo)).forEach(w => { const o = el('option', null, w.wo + ' · ' + w.n + ' baris' + (w.warn ? ' · ' + w.warn + ' \u26a0' : '') + (docs.some(d => key(d.no) === key(w.wo)) ? '' : ' · tidak ada di Daftar WO'), ls); o.value = w.wo; });
+  ls.value = S.o.wo; ls.onchange = () => { S.o.wo = ls.value; renderOlah(root, toast); };
+  const BK = [...W.keys.values()], names = new Set(); BK.forEach(b => b.names.forEach(n => names.add(n)));
+  el('p', 'bk-sumline', W.desc + ' · ' + new Set(BK.map(b => b.iso)).size + ' tanggal · ' + names.size + ' orang · HK ' + fmtN(BK.reduce((a, b) => a + b.hk, 0)) + ' · luas ' + fmtN(BK.reduce((a, b) => a + b.ha, 0)) + ' Ha', L);
+  el('h3', null, 'WO', R);
+  const rs = el('select', null, null, el('label', null, 'Pilih WO untuk dibandingkan', R));
+  const same = docs.filter(d => key(d.no) === key(S.o.wo)), rest = docs.filter(d => key(d.no) !== key(S.o.wo)).sort((a, b) => String(a.no).localeCompare(String(b.no)));
+  const opt = (d, p) => { const ds = [...new Set((d.rows || []).map(r => txt(r.desc)).filter(Boolean))]; const o = el('option', null, (d.no || '(tanpa nomor)') + (ds.length ? ' · ' + ds[0] + (ds.length > 1 ? ' +' + (ds.length - 1) : '') : '') + (d.closed ? ' · closed' : ''), p); o.value = d.id; };
+  el('option', null, '— pilih WO —', rs).value = '';
+  if (same.length) { const gp = el('optgroup', null, null, rs); gp.label = 'No WO sama dengan BKM'; same.forEach(d => opt(d, gp)); }
+  if (rest.length) { const gp = el('optgroup', null, null, rs); gp.label = 'WO lain'; rest.forEach(d => opt(d, gp)); }
+  rs.value = D ? D.id : ''; rs.onchange = () => { S.o.pick[S.o.wo] = rs.value; renderOlah(root, toast); };
+  const WK = D ? woKeys(D, W.shift) : new Map(), WV = [...WK.values()];
+  el('p', 'bk-sumline', D ? [D.dept, 'Open ' + fmtN(WV.reduce((a, w) => a + w.open, 0)), 'Close ' + fmtN(WV.reduce((a, w) => a + w.close, 0)), 'HK rencana ' + fmtN(WV.reduce((a, w) => a + w.hkP, 0)), 'HK realisasi ' + fmtN(WV.reduce((a, w) => a + w.hkR, 0))].filter(Boolean).join(' · ')
+    : docs.length ? 'WO ' + S.o.wo + ' tidak ditemukan di Daftar WO. Pilih WO lain untuk dibandingkan.' : 'Daftar WO tidak tersedia.', R);
+
+  // tabel komparasi: satu baris per tanggal + paddock (+ shift), kiri BKM | kanan WO
+  const keys = [...new Set([...W.keys.keys(), ...WK.keys()])].sort();
+  const bk = W.keys, n0 = { ok: 0, bad: 0 };
+  const wrap = el('div', 'bk-scroll', null, root), t = el('table', 'bk-tab bk-cmp'), th = el('thead', null, null, t);
+  const h1 = el('tr', null, null, th), h2 = el('tr', null, null, th);
+  el('th', 'kx', 'Tanggal / Paddock', h1).rowSpan = 2;
+  el('th', 'hb', 'BKM', h1).colSpan = 4; el('th', 'hw sep', D ? 'WO ' + (D.no || '') : 'WO', h1).colSpan = 5; el('th', 'st', 'Komparasi', h1).rowSpan = 2;
+  ['Orang', 'HK', 'Luas (Ha)', 'Unit · HM/KM · Output'].forEach(h => el('th', 'hb', h, h2));
+  ['Open', 'Close', 'HK rencana', 'HK realisasi', 'Unit realisasi'].forEach((h, i) => el('th', 'hw' + (i ? '' : ' sep'), h, h2));
+  const tb = el('tbody', null, null, t);
+  keys.forEach(k => {
+    const b = bk.get(k), w = WK.get(k), d = D ? diffKey(b, w) : [], tr = el('tr', null, null, tb), any = b || w;
+    const td = el('td', 'kx', null, tr);
+    el('b', null, any.iso ? dmy(any.iso) + ' ' + hariOf(any.iso) : 'Tanggal ?', td); el('div', null, (any.sh ? 'Shift ' + any.sh + ' · ' : '') + (any.pad || '(tanpa paddock)'), td);
+    if (b && b.warn) el('div', 'bwarn', '\u26a0 ' + b.warn + ' baris BKM masih ada peringatan', td);
+    if (b) {
+      el('td', 'bc hbd', String(b.names.size), tr); el('td', 'bc hbd', fmtN(b.hk), tr);
+      el('td', 'bc hbd', b.ha ? fmtN(b.ha) : '-', tr).title = outTxt(b.oth) ? 'Output lain (tanpa unit): ' + outTxt(b.oth) : '';
+      const uc = el('td', 'hbd', null, tr);
+      b.units.forEach(u => el('div', null, u.code + (u.impl.size ? ' \u21b3 ' + [...u.impl].join(', ') : '') + ' · ' + fmtN(u.hm) + (outTxt(u.out) ? ' · ' + outTxt(u.out) : ''), uc));
+      if (!b.units.size) uc.textContent = '-';
+    } else { const e = el('td', 'bna hbd', 'tidak ada di BKM', tr); e.colSpan = 4; }
+    if (w) {
+      el('td', 'bc hwd sep', w.open ? fmtN(w.open) : '-', tr); el('td', 'bc hwd', w.hasClose ? fmtN(w.close) : '-', tr);
+      el('td', 'bc hwd', w.hkP ? fmtN(w.hkP) : '-', tr); el('td', 'bc hwd', w.hasHkR ? fmtN(w.hkR) : '-', tr);
+      const uc = el('td', 'hwd', null, tr);
+      w.real.forEach(r => el('div', null, r.code + ' · ' + fmtN(r.hm) + ' ' + r.hmu + (outTxt(r.out) ? ' · ' + outTxt(r.out) : ''), uc));
+      if (!w.real.size) uc.textContent = w.plan.size ? 'rencana: ' + [...w.plan.values()].map(p => p.code).join(', ') : '-';
+      uc.title = w.rows.length ? 'Baris Operation WO: ' + w.rows.join(', ') : '';
+    } else { const e = el('td', 'bna hwd sep', D ? 'tidak ada di WO' : '', tr); e.colSpan = 5; }
+    const st = el('td', 'st' + (D ? d.length ? ' bad' : ' ok' : ''), null, tr);
+    if (!D) st.textContent = '';
+    else if (!d.length) { st.textContent = '\u2713 Cocok'; n0.ok++; }
+    else { n0.bad++; d.forEach(x => el('div', null, '\u26a0 ' + x, st)); }
+  });
+  wrap.appendChild(t);
+  if (D) root.insertBefore(el('p', 'bk-cap', keys.length + ' tanggal/paddock · ' + n0.ok + ' cocok · ' + n0.bad + ' berbeda. Dicocokkan dengan tanggal + paddock' + (W.shift ? ' + shift' : '') + '; baris WO dengan tanggal & paddock yang sama dijumlahkan.'), wrap);
   wrap.scrollTop = keep;
 }

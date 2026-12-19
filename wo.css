@@ -611,3 +611,25 @@ button.nt[hidden]{display:none}
 .bk-tab .bk-ed{width:150px;height:24px;margin:0 4px;border:1px solid #1a7f4b;border-radius:5px;padding:0 6px;background:var(--paper);color:var(--ink);font:inherit;font-size:12px}
 .bk-tab td.bfixd{background:color-mix(in srgb,#1a7f4b 13%,var(--paper));color:#14663c;font-weight:600}
 .bk-un{border:none;background:none;padding:0 2px;color:var(--mute);font:inherit;font-size:11px;text-decoration:underline;cursor:pointer}
+/* Cek BKM: Olah (kiri BKM | kanan WO) */
+.bk-olah{margin-left:auto;height:34px;padding:0 16px;border:none;border-radius:8px;background:#1a7f4b;color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.bk-olah:hover{filter:brightness(1.1)}
+.bk-back{height:30px}
+.bk-um{margin:0 0 10px;padding:6px 10px;border:1px solid var(--line);border-radius:8px}
+.bk-um summary{cursor:pointer;font-size:12.5px;font-weight:600}
+.bk-umt{width:auto;min-width:420px;margin:4px 0}
+.bk-umt tr.bfixr td{background:color-mix(in srgb,#1a7f4b 10%,var(--paper))}
+.bk-split{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 8px}
+.bk-half{padding:8px 12px;border-radius:8px;border:1px solid var(--line)}
+.bk-half.bkm{background:color-mix(in srgb,#2563eb 6%,var(--paper));border-color:color-mix(in srgb,#2563eb 30%,var(--line))}
+.bk-half.wo{background:color-mix(in srgb,#1a7f4b 6%,var(--paper));border-color:color-mix(in srgb,#1a7f4b 30%,var(--line))}
+.bk-half h3{margin:0 0 6px;font-size:14px}
+.bk-half label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--mute)}
+.bk-half select{height:32px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--paper);color:var(--ink);font:inherit;font-size:13px;max-width:100%}
+.bk-sumline{margin:6px 0 0;font-size:12px}
+.bk-cmp th.hb{background:#2c4f94}.bk-cmp th.hw{background:#1a6b45}.bk-cmp th.st,.bk-cmp th.kx{background:var(--head)}
+.bk-cmp td.hbd{background:color-mix(in srgb,#2563eb 5%,var(--paper))}.bk-cmp td.hwd{background:color-mix(in srgb,#1a7f4b 5%,var(--paper))}
+.bk-cmp .sep{border-left:3px solid var(--head)}
+.bk-cmp td.kx{white-space:nowrap}.bk-cmp td.kx div{font-size:11.5px;color:var(--mute)}.bk-cmp td.kx .bwarn{color:#b45309}
+.bk-cmp td.st{min-width:240px;font-size:11.5px;line-height:1.4}.bk-cmp td.st.ok{color:#1a7f4b;font-weight:600}.bk-cmp td.st.bad{color:#b3261e}
+@media(max-width:900px){.bk-split{grid-template-columns:1fr}}
