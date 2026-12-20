@@ -1,4 +1,10 @@
 {
  "v": 1,
- "lokasi": []
+ "lokasi": [
+  {"kode": "KM5", "ket": "Lokasi Unit"},
+  {"kode": "KM8", "ket": "Gudang"},
+  {"kode": "KM10", "ket": "Mess"},
+  {"kode": "F1", "ket": "Office"},
+  {"kode": "F2", "ket": "Mess"}
+ ]
 }
