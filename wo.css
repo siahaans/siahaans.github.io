@@ -720,3 +720,22 @@ td:has(> input.oh)::after{content:'Overhead';position:absolute;right:8px;top:50%
 .bi-pt tr.bi-bad td{background:color-mix(in srgb,#b3261e 8%,var(--paper))}
 .bi-cnt.bad{color:#b3261e;font-weight:600}
 .rp-h4{margin:12px 0 4px;font-size:12.5px}
+/* pilihan WO (Olah & Incursion): No WO · pekerjaan kiri, Forecast Start abu-abu kanan */
+.bk-hctl .bk-wpf{flex:1;min-width:160px;display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--mute)}
+.bk-wp{position:relative;min-width:0}
+.bk-wpb{width:100%;height:34px;display:flex;align-items:center;gap:12px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.bk-wpb:hover{border-color:var(--mute)}.bk-wpb:focus-visible{outline:2px solid #4da3ff;outline-offset:1px}
+.bk-wp .l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bk-wp .l.ph{color:var(--mute)}
+.bk-wp .r{flex:none;color:var(--mute);font-size:11.5px;font-variant-numeric:tabular-nums}
+.bk-wpb .car{flex:none;color:var(--mute);font-size:11px}
+.bk-wpc{margin-left:6px;padding:0 5px;border-radius:4px;background:var(--grey);color:var(--mute);font-size:10px;font-weight:700;vertical-align:1px}
+.bk-wpp{position:fixed;z-index:80;display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.24);overflow:hidden}
+.bk-wpp input{flex:none;margin:8px;height:32px;padding:0 9px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);font:inherit;font-size:13px}
+.bk-wpp input:focus{outline:2px solid #4da3ff;outline-offset:-1px}
+.bk-wpp ul{list-style:none;margin:0;padding:0 0 6px;overflow:auto;flex:1;min-height:0}
+.bk-wpp li{display:flex;align-items:baseline;gap:16px;padding:6px 12px;font-size:13px;color:var(--ink);cursor:pointer}
+.bk-wpp li.act{background:color-mix(in srgb,#4da3ff 16%,var(--paper))}
+.bk-wpp li.on .l{font-weight:700}
+.bk-wpp li.none{color:var(--mute);cursor:default}
+.bk-wpp li:not(.none):hover{background:color-mix(in srgb,#4da3ff 10%,var(--paper))}

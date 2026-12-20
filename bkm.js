@@ -356,8 +356,60 @@ const addTo = (o, k, n) => { o[k] = (o[k] || 0) + n; };
 const outTxt = o => Object.entries(o).filter(([, n]) => n).map(([u, n]) => fmtN(n) + ' ' + u).join(' · ');
 
 // ringkasan sekumpulan baris BKM: orang, HK, luas (Output Ha baris tanpa unit), output lain, per unit (HM/KM, output per UoM)
-// teks pilihan WO: No WO · deskripsi · Forecast Start · closed
-const woTxt = d => { const ds = [...new Set((d.rows || []).map(r => txt(r.desc)).filter(Boolean))]; return (d.no || '(tanpa nomor)') + (ds.length ? ' · ' + ds[0] + (ds.length > 1 ? ' +' + (ds.length - 1) : '') : '') + (/^\d{4}-\d{2}-\d{2}$/.test(d.start || '') ? ' · Forecast Start ' + dmy(d.start) : '') + (d.closed ? ' · closed' : ''); };
+// pilihan WO (pengganti <select>, yang tidak bisa diberi gaya): No WO · pekerjaan di kiri, Forecast Start abu-abu rata kanan, ada kotak cari.
+// Keyboard: Enter / Spasi / ↓ membuka, ketik untuk mencari, ↑ ↓ memilih, Enter memakai, Esc menutup.
+const woL = d => { const ds = [...new Set((d.rows || []).map(r => txt(r.desc)).filter(Boolean))]; return (d.no || '(tanpa nomor)') + (ds.length ? ' · ' + ds[0] + (ds.length > 1 ? ' +' + (ds.length - 1) : '') : ''); };
+const woS = d => /^\d{4}-\d{2}-\d{2}$/.test(d.start || '') ? 'Forecast Start ' + dmy(d.start) : '';
+let wpN = 0;
+function woPicker(parent, docs, value, onPick, name) {
+  const wrap = el('div', 'bk-wp', null, parent), btn = el('button', 'bk-wpb', null, wrap);
+  btn.type = 'button'; btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-label', name);
+  const parts = (d, p) => { const l = el('span', 'l', woL(d), p); if (d.closed) el('span', 'bk-wpc', 'closed', l); el('span', 'r', woS(d), p); };
+  const cur = docs.find(d => d.id === value);
+  if (cur) parts(cur, btn); else el('span', 'l ph', '— pilih WO —', btn);
+  el('span', 'car', '\u25be', btn);
+  let pop = null;
+  const out = e => { if (pop && !wrap.contains(e.target)) close(false); }, scr = e => { if (pop && !pop.contains(e.target)) close(false); }, off = () => close(false);
+  const close = focus => {
+    if (!pop) return; pop.remove(); pop = null; btn.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('mousedown', out, true); document.removeEventListener('scroll', scr, true); removeEventListener('resize', off);
+    if (focus) btn.focus();
+  };
+  const open = () => {
+    if (pop) return;
+    pop = el('div', 'bk-wpp', null, wrap);
+    const q = el('input', null, null, pop), ul = el('ul', null, null, pop), id = 'bkwp' + (++wpN);
+    q.type = 'search'; q.placeholder = 'Cari No WO, pekerjaan, tanggal…'; q.autocomplete = 'off'; q.setAttribute('aria-label', 'Cari WO'); q.setAttribute('aria-controls', id);
+    ul.id = id; ul.setAttribute('role', 'listbox'); ul.setAttribute('aria-label', name);
+    let act = 0, list = [];
+    const mark = () => { [...ul.children].forEach((li, i) => li.classList.toggle('act', i === act && !!list.length)); const a = list.length && ul.children[act]; if (a) { a.scrollIntoView({ block: 'nearest' }); q.setAttribute('aria-activedescendant', a.id); } else q.removeAttribute('aria-activedescendant'); };
+    const pick = d => { close(true); if (d.id !== value) onPick(d.id); };
+    const fill = keep => {
+      const t = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+      list = docs.filter(d => { const s = (woL(d) + ' ' + woS(d) + (d.closed ? ' closed' : '')).toLowerCase(); return t.every(x => s.includes(x)); });
+      ul.replaceChildren();
+      list.forEach((d, i) => { const li = el('li', d.id === value ? 'on' : null, null, ul); li.id = id + '-' + i; li.dataset.id = d.id; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', String(d.id === value)); parts(d, li); li.onmousedown = e => e.preventDefault(); li.onclick = () => pick(d); });
+      if (!list.length) el('li', 'none', 'Tidak ada WO yang cocok.', ul);
+      act = keep ? Math.max(0, list.findIndex(d => d.id === value)) : 0; mark();
+    };
+    q.oninput = () => fill(false);
+    q.onkeydown = e => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); act = Math.max(0, Math.min(list.length - 1, act + (e.key === 'ArrowDown' ? 1 : -1))); mark(); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (list[act]) pick(list[act]); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }
+      else if (e.key === 'Tab') close(false);
+    };
+    // posisi tetap (fixed) di bawah tombol, atau di atas bila ruang bawah sempit, supaya tidak terpotong panel
+    const r = btn.getBoundingClientRect(), below = innerHeight - r.bottom - 10, above = r.top - 10, up = below < 240 && above > below;
+    Object.assign(pop.style, { left: r.left + 'px', width: r.width + 'px', maxHeight: Math.min(440, up ? above : below) + 'px' });
+    if (up) pop.style.bottom = (innerHeight - r.top + 2) + 'px'; else pop.style.top = (r.bottom + 2) + 'px';
+    btn.setAttribute('aria-expanded', 'true'); fill(true); q.focus();
+    document.addEventListener('mousedown', out, true); document.addEventListener('scroll', scr, true); addEventListener('resize', off);
+  };
+  btn.onclick = () => pop ? close(true) : open();
+  btn.onkeydown = e => { if (e.key === 'ArrowDown') { e.preventDefault(); open(); } };
+  return wrap;
+}
 function stats(xs, m) {
   const s = { names: new Set(), hk: 0, hkT: 0, hkO: 0, hkM: 0, ha: 0, oth: {}, units: new Map(), ten: new Map(), warn: 0 };
   xs.forEach(x => {
@@ -524,11 +576,8 @@ async function renderOlah(root, toast) {
   /* ---------- kanan: WO pilihan (tidak terhubung dengan kiri) ---------- */
   el('h3', null, 'WO', R);
   const docs = (S.wos || []).slice().sort((a, b) => String(a.no).localeCompare(String(b.no))), cr = el('div', 'bk-hctl', null, R);
-  const rs = el('select', null, null, lbl(cr, 'Pilih WO'));
-  el('option', null, '— pilih WO —', rs).value = '';
-  docs.forEach(d => { el('option', null, woTxt(d), rs).value = d.id; });
-  const W = docs.find(d => d.id === S.o.pick) || null;
-  rs.value = W ? W.id : ''; rs.onchange = () => { S.o.pick = rs.value; S.o.wd = ''; renderOlah(root, toast); };
+  const W = docs.find(d => d.id === S.o.pick) || null, pf = el('div', 'bk-wpf', null, cr); el('span', null, 'Pilih WO', pf);
+  woPicker(pf, docs, W ? W.id : '', id => { S.o.pick = id; S.o.wd = ''; renderOlah(root, toast); }, 'Pilih WO');
   if (!W) { el('p', 'bk-sumline', docs.length ? 'Pilih WO untuk melihat baris Operation-nya. No WO yang ada di BKM bisa dilihat di sebelah kiri.' : 'Daftar WO tidak tersedia.', R); }
   else {
     const plan = r => txt(r.open) || txt(r.hk) || (r.units || []).some(u => !u.x && txt(u.code));   // baris yang punya rencana
@@ -696,10 +745,8 @@ function renderInc(root, toast) {
 
   /* ---- kanan: lembar WO ---- */
   const R = el('div', 'bi-r', null, body);
-  const wl = el('label', 'bi-f', null, R); el('span', null, 'WO tujuan', wl); const ws = el('select', null, null, wl);
-  el('option', null, '— pilih WO —', ws).value = '';
-  docs.forEach(d => { el('option', null, woTxt(d), ws).value = d.id; });
-  ws.value = W ? W.id : ''; ws.onchange = () => { I.wo = ws.value; A.clear(); rerender(); };
+  const wl = el('div', 'bi-f', null, R); el('span', null, 'WO tujuan', wl);
+  woPicker(wl, docs, W ? W.id : '', id => { I.wo = id; A.clear(); rerender(); }, 'WO tujuan');
   const drop = t => {                                                                  // lepas / klik ke tujuan t (indeks baris atau 'new')
     const src = I.drag || I.sel; I.drag = null; if (!src || !W) return;
     if (src.item) A.set(src.item, t);
