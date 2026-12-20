@@ -344,17 +344,20 @@ const outTxt = o => Object.entries(o).filter(([, n]) => n).map(([u, n]) => fmtN(
 
 // ringkasan sekumpulan baris BKM: orang, HK, luas (Output Ha baris tanpa unit), output lain, per unit (HM/KM, output per UoM)
 function stats(xs, m) {
-  const s = { names: new Set(), hk: 0, hkT: 0, hkO: 0, ha: 0, oth: {}, units: new Map(), warn: 0 };
+  const s = { names: new Set(), hk: 0, hkT: 0, hkO: 0, ha: 0, oth: {}, units: new Map(), ten: new Map(), warn: 0 };
   xs.forEach(x => {
     const v = x.v; if (x.w.length) s.warn++;
     if (txt(v.nama)) s.names.add(key(v.nama));
     if (!isNaN(x.hk)) { s.hk += x.hk; if (txt(v.unit)) s.hkO += x.hk; else s.hkT += x.hk; }   // Tenaga = tanpa unit, Operator/Driver = dengan unit
     const out = nv(v.out), uom = txt(v.uom) || '-';
-    if (txt(v.unit)) {
-      const code = uCode(v.unit, m), kk = key(code);
-      if (!s.units.has(kk)) s.units.set(kk, { code, impl: new Set(), hm: 0, out: {} });
-      const U = s.units.get(kk); if (txt(v.impl)) U.impl.add(txt(v.impl)); U.hm += nv(v.hm); if (out) addTo(U.out, uom, out);
-    } else if (out) { if (key(uom) === 'ha') s.ha += out; else addTo(s.oth, uom, out); }
+    if (txt(v.unit)) {                                   // per unit + implement
+      const code = uCode(v.unit, m), impl = txt(v.impl), kk = key(code) + '|' + key(impl);
+      if (!s.units.has(kk)) s.units.set(kk, { code, impl, hm: 0, out: {}, xs: [] });
+      const U = s.units.get(kk); U.xs.push(x); U.hm += nv(v.hm); if (out) addTo(U.out, uom, out);
+    } else {                                             // tenaga: output per UoM
+      if (out) { if (key(uom) === 'ha') s.ha += out; else addTo(s.oth, uom, out); }
+      const tk = key(uom); if (!s.ten.has(tk)) s.ten.set(tk, { uom, out: 0, xs: [] }); const T = s.ten.get(tk); T.xs.push(x); T.out += out;
+    }
   });
   return s;
 }
@@ -434,25 +437,29 @@ async function renderOlah(root, toast) {
     if (s.warn) el('span', 'bwarn', ' \u26a0 ' + s.warn, lab);
     el('td', 'bc', fmtN(s.hkT), tr); el('td', 'bc', fmtN(s.hkO), tr);
     el('td', 'bc', s.ha ? fmtN(s.ha) : '-', tr).title = outTxt(s.oth) ? 'Output lain tenaga: ' + outTxt(s.oth) : '';
-    el('td', 'bun', [...s.units.values()].map(u => u.code).join(', ') || '-', tr);
+    el('td', 'bun', [...new Set([...s.units.values()].map(u => u.code))].join(', ') || '-', tr);
     const tog = () => { S.o.open[path] = !S.o.open[path]; renderOlah(root, toast); };
     tr.onclick = tog; tr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tog(); } };
     if (!open) return;
     if (lv === 1) kidsOf(n).forEach((k, i) => node(k, path + '>' + i + ':' + key(k.label), 2));
     else padTable(n);
   };
-  // di bawah Operasi: tabel per paddock (tenaga, operator/driver, unit & implement, HM/KM, output, UoM)
+  // di bawah Operasi: tabel per paddock. Unit, Implement, UoM bisa diubah langsung (tercatat sebagai perbaikan baris BKM)
   const padTable = n => {
     const holder = el('td', 'bptd', null, el('tr', 'bpad', null, lb)); holder.colSpan = 5;
+    el('p', 'bk-hint', 'Unit, Implement, dan UoM bisa diubah langsung. Unit & Implement ikut diterapkan ke semua baris di file ini yang namanya sama; UoM hanya untuk baris ini. Kosongkan untuk kembali ke isi file. Perubahan tercatat sebagai perbaikan (bisa dibatalkan di Cek BKM).', holder);
     const t = el('table', 'bk-pt'), h = el('tr', null, null, el('thead', null, null, t)), b = el('tbody', null, null, t);
-    ['Paddock', 'Tenaga (HK)', 'Operator / Driver (HK)', 'Unit · Implement', 'HM/KM', 'Output', 'UoM'].forEach(x => el('th', null, x, h));
+    ['Paddock', 'Tenaga (HK)', 'Operator / Driver (HK)', 'Unit', 'Implement', 'HM/KM', 'Output', 'UoM'].forEach(x => el('th', null, x, h));
     const tot = { hkT: 0, hkO: 0, hm: 0, out: {} };
     kidsOf(n).forEach(p => {
       const s = stats(p.xs, m), lines = [];
-      s.units.forEach(u => { const o = Object.entries(u.out).filter(([, v]) => v); (o.length ? o : [['', 0]]).forEach(([uom, v], i) => lines.push([u.code + (u.impl.size ? ' \u21b3 ' + [...u.impl].join(', ') : ''), i ? '' : fmtN(u.hm), v ? fmtN(v) : '-', uom || '-'])); tot.hm += u.hm; Object.entries(u.out).forEach(([k, v]) => addTo(tot.out, k, v)); });
-      const to = Object.entries(Object.assign(s.ha ? { Ha: s.ha } : {}, s.oth)).filter(([, v]) => v);
-      to.forEach(([uom, v]) => { lines.push(['Tenaga', '-', fmtN(v), uom]); addTo(tot.out, uom, v); });
-      if (!lines.length) lines.push(['-', '-', '-', '-']);
+      s.units.forEach(u => {
+        const o = Object.entries(u.out).filter(([, v]) => v);
+        (o.length ? o : [['', 0]]).forEach(([uom, v], i) => lines.push({ u, unit: u.code, impl: u.impl, hm: i ? '' : fmtN(u.hm), out: v ? fmtN(v) : '-', uom, xs: u.xs, xu: u.xs.filter(x => (txt(x.v.uom) || '-') === (uom || '-')) }));
+        tot.hm += u.hm; Object.entries(u.out).forEach(([k, v]) => addTo(tot.out, k, v));
+      });
+      s.ten.forEach(tn => { if (!tn.out) return; lines.push({ ten: true, unit: 'Tenaga', impl: '', hm: '-', out: fmtN(tn.out), uom: tn.uom === '-' ? '' : tn.uom, xs: tn.xs, xu: tn.xs }); addTo(tot.out, tn.uom, tn.out); });
+      if (!lines.length) lines.push({ none: true });
       tot.hkT += s.hkT; tot.hkO += s.hkO;
       lines.forEach((ln, i) => {
         const r = el('tr', i ? 'cont' : 'first', null, b);
@@ -461,13 +468,28 @@ async function renderOlah(root, toast) {
           if (s.warn) pc.title = s.warn + ' baris BKM di paddock ini masih ada peringatan';
           el('td', 'bc', fmtN(s.hkT), r).rowSpan = lines.length; el('td', 'bc', fmtN(s.hkO), r).rowSpan = lines.length;
         }
-        el('td', ln[0] === 'Tenaga' ? 'bten' : '', ln[0], r); el('td', 'bc', ln[1], r); el('td', 'bc', ln[2], r); el('td', 'bc', ln[3], r);
+        if (ln.none) { ['-', '-', '-', '-', '-'].forEach(x => el('td', 'bc', x, r)); return; }
+        const ed = (f, val, ph) => { const c = el('td', 'bed', null, r), i2 = el('input', null, null, c); i2.value = val; i2.placeholder = ph || ''; i2.setAttribute('aria-label', FNAME[f] + ' ' + p.label + (ln.unit ? ' ' + ln.unit : '')); i2.autocomplete = 'off'; i2.spellcheck = false; i2.onchange = () => edit(f, ln, i2.value.trim()); if (ln.xs.some(x => S.fix[x.r] && S.fix[x.r][f] != null)) c.classList.add('bfixd'); return c; };
+        if (ln.ten) { el('td', 'bten', 'Tenaga', r); el('td', null, '', r); } else { ed('unit', ln.unit, 'kode unit'); ed('impl', ln.impl, '(tanpa implement)'); }
+        el('td', 'bc', ln.hm, r); el('td', 'bc', ln.out, r); ed('uom', ln.uom, 'UoM');
       });
     });
     const f = el('tr', 'btot', null, el('tfoot', null, null, t));
-    el('td', null, 'Total', f); el('td', 'bc', fmtN(tot.hkT), f); el('td', 'bc', fmtN(tot.hkO), f); el('td', null, '', f); el('td', 'bc', fmtN(tot.hm), f);
+    el('td', null, 'Total', f); el('td', 'bc', fmtN(tot.hkT), f); el('td', 'bc', fmtN(tot.hkO), f); el('td', null, '', f).colSpan = 2; el('td', 'bc', fmtN(tot.hm), f);
     el('td', 'bc', outTxt(tot.out) || '-', f).colSpan = 2;
     holder.appendChild(t);
+  };
+  // ubah Unit / Implement (ikut ke semua baris di file ini yang namanya tampil sama) atau UoM (hanya baris ini); kosong = kembali ke isi file
+  const edit = (f, ln, v) => {
+    let rows = f === 'uom' ? ln.xu : ln.xs, more = 0;
+    if (f === 'unit' || (f === 'impl' && ln.impl)) {
+      const cur = key(f === 'unit' ? ln.unit : ln.impl), same = y => y.k && txt(y.v.unit) && (f === 'unit' ? key(uCode(y.v.unit, m)) : key(y.v.impl)) === cur;
+      const extra = S.B.rows.filter(y => !rows.includes(y) && same(y) && (v || (S.fix[y.r] && S.fix[y.r][f] != null)));
+      more = extra.length; rows = rows.concat(extra);
+    }
+    rows.forEach(x => setFix(x.r, f, v && uRaw(v) === uRaw(x.raw[f]) ? '' : v));   // sama dengan isi file = bukan perbaikan
+    checkBkm(S.B, S.M, S.fix); saveFix(); renderOlah(root, toast);
+    if (toast) toast(FNAME[f] + (v ? ' diubah menjadi "' + v + '"' : ' dikembalikan ke isi file') + ' untuk ' + (rows.length - more) + ' baris' + (more ? ', juga ' + more + ' baris lain dengan nama yang sama' : '') + '.');
   };
   sel.forEach(d => {
     if (!S.o.d) { const hr = el('tr', 'bdate', null, lb), c = el('td', null, d === '?' ? 'Tanggal tidak valid' : dmy(d) + ' ' + hariOf(d), hr); c.colSpan = 5; }
