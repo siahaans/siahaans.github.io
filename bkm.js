@@ -22,7 +22,7 @@ const LETTER = { hari: 'A', tgl: 'B', mandor: 'G', nama: 'I', abs: 'K', hk: 'L',
 const FNAME = { hari: 'Hari', tgl: 'Tanggal', mandor: 'Nama Mandor', nama: 'Nama Karyawan', abs: 'Kode Absensi', hk: 'HK', desc: 'Desc', wo: 'No WO', pad: 'Paddock',
   shift: 'Shift', unit: 'Unit', impl: 'Implement', hm: 'HM/KM', out: 'Output', uom: 'UoM' };
 const colNo = l => [...l].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
-export const RULES = [['tgl', 'Tanggal'], ['nama', 'Nama mandor & karyawan'], ['abs', 'Kode absensi'], ['hk', 'HK'], ['wo', 'No WO'], ['desc', 'Deskripsi (kode operasi)'], ['pad', 'Paddock']];
+export const RULES = [['tgl', 'Tanggal'], ['nama', 'Nama mandor & karyawan'], ['abs', 'Kode absensi'], ['shift', 'Shift'], ['hk', 'HK'], ['wo', 'No WO'], ['desc', 'Deskripsi (kode operasi)'], ['pad', 'Paddock']];
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const BLN = { jan: 1, januari: 1, feb: 2, februari: 2, mar: 3, maret: 3, apr: 4, april: 4, mei: 5, may: 5, jun: 6, juni: 6, jul: 7, juli: 7, agu: 8, agt: 8, agustus: 8, aug: 8, august: 8,
   sep: 9, sept: 9, september: 9, okt: 10, oktober: 10, oct: 10, october: 10, nov: 11, nopember: 11, november: 11, des: 12, desember: 12, dec: 12, december: 12 };
@@ -86,6 +86,7 @@ const hkNum = v => typeof v === 'number' ? v : /^\s*\d+([.,]\d+)?\s*$/.test(Stri
 export const fmtN = n => String(Math.round(n * 1000) / 1000).replace('.', ',');
 // nilai yang dipakai = perbaikan (bila ada) atau isi file
 const vOf = (x, fix, k) => { const f = fix[x.r]; return f && f[k] != null && f[k] !== '' ? f[k] : x.raw[k]; };
+const SHIFT = /^(shift\s*)?[12]$/i;                    // Shift sah: 1 atau 2 (boleh ditulis "Shift 1")
 export function checkBkm(B, M, fix) {      // M = {ops, pads} (null = master gagal dimuat, aturannya dilewati); fix = {baris: {field: nilai}}
   fix = fix || {};
   const groups = new Map();
@@ -106,7 +107,9 @@ export function checkBkm(B, M, fix) {      // M = {ops, pads} (null = master gag
     if (!txt(v.nama)) add('nama', 'nama', 'Nama karyawan kosong.');
     if (!v.abs) add('abs', 'abs', 'Kode absensi kosong.');
     else if (!['K', 'L', 'M'].includes(v.abs)) add('abs', 'abs', 'Kode absensi "' + v.abs + '" tidak dikenal (harus K, L, atau M).');
-    if (!x.k) return;                                   // aturan HK, No WO, Desc, Paddock hanya untuk kode K
+    if (!x.k) return;                                   // aturan Shift, HK, No WO, Desc, Paddock hanya untuk kode K
+    if (!txt(v.shift)) add('shift', 'shift', 'Shift kosong (harus 1 atau 2).');
+    else if (!SHIFT.test(txt(v.shift))) add('shift', 'shift', 'Shift "' + txt(v.shift) + '" tidak dikenal (harus 1 atau 2).');
     if (!txt(v.hk)) add('hk', 'hk', 'HK kosong.');
     else if (isNaN(x.hk = hkNum(v.hk))) add('hk', 'hk', 'HK bukan angka: "' + txt(v.hk) + '".');
     else if (txt(v.nama) && x.iso) { const g = x.iso + '|' + key(v.nama); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(x); }
@@ -233,7 +236,7 @@ export function renderBkm(root, toast, ctx) {
     if (!aH.length && !aK.length) el('span', 'bk-none', 'tidak ada lagi.', bar);
     if (nFixAll) { const b = el('button', 'bk-sv g', 'Hapus semua perbaikan (' + nFixAll + ' baris)', bar); b.type = 'button'; b.onclick = () => { if (!confirm('Hapus semua perbaikan untuk file ini?')) return; S.fix = {}; redo(); }; }
   }
-  el('p', 'bk-hint', 'HK, No WO, Deskripsi, dan Paddock hanya dicek untuk baris berkode absensi K (' + nK + ' baris). Klik kotak di atas untuk menampilkan barisnya saja. Tombol Solve: Hari & HK ganda otomatis, lainnya isi perbaikan sendiri. Perbaikan hanya tersimpan di browser ini, file Excel tidak diubah.', body);
+  el('p', 'bk-hint', 'Shift, HK, No WO, Deskripsi, dan Paddock hanya dicek untuk baris berkode absensi K (' + nK + ' baris). Klik kotak di atas untuk menampilkan barisnya saja. Tombol Solve: Hari & HK ganda otomatis, lainnya isi perbaikan sendiri. Perbaikan hanya tersimpan di browser ini, file Excel tidak diubah.', body);
 
   // filter
   const fl = el('div', 'bk-flt', null, body);
@@ -259,7 +262,7 @@ export function renderBkm(root, toast, ctx) {
     cap.textContent = list.length ? 'Menampilkan ' + Math.min(list.length, MAXR) + ' dari ' + list.length + ' baris' + (list.length > MAXR ? ' (persempit dengan filter tanggal atau pencarian).' : '.') : 'Tidak ada baris yang cocok dengan filter.';
     const showFix = rows.some(x => x.padFix);
     const t = el('table', 'bk-tab'), hr = el('tr', null, null, el('thead', null, null, t));
-    ['Baris', 'Hari', 'Tanggal', 'Nama Mandor (G)', 'Nama Karyawan (I)', 'Abs (K)', 'HK (L)', 'No WO (O)', 'Deskripsi (N)', 'Paddock (Q)'].concat(showFix ? ['Perbaikan Paddock'] : [], ['Peringatan']).forEach(h => el('th', null, h, hr));
+    ['Baris', 'Hari', 'Tanggal', 'Shift (E)', 'Nama Mandor (G)', 'Nama Karyawan (I)', 'Abs (K)', 'HK (L)', 'No WO (O)', 'Deskripsi (N)', 'Paddock (Q)'].concat(showFix ? ['Perbaikan Paddock'] : [], ['Peringatan']).forEach(h => el('th', null, h, hr));
     const tb = el('tbody', null, null, t);
     list.slice(0, MAXR).forEach(x => {
       const tr = el('tr', x.w.length ? 'bw' : '', null, tb), fx = S.fix[x.r] || {};
@@ -271,7 +274,7 @@ export function renderBkm(root, toast, ctx) {
         return c;
       };
       el('td', 'bn', String(x.r), tr);
-      cell('hari', ''); cell('tgl', 'bnw'); cell('mandor', ''); cell('nama', ''); cell('abs', 'bc');
+      cell('hari', ''); cell('tgl', 'bnw'); cell('shift', 'bc', !x.k); cell('mandor', ''); cell('nama', ''); cell('abs', 'bc');
       cell('hk', 'bc', !x.k); cell('wo', 'bnw', !x.k); cell('desc', 'bds', !x.k); cell('pad', 'bnw', !x.k);
       if (showFix) {
         const fc = el('td', 'bfx', null, tr);
@@ -291,14 +294,19 @@ export function renderBkm(root, toast, ctx) {
         if (S.edit && S.edit.r === x.r && S.edit.i === wi) {          // isi perbaikan manual
           el('span', null, FNAME[w.f] + ': ', line);
           const i = el('input', 'bk-ed', null, line); i.value = shown(w.f, x.v[w.f]); i.setAttribute('aria-label', 'Perbaikan ' + FNAME[w.f] + ' baris ' + x.r);
-          if (w.f === 'tgl') i.placeholder = 'dd/mm/yyyy'; if (w.f === 'abs') i.placeholder = 'K / L / M';
+          if (w.f === 'tgl') i.placeholder = 'dd/mm/yyyy'; if (w.f === 'abs') i.placeholder = 'K / L / M'; if (w.f === 'shift') i.placeholder = '1 / 2';
           const ok = el('button', 'bk-sv', 'OK', line), no = el('button', 'bk-sv g', 'Batal', line); ok.type = no.type = 'button';
           const go = () => {
             let v = i.value.trim();
             if (w.f === 'abs') v = v.toUpperCase();
             if (w.f === 'tgl' && v && !toIso(v)) { toast && toast('Tanggal tidak dikenali. Tulis seperti 02/12/2026.'); i.focus(); return; }
             if (w.f === 'tgl' && v) v = dmy(toIso(v));
-            S.edit = null; setFix(x.r, w.f, v); redo();
+            if (w.f === 'shift' && v && !SHIFT.test(v)) { toast && toast('Shift harus 1 atau 2.'); i.focus(); return; }
+            if (w.f === 'shift' && v) v = v.slice(-1);
+            // Shift: ikut diisikan ke baris lain mandor & tanggal yang sama yang Shift-nya kosong (belum diperbaiki)
+            const same = w.f === 'shift' && v ? rows.filter(y => y !== x && y.k && y.iso === x.iso && key(y.v.mandor) === key(x.v.mandor) && !txt(y.raw.shift) && (S.fix[y.r] || {}).shift == null) : [];
+            S.edit = null; setFix(x.r, w.f, v); same.forEach(y => setFix(y.r, 'shift', v)); redo();
+            if (same.length && toast) toast('Shift ' + v + ' juga diisikan ke ' + same.length + ' baris lain (mandor ' + txt(x.v.mandor) + ', ' + dmy(x.iso) + ') yang Shift-nya kosong.');
           };
           ok.onclick = go; no.onclick = () => { S.edit = null; renderBkm(root, toast); };
           i.onkeydown = e => { if (e.key === 'Enter') go(); if (e.key === 'Escape') no.onclick(); };
@@ -307,7 +315,7 @@ export function renderBkm(root, toast, ctx) {
         }
         el('span', null, '\u26a0 ' + w.msg + ' ', line);
         const b = el('button', 'bk-sv', 'Solve', line); b.type = 'button';
-        b.title = w.auto ? (w.how ? 'Otomatis, ' + w.how : 'Otomatis: ' + FNAME[w.f] + ' = ' + shown(w.f, w.auto[w.f])) : w.f === 'pad' ? 'Isi kolom Perbaikan Paddock (bebas)' : 'Isi perbaikan ' + FNAME[w.f];
+        b.title = w.auto ? (w.how ? 'Otomatis, ' + w.how : 'Otomatis: ' + FNAME[w.f] + ' = ' + shown(w.f, w.auto[w.f])) : w.f === 'pad' ? 'Isi kolom Perbaikan Paddock (bebas)' : w.f === 'shift' ? 'Isi Shift 1 atau 2 (ikut diisikan ke baris lain mandor & tanggal yang sama yang Shift-nya kosong)' : 'Isi perbaikan ' + FNAME[w.f];
         b.onclick = () => {
           if (w.auto) { applyAuto(w, x.r); redo(); toast && toast(w.grp ? 'HK ' + txt(x.v.nama) + ' ' + w.how + '.' : FNAME[w.f] + ' baris ' + x.r + ' = ' + shown(w.f, w.auto[w.f]) + '.'); }
           else if (w.f === 'pad') { const i = tr.querySelector('td.bfx input'); if (i) i.focus(); }
@@ -320,7 +328,7 @@ export function renderBkm(root, toast, ctx) {
         const u = el('button', 'bk-un', 'batal', line); u.type = 'button'; u.title = 'Kembalikan ke isi file';
         u.onclick = () => { setFix(x.r, f, ''); redo(); };
       });
-      if (!x.k) el('div', 'bna', ['L', 'M'].includes(x.v.abs) ? 'Kode ' + x.v.abs + ': HK, No WO, Deskripsi, Paddock tidak dicek.' : 'HK, No WO, Deskripsi, Paddock belum dicek (kode absensi bukan K).', wc);
+      if (!x.k) el('div', 'bna', ['L', 'M'].includes(x.v.abs) ? 'Kode ' + x.v.abs + ': Shift, HK, No WO, Deskripsi, Paddock tidak dicek.' : 'Shift, HK, No WO, Deskripsi, Paddock belum dicek (kode absensi bukan K).', wc);
     });
     wrap.replaceChildren(t);
   }
