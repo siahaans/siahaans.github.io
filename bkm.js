@@ -380,9 +380,12 @@ async function renderOlah(root, toast) {
   const keepL = (root.querySelector('.bk-half.bkm .bk-scroll') || {}).scrollTop || 0, keepR = (root.querySelector('.bk-half.wo .bk-scroll') || {}).scrollTop || 0;
   root.textContent = '';
   const top = el('div', 'bk-up', null, root);
-  const back = el('button', 'bk-sv g bk-back', '\u2190 Kembali ke Cek BKM', top); back.type = 'button'; back.onclick = () => { S.mode = ''; renderBkm(root, toast); };
+  const back = el('button', 'bk-sv g bk-back', '\u2190 Kembali ke Cek BKM', top); back.type = 'button'; back.onclick = () => { S.mode = ''; if (S.inc) S.inc.open = false; renderBkm(root, toast); };
   const K = S.B.rows.filter(x => x.k), nw = K.filter(x => x.w.length).length;
+  const ib = el('button', 'bk-olah bk-incb', 'Incursion \u21c4', top); ib.type = 'button'; ib.title = 'Tarik data BKM ke lembar WO, preview, lalu kirim ke WO';
+  ib.onclick = () => { S.inc = S.inc || { asg: new Map() }; Object.assign(S.inc, { open: true, preview: false, d: S.o.d || '', wo: S.inc.wo || S.o.pick || '' }); renderInc(root, toast); };
   el('div', 'bk-info', S.name + ' · diolah ' + K.length + ' baris berkode K' + (nw ? ' · ' + nw + ' baris masih ada peringatan (tetap diolah, ditandai \u26a0)' : ''), top);
+  top.appendChild(ib);
   const m = umap(), D = olahBkm(S.B, S.fix);
   if (!D.size) { el('p', 'bk-empty', 'Tidak ada baris berkode K untuk diolah.', root); return; }
   if (!S.wos) {
@@ -537,4 +540,221 @@ async function renderOlah(root, toast) {
     rw.appendChild(t); rw.scrollTop = keepR;
   }
   lw.scrollTop = keepL;
+  renderInc(root, toast);
+}
+
+/* ======================= INCURSION: data BKM (kiri) ditarik ke lembar WO (kanan), preview, lalu Kirim =======================
+ * Yang ditarik: baris paddock (tanggal + operasi + paddock) atau satu Operasi (semua paddock-nya, dicocokkan otomatis dengan
+ * baris WO bertanggal & paddock sama; yang tidak ada = baris baru). Dilepas di area "baris baru" = baris di luar rencana (Open kosong).
+ * Pemetaan: Jlh Realisasi = HK tenaga + operator/driver; Close = total output ber-UoM Ha (bila ada);
+ * realisasi unit: unit, implement, Jlh 1, HM/Rit = HM/KM (UoM ikut Est unit rencana, selain itu HM), Output = output unit ber-UoM Ha/m/rit.
+ * Isi yang sudah ada diganti (unit yang sama diganti, unit lain tetap). Kirim = WO dibuka di Input Realisasi, diisi, lalu disimpan
+ * seperti Simpan biasa (tercatat di Riwayat). Sebelum menulis dicek ulang: bila baris WO berubah sejak preview, pengiriman dibatalkan. */
+const OUOM = { ha: 'Ha', m: 'm', rit: 'rit' };
+function incItems(D, iso) {                     // baris paddock untuk satu tanggal
+  const out = [];
+  [...(D.get(iso) || new Map())].sort((a, b) => a[1].label.localeCompare(b[1].label)).forEach(([wk, w]) =>
+    [...w.kids].sort((a, b) => a[1].label.localeCompare(b[1].label)).forEach(([ok, o]) =>
+      [...o.kids].sort((a, b) => a[1].label.localeCompare(b[1].label)).forEach(([pk, p]) => {
+        const x0 = p.xs[0], pad = txt((S.fix[x0.r] || {}).pad) || txt(x0.v.pad);
+        out.push({ key: iso + '|' + wk + '|' + ok + '|' + pk, iso, wo: w.label, wk, op: o.label, ok, code: o.code, full: o.full, pad, sh: shOf(x0.v.shift), label: p.label, xs: p.xs });
+      })));
+  return out;
+}
+// nilai yang dikirim dari sekumpulan baris paddock BKM (digabung bila beberapa ke baris WO yang sama)
+function incVals(items, m) {
+  const xs = items.flatMap(it => it.xs), s = stats(xs, m), units = new Map(), skip = {};
+  let ha = s.ha;
+  s.units.forEach(u => {
+    const kk = key(u.code); if (!units.has(kk)) units.set(kk, { code: u.code, impl: '', hm: 0, out: 0, ouom: '' });
+    const U = units.get(kk); if (!U.impl && u.impl) U.impl = u.impl; U.hm += u.hm;
+    Object.entries(u.out).forEach(([uo, v]) => {
+      if (key(uo) === 'ha') ha += v;
+      const o = OUOM[key(uo)];
+      if (o && (!U.ouom || U.ouom === o)) { U.ouom = o; U.out += v; } else if (v) addTo(skip, uo, v);
+    });
+  });
+  Object.entries(s.oth).forEach(([uo, v]) => addTo(skip, uo, v));
+  return { hk: s.hkT + s.hkO, ha, units: [...units.values()], skip };
+}
+const fmtV = n => n ? fmtN(n) : '';
+// baris WO setelah diisi data BKM (ganti): Jlh Realisasi, Close (bila ada Ha), unit sama diganti, unit lain tetap
+function incApply(r, V) {
+  const L = (r.units || []).map(u => Object.assign({}, u));
+  V.units.forEach(b => {
+    let e = L.find(x => !x.x && key(x.code) === key(b.code)) || L.find(x => x.x && key(x.rcode) === key(b.code));
+    if (!e) { e = { code: '', impl: '', jlh: '', est: '', estu: 'HM', x: true }; L.push(e); }
+    Object.assign(e, { rcode: b.code, rimpl: b.impl || (!e.x ? txt(e.impl) : ''), rjlh: '1', rhm: fmtV(b.hm), rhmu: (!e.x && txt(e.estu)) || 'HM', rout: fmtV(b.out), ruom: b.out ? b.ouom : (e.ruom || 'Ha') });
+  });
+  return { uom: fmtV(V.hk), close: V.ha ? fmtN(V.ha) : txt(r.close), units: L };
+}
+const uTxt = u => (txt(u.rcode) || txt(u.code)) + (u.x ? ' (luar rencana)' : '') + (txt(u.rhm) || txt(u.rout) ? ' · ' + (txt(u.rhm) || '0') + ' ' + (txt(u.rhmu) || 'HM') + (txt(u.rout) ? ' · ' + txt(u.rout) + ' ' + (txt(u.ruom) || '') : '') : ' · (belum ada realisasi)');
+const rowSig = r => [txt(r.date), shOf(r.shift), key(r.paddock), txt(r.uom), txt(r.close), (r.units || []).map(u => [key(u.code), key(u.rcode), txt(u.rhm), txt(u.rout), u.x ? 1 : 0].join(':')).join(',')].join('|');
+
+// rencana pengiriman: kelompok per baris tujuan
+function incPlan(W, m) {
+  const A = S.inc.asg, groups = new Map(), items = incItems(S.inc.D, S.inc.d).filter(it => A.has(it.key));
+  items.forEach(it => {
+    const t = A.get(it.key), gk = t === 'new' ? 'new|' + it.iso + '|' + it.sh + '|' + key(it.pad) + '|' + (it.code || key(it.full)) : 'r' + t;
+    if (!groups.has(gk)) groups.set(gk, { row: t === 'new' ? -1 : t, items: [] });
+    groups.get(gk).items.push(it);
+  });
+  return [...groups.values()].sort((a, b) => (a.row < 0) - (b.row < 0) || a.row - b.row).map(g => {
+    const it0 = g.items[0], V = incVals(g.items, m), notes = [];
+    let before, after, row = null;
+    if (g.row >= 0) {
+      row = W.rows[g.row]; before = { uom: txt(row.uom), close: txt(row.close), units: row.units || [] }; after = incApply(row, V);
+      const iso = row.date || W.start || '';
+      if (iso !== it0.iso) notes.push('Tanggal baris WO ' + (iso ? dmy(iso) : '-') + ' berbeda dengan BKM ' + dmy(it0.iso) + '.');
+      if (key(row.paddock) !== key(it0.pad)) notes.push('Paddock baris WO ' + (txt(row.paddock) || '-') + ' berbeda dengan BKM ' + it0.pad + '.');
+    } else {
+      const op = it0.code && S.M.ops ? getOpByCode(S.M.ops, it0.code) : null;
+      g.nw = { iso: it0.iso, sh: it0.sh || '1', pad: it0.pad, code: it0.code || '', desc: op ? txt(op.desc) : it0.full };
+      before = { uom: '', close: '', units: [] }; after = incApply({ units: [] }, V);
+      notes.push('Baris baru di luar rencana (Open kosong)' + (it0.sh ? '' : ', Shift 1') + '.');
+    }
+    if (Object.keys(V.skip).length) notes.push('Tidak dikirim (UoM tidak ada di WO): ' + outTxt(V.skip) + '.');
+    return Object.assign(g, { V, before, after, notes, sig: row ? rowSig(row) : '' });
+  });
+}
+
+function renderInc(root, toast) {
+  const old = root.querySelector('#bkInc'), keepL = old ? (old.querySelector('.bi-l .bi-sc') || {}).scrollTop || 0 : 0, keepR = old ? (old.querySelector('.bi-r .bi-sc') || {}).scrollTop || 0 : 0;
+  if (old) old.remove();
+  if (!S.inc || !S.inc.open) return;
+  const I = S.inc, m = umap(), D = I.D = olahBkm(S.B, S.fix), dates = [...D.keys()].filter(d => d !== '?').sort();
+  if (!dates.includes(I.d)) I.d = dates[0];
+  const docs = (S.wos || []).slice().sort((a, b) => String(a.no).localeCompare(String(b.no))), W = docs.find(d => d.id === I.wo) || null;
+  const ov = el('div', 'bk-inc', null, root); ov.id = 'bkInc';   // di dalam Sandbox: ikut tersembunyi bila pindah halaman ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Incursion: kirim data BKM ke WO');
+  const box = el('div', 'bi-box', null, ov), hd = el('div', 'bi-hd', null, box);
+  el('h3', null, 'Incursion', hd); el('span', 'bi-sub', 'Tarik baris paddock BKM (kiri) ke baris WO (kanan), cek preview, lalu Kirim.', hd);
+  const x = el('button', 'bi-x', '\u00d7', hd); x.type = 'button'; x.title = 'Tutup'; x.setAttribute('aria-label', 'Tutup Incursion');
+  const close = () => { if (I.asg.size && !I.preview && !confirm('Tutup Incursion? Pilihan yang belum dikirim akan hilang.')) return; I.open = false; I.asg.clear(); I.preview = false; renderInc(root, toast); };
+  x.onclick = close; ov.onkeydown = e => { if (e.key === 'Escape') close(); };
+  const body = el('div', 'bi-body', null, box), foot = el('div', 'bi-ft', null, box);
+  const rerender = () => renderInc(root, toast);
+  const items = incItems(D, I.d), A = I.asg;
+  [...A.keys()].forEach(k => { if (!items.some(it => it.key === k)) A.delete(k); });
+
+  if (I.preview && W) return incPreview(body, foot, W, m, root, toast);
+
+  /* ---- kiri: data BKM ---- */
+  const L = el('div', 'bi-l', null, body);
+  const dl = el('label', 'bi-f', null, L); el('span', null, 'Tanggal BKM', dl); const ds = el('select', null, null, dl);
+  dates.forEach(d => { const o = el('option', null, dmy(d) + ' ' + hariOf(d) + ' · ' + D.get(d).size + ' WO', ds); o.value = d; });
+  ds.value = I.d; ds.onchange = () => { I.d = ds.value; A.clear(); I.sel = null; rerender(); };
+  el('p', 'bk-hint', 'Tarik kartu paddock (atau judul Operasi untuk semua paddock-nya) ke baris WO. Tanpa mouse: klik kartu, lalu klik baris tujuan.', L);
+  const ls = el('div', 'bi-sc', null, L);
+  const tgt = t => t === 'new' ? 'baris baru' : 'baris ' + (t + 1);
+  let lastW = '', lastO = '';
+  items.forEach(it => {
+    if (it.wk !== lastW) { lastW = it.wk; lastO = ''; el('div', 'bi-wo', null, ls).append(el('span', 'blb', 'WO'), ' ' + it.wo); }
+    if (it.ok !== lastO) {
+      lastO = it.ok; const ops = items.filter(y => y.wk === it.wk && y.ok === it.ok), oh = el('div', 'bi-op' + (I.sel && I.sel.op === it.wk + '|' + it.ok ? ' sel' : ''), null, ls);
+      oh.append(el('span', 'blb', 'Operasi'), ' ' + it.op + ' ', el('small', null, '(' + ops.length + ' paddock · tarik untuk semua)'));
+      oh.draggable = true; oh.tabIndex = 0; oh.title = it.full;
+      oh.ondragstart = e => { e.dataTransfer.setData('text/plain', 'op:' + it.wk + '|' + it.ok); I.drag = { op: it.wk + '|' + it.ok }; };
+      oh.onclick = () => { I.sel = I.sel && I.sel.op === it.wk + '|' + it.ok ? null : { op: it.wk + '|' + it.ok }; rerender(); };
+      oh.onkeydown = e => { if (e.key === 'Enter') oh.onclick(); };
+    }
+    const s = stats(it.xs, m), V = incVals([it], m), c = el('div', 'bi-card' + (A.has(it.key) ? ' asg' : '') + (I.sel && I.sel.item === it.key ? ' sel' : '') + ((I.sent || new Set()).has(it.key) ? ' sent' : ''), null, ls);
+    c.draggable = true; c.tabIndex = 0; c.setAttribute('aria-label', 'Paddock ' + it.label);
+    const t1 = el('div', 'bi-ct', null, c); el('span', 'blb pd', 'Paddock', t1); el('b', null, ' ' + it.label, t1);
+    if (s.warn) el('span', 'bwarn', ' \u26a0 ' + s.warn, t1);
+    el('div', 'bi-cd', 'Tenaga ' + fmtN(s.hkT) + ' · Operator/Driver ' + fmtN(s.hkO) + (V.ha ? ' · ' + fmtN(V.ha) + ' Ha' : ''), c);
+    if (V.units.length) el('div', 'bi-cd', V.units.map(u => u.code + (u.hm ? ' ' + fmtN(u.hm) : '') + (u.out ? ' · ' + fmtN(u.out) + ' ' + u.ouom : '')).join(' | '), c);
+    if (A.has(it.key)) { const b = el('div', 'bi-badge', '\u2192 ' + tgt(A.get(it.key)) + ' ', c), u = el('button', 'bk-un', 'batal', b); u.type = 'button'; u.onclick = e => { e.stopPropagation(); A.delete(it.key); rerender(); }; }
+    else if ((I.sent || new Set()).has(it.key)) el('div', 'bi-badge ok', '\u2713 sudah dikirim', c);
+    c.ondragstart = e => { e.dataTransfer.setData('text/plain', 'it:' + it.key); I.drag = { item: it.key }; };
+    c.onclick = () => { I.sel = I.sel && I.sel.item === it.key ? null : { item: it.key }; rerender(); };
+    c.onkeydown = e => { if (e.key === 'Enter') c.onclick(); };
+  });
+  if (!items.length) el('p', 'bk-empty', 'Tidak ada baris berkode K di tanggal ini.', ls);
+
+  /* ---- kanan: lembar WO ---- */
+  const R = el('div', 'bi-r', null, body);
+  const wl = el('label', 'bi-f', null, R); el('span', null, 'WO tujuan', wl); const ws = el('select', null, null, wl);
+  el('option', null, '— pilih WO —', ws).value = '';
+  docs.forEach(d => { const dsc = [...new Set((d.rows || []).map(r => txt(r.desc)).filter(Boolean))]; el('option', null, (d.no || '(tanpa nomor)') + (dsc.length ? ' · ' + dsc[0] : '') + (d.closed ? ' · closed' : ''), ws).value = d.id; });
+  ws.value = W ? W.id : ''; ws.onchange = () => { I.wo = ws.value; A.clear(); rerender(); };
+  const drop = t => {                                                                  // lepas / klik ke tujuan t (indeks baris atau 'new')
+    const src = I.drag || I.sel; I.drag = null; if (!src || !W) return;
+    if (src.item) A.set(src.item, t);
+    else if (src.op) items.filter(it => it.wk + '|' + it.ok === src.op).forEach(it => {   // Operasi: tiap paddock ke baris bertanggal & paddock sama
+      const i = (W.rows || []).findIndex(r => (r.date || W.start) === it.iso && key(r.paddock) === key(it.pad) && (!it.sh || shOf(r.shift) === it.sh));
+      A.set(it.key, i >= 0 ? i : 'new');
+    });
+    I.sel = null; rerender();
+  };
+  const tz = (node, t) => {
+    node.ondragover = e => { e.preventDefault(); node.classList.add('over'); };
+    node.ondragleave = () => node.classList.remove('over');
+    node.ondrop = e => { e.preventDefault(); node.classList.remove('over'); drop(t); };
+    node.onclick = () => { if (I.sel) drop(t); };
+  };
+  if (!W) el('p', 'bk-sumline', 'Pilih WO tujuan.', R);
+  else if (W.closed) el('p', 'bk-err', 'WO ini sudah di-close: tidak bisa diisi.', R);
+  else {
+    const only = el('label', 'bi-chk', null, R), cb = el('input', null, null, only); cb.type = 'checkbox'; cb.checked = I.only !== false; el('span', null, ' Hanya baris tanggal ' + dmy(I.d), only);
+    cb.onchange = () => { I.only = cb.checked; rerender(); };
+    const sc = el('div', 'bi-sc', null, R), t = el('table', 'bk-tab bi-wt'), h = el('tr', null, null, el('thead', null, null, t)), tb = el('tbody', null, null, t);
+    ['No', 'Tanggal', 'Shift · Paddock', 'Deskripsi', 'Open', 'Close', 'Jlh Realisasi', 'Unit'].forEach(x => el('th', null, x, h));
+    (W.rows || []).forEach((r, i) => {
+      const iso = r.date || W.start || ''; if (I.only !== false && iso !== I.d) return;
+      const tr = el('tr', 'bi-row' + (I.sel ? ' pick' : ''), null, tb); tz(tr, i);
+      el('td', 'bn', String(i + 1), tr); el('td', 'bnw', iso ? dmy(iso) : '-', tr);
+      el('td', 'bnw', (txt(r.shift) ? 'Shift ' + txt(r.shift) + ' · ' : '') + (txt(r.paddock) || '-'), tr);
+      el('td', 'bds', txt(r.desc) || '-', tr).title = txt(r.desc);
+      ['open', 'close', 'uom'].forEach(f => el('td', 'bc', txt(r[f]) || '-', tr));
+      const uc = el('td', 'bun', null, tr); (r.units || []).forEach(u => el('div', null, uTxt(u), uc)); if (!(r.units || []).length) uc.textContent = '-';
+      const got = items.filter(it => A.get(it.key) === i);
+      if (got.length) { const nr = el('tr', 'bi-in', null, tb), c = el('td', null, '\u21b3 masuk dari BKM: ' + got.map(it => it.label + ' (' + it.op + ')').join('; '), nr); c.colSpan = 8; }
+    });
+    const nz = el('div', 'bi-new', '\uff0b Lepas di sini untuk membuat baris baru (di luar rencana, Open kosong)', R); tz(nz, 'new');
+    const gn = items.filter(it => A.get(it.key) === 'new'); if (gn.length) el('div', 'bi-in2', '\u21b3 baris baru dari BKM: ' + gn.map(it => it.label + ' (' + it.op + ')').join('; '), R);
+    sc.appendChild(t); setTimeout(() => { sc.scrollTop = keepR; }, 0);
+  }
+  setTimeout(() => { ls.scrollTop = keepL; }, 0);
+
+  /* ---- bawah ---- */
+  el('span', 'bi-cnt', A.size ? A.size + ' baris paddock BKM siap dikirim' + (W ? ' ke ' + (W.no || 'WO') : '') : 'Belum ada yang ditarik ke WO.', foot);
+  const clr = el('button', 'bk-sv g', 'Hapus semua pilihan', foot); clr.type = 'button'; clr.disabled = !A.size; clr.onclick = () => { A.clear(); rerender(); };
+  const pv = el('button', 'bk-olah', 'Preview \u2192', foot); pv.type = 'button'; pv.disabled = !A.size || !W || W.closed;
+  pv.onclick = async () => { pv.disabled = true; pv.textContent = 'Memuat versi terbaru…'; try { S.wos = await S.ctx.list(); } catch (e) { } I.preview = true; rerender(); };
+  setTimeout(() => (ov.querySelector('.bi-x') || ov).focus(), 0);
+}
+
+function incPreview(body, foot, W, m, root, toast) {
+  const I = S.inc, P = incPlan(W, m), rerender = () => renderInc(root, toast);
+  const sc = el('div', 'bi-sc bi-pv', null, body);
+  el('p', 'bk-hint', 'Preview: isi baris WO sebelum (abu-abu) dan sesudah (hijau). Yang sudah ada diganti; unit lain di baris itu tidak berubah. Kirim = disimpan langsung ke WO ' + (W.no || '') + ' dan tercatat di Riwayat.', sc);
+  const t = el('table', 'bk-tab bi-pt'), h = el('tr', null, null, el('thead', null, null, t)), tb = el('tbody', null, null, t);
+  ['Baris WO', 'Dari BKM', 'Jlh Realisasi', 'Close', 'Unit', 'Catatan'].forEach(x => el('th', null, x, h));
+  const ba = (a, b) => { const c = el('td', 'bc'); if (txt(a) !== txt(b)) { el('span', 'bi-old', txt(a) || '-', c); c.append(' \u2192 '); el('span', 'bi-newv', txt(b) || '-', c); } else c.textContent = txt(b) || '-'; return c; };
+  P.forEach(g => {
+    const tr = el('tr', null, null, tb), r = g.row >= 0 ? W.rows[g.row] : null;
+    const c0 = el('td', 'bnw', null, tr);
+    if (r) { el('b', null, 'Baris ' + (g.row + 1), c0); el('div', null, dmy(r.date || W.start || '') + ' · ' + (txt(r.shift) ? 'Shift ' + txt(r.shift) + ' · ' : '') + txt(r.paddock), c0); }
+    else { el('b', null, 'Baris baru', c0); el('div', null, dmy(g.nw.iso) + ' · Shift ' + g.nw.sh + ' · ' + g.nw.pad, c0); el('div', 'bna', g.nw.desc, c0); }
+    el('td', null, g.items.map(it => it.label + ' · ' + it.op).join('\n'), tr).style.whiteSpace = 'pre-line';
+    tr.appendChild(ba(g.before.uom, g.after.uom)); tr.appendChild(ba(g.before.close, g.after.close));
+    const uc = el('td', 'bun', null, tr), bu = g.before.units.map(uTxt), au = g.after.units.map(uTxt);
+    au.forEach((u, i) => { const d = el('div', null, null, uc); if (bu[i] !== u) { if (bu[i]) { el('span', 'bi-old', bu[i], d); d.append(' \u2192 '); } el('span', 'bi-newv', u, d); } else d.textContent = u; });
+    if (!au.length) uc.textContent = '-';
+    el('td', 'bwm', g.notes.join(' '), tr);
+  });
+  sc.appendChild(t);
+  el('span', 'bi-cnt', P.length + ' baris WO akan diisi (' + P.filter(g => g.row < 0).length + ' baris baru).', foot);
+  const bk = el('button', 'bk-sv g', '\u2190 Kembali', foot); bk.type = 'button'; bk.onclick = () => { I.preview = false; rerender(); };
+  const go = el('button', 'bk-olah', 'Kirim ke WO ' + (W.no || ''), foot); go.type = 'button';
+  go.onclick = async () => {
+    if (!confirm('Kirim data BKM ke WO ' + (W.no || '') + '?\n' + P.length + ' baris akan disimpan dan tercatat di Riwayat.')) return;
+    go.disabled = bk.disabled = true; go.textContent = 'Mengirim…';
+    const send = P.map(g => g.row >= 0 ? { row: g.row, sig: g.sig, uom: g.after.uom, close: g.after.close, units: g.after.units } : Object.assign({ row: -1, uom: g.after.uom, close: g.after.close, units: g.after.units }, g.nw));
+    let ok = false;
+    try { ok = S.ctx && S.ctx.send ? await S.ctx.send(W.id, send, rowSig) : false; } catch (e) { toast && toast('Gagal mengirim: ' + e.message); }
+    if (ok) { I.sent = I.sent || new Set(); P.forEach(g => g.items.forEach(it => I.sent.add(it.key))); I.asg.clear(); I.preview = false; try { S.wos = await S.ctx.list(); } catch (e) { } }
+    else { go.disabled = bk.disabled = false; go.textContent = 'Kirim ke WO ' + (W.no || ''); }
+    if (S.ctx && S.ctx.back) S.ctx.back(); else rerender();
+  };
 }

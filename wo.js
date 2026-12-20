@@ -8,7 +8,7 @@ import {loadUnits,unitsOf,getUnit} from "./unit.js";
 
 const $=id=>document.getElementById(id);
 let db;
-const mods={},MV={bkm:9,'nomor-wo':2,timesheet:2,sandbox:7,compile:1,laporan:3,'export-excel':24,summary:22,costing:22,audit:22};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
+const mods={},MV={bkm:10,'nomor-wo':2,timesheet:2,sandbox:7,compile:1,laporan:3,'export-excel':24,summary:22,costing:22,audit:22};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
 let me=null,cur={id:null,status:'open',mode:'plan'},master=null,ops=null,padFail=false,opsFail=false,luasRO=true,sel=-1;
 const MAXR=100;
 const isR=(...r)=>r.includes(me.role)||me.role==='admin';
@@ -1528,11 +1528,39 @@ async function loadSbx(){
  if(!admin){$('sbBkm').hidden=true;$('sbTs').hidden=false;$('sbBody').textContent='Sandbox hanya untuk admin.';return}
  sbTab(ls('sbxTab')==='ts'?'ts':'bkm');
 }
+/* Incursion (Sandbox › Cek BKM › Olah): data BKM dimasukkan ke realisasi WO lewat form WO, lalu disimpan seperti Simpan biasa
+ * (tercatat di Riwayat). P: [{row: indeks baris | -1 (baris baru: iso, sh, pad, code, desc), sig, uom, close, units}].
+ * Bila baris WO berubah sejak preview (sig beda), pengiriman dibatalkan tanpa menulis apa pun. */
+async function bkmSend(id,P,sigOf){
+ if(!okLeave())return false;
+ try{await syncList()}catch(e){}
+ const d=listDocs.find(r=>r.id===id);
+ if(!d){alert('WO tidak ditemukan (sudah dihapus / dipindah ke Approval).');return false}
+ if(stOf(d.x)==='closed'){alert('WO sudah di-close: tidak bisa diisi.');return false}
+ const X=xlDoc(d),bad=P.filter(p=>p.row>=0&&(!X.rows[p.row]||sigOf(X.rows[p.row])!==p.sig));
+ if(bad.length){alert('WO '+(X.no||'')+' berubah sejak preview (baris '+bad.map(p=>p.row+1).join(', ')+'). Buka preview lagi supaya data terbaru yang dipakai. Tidak ada yang dikirim.');return false}
+ openWO(id,d.x,'real',true);show('formv');
+ if(cur.mode!=='real'){alert('Tidak bisa mengisi realisasi WO ini.');return false}
+ let skip=0;
+ P.forEach(p=>{
+  let i=p.row;
+  if(i<0){if(opRows().length>=MAXR){skip++;return}const o=mkRow({code:p.code,desc:p.desc,paddock:p.pad,shift:p.sh||'1',date:p.iso});renum();sync();resolvePad(o);lock();i=opRows().indexOf(o)}
+  const tr=opRows()[i],u=ukRows()[i];if(!tr||!u){skip++;return}
+  tr.querySelector('[data-k=uom]').value=p.uom||'';
+  tr.querySelector('.close').value=p.close||'';
+  setUnits(u,p.units.map(x=>Object.assign(UE(),x)));
+ });
+ calcUK();calc();
+ const err=validate();if(err){alert(err+'\n\nData BKM sudah dimasukkan ke form tapi belum disimpan.');return false}
+ const ok=await save('open');
+ if(ok){listPut(lastSaved.id,{...(listDocs.find(z=>z.id===lastSaved.id)||{}).x,...lastSaved.x});toast('Data BKM terkirim ke WO '+(X.no||'')+(skip?' ('+skip+' baris dilewati: maks '+MAXR+' baris)':'')+'. Tercatat di Riwayat.')}
+ return ok;
+}
 // tab Sandbox: Cek BKM (bkm.js, hanya baca file Excel) | Timesheet & Salinan WO (sandbox.js)
 function sbTab(t){
  ls('sbxTab',t);$('sbTabs').querySelectorAll('button').forEach(b=>{const on=b.dataset.t===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on))});
  $('sbBkm').hidden=t!=='bkm';$('sbTs').hidden=t!=='ts';
- if(t==='bkm')mod('bkm').then(m=>m.renderBkm($('sbBkm'),toast,{list:async()=>{if(!listOk)try{await syncList(SYNC_AGE)}catch(e){}return listDocs.map(xlDoc)}}),e=>{$('sbBkm').textContent='Gagal memuat Cek BKM: '+e.message});
+ if(t==='bkm')mod('bkm').then(m=>m.renderBkm($('sbBkm'),toast,{list:async()=>{try{await syncList(listOk?SYNC_AGE:0)}catch(e){}return listDocs.map(xlDoc)},send:bkmSend,back:()=>loadSbx()}),e=>{$('sbBkm').textContent='Gagal memuat Cek BKM: '+e.message});
  else sbTsLoad();
 }
 $('sbTabs').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(b)sbTab(b.dataset.t)});
