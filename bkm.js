@@ -10,6 +10,7 @@
  */
 import { readSheet } from './xlsx-read.js?v=3';
 import { loadPaddocks, getPaddock } from './paddock.js?v=24';
+import { loadOverhead, ohItems } from './overhead.js?v=1';
 import { loadOps, getOpByCode } from './operation.js';
 import { clean } from './util.js';
 
@@ -124,7 +125,7 @@ export function checkBkm(B, M, fix) {      // M = {ops, pads} (null = master gag
     const pf = fix[x.r] && txt(fix[x.r].pad);           // perbaikan paddock: isi bebas, tidak dicek ke master
     if (!pf) {
       if (!txt(v.pad)) add('pad', 'pad', 'Paddock kosong.');
-      else if (M.pads && !getPaddock(M.pads, txt(v.pad))) add('pad', 'pad', 'Paddock "' + txt(v.pad) + '" tidak ada di Master Paddock.');
+      else if (M.pads && !getPaddock(M.pads, txt(v.pad))) add('pad', 'pad', 'Paddock "' + txt(v.pad) + '" tidak ada di Master Paddock maupun Lokasi Overhead.');
     }
     x.padFix = !!pf || w.some(z => z.k === 'pad');
   });
@@ -157,8 +158,8 @@ const el = (t, c, x, p) => { const e = document.createElement(t); if (c) e.class
 const MAXR = 600;
 
 async function masters() {
-  const [o, p] = await Promise.allSettled([loadOps(), loadPaddocks()]);
-  S.M = { ops: o.status === 'fulfilled' ? o.value : null, pads: p.status === 'fulfilled' ? p.value : null };
+  const [o, p, h] = await Promise.allSettled([loadOps(), loadPaddocks(), loadOverhead()]);   // Lokasi Overhead ikut dianggap paddock sah
+  S.M = { ops: o.status === 'fulfilled' ? o.value : null, pads: p.status === 'fulfilled' ? p.value.concat(h.status === 'fulfilled' ? ohItems(h.value) : []) : null };
 }
 // semua solve otomatis yang tersedia (per jenis)
 function autos(kind) {
@@ -605,6 +606,7 @@ const uTxt = u => (txt(u.rcode) || txt(u.code)) + (u.x ? ' (luar rencana)' : '')
 const rowSig = r => [txt(r.date), shOf(r.shift), key(r.paddock), txt(r.uom), txt(r.close), (r.units || []).map(u => [key(u.code), key(u.rcode), txt(u.rhm), txt(u.rout), u.x ? 1 : 0].join(':')).join(',')].join('|');
 
 // rencana pengiriman: kelompok per baris tujuan
+const padIt = pad => S.M.pads && txt(pad) ? getPaddock(S.M.pads, txt(pad)) : null;
 function incPlan(W, m) {
   const A = S.inc.asg, groups = new Map(), items = incItems(S.inc.D, S.inc.d).filter(it => A.has(it.key));
   items.forEach(it => {
@@ -626,6 +628,10 @@ function incPlan(W, m) {
       before = { uom: '', close: '', units: [] }; after = incApply({ units: [] }, V);
       notes.push('Baris baru di luar rencana (Open kosong)' + (it0.sh ? '' : ', Shift 1') + '.');
     }
+    const pad = row ? txt(row.paddock) : g.nw.pad, pit = padIt(pad);
+    if (!row && pit) g.nw.pad = pit.paddock;                // nama resmi (mis. km5 -> KM5)
+    if (pad && S.M.pads && !pit) { g.bad = true; notes.unshift('Paddock "' + pad + '" tidak ada di Master Paddock maupun Lokasi Overhead, WO akan menolaknya. Perbaiki di Cek BKM (Perbaikan Paddock), atau minta admin menambahkannya di menu Lokasi Overhead.'); }
+    else if (pit && pit.oh) { after.close = before.close; notes.push('Lokasi overhead: Close tidak diisi; HK & HM dibagi ke paddock di Laporan.'); }
     if (Object.keys(V.skip).length) notes.push('Tidak dikirim (UoM tidak ada di WO): ' + outTxt(V.skip) + '.');
     return Object.assign(g, { V, before, after, notes, sig: row ? rowSig(row) : '' });
   });
@@ -674,6 +680,7 @@ function renderInc(root, toast) {
     c.draggable = true; c.tabIndex = 0; c.setAttribute('aria-label', 'Paddock ' + it.label);
     const t1 = el('div', 'bi-ct', null, c); el('span', 'blb pd', 'Paddock', t1); el('b', null, ' ' + it.label, t1);
     if (s.warn) el('span', 'bwarn', ' \u26a0 ' + s.warn, t1);
+    const pit = padIt(it.pad); if (pit && pit.oh) el('span', 'bi-oh', 'Overhead', t1); else if (it.pad && S.M.pads && !pit) el('span', 'bi-unk', 'tidak ada di master', t1);
     el('div', 'bi-cd', 'Tenaga ' + fmtN(s.hkT) + ' + Operator/Driver ' + fmtN(s.hkO) + ' = HK ' + fmtN(V.hk) + (V.ha ? ' · ' + fmtN(V.ha) + ' Ha' : ''), c);
     if (s.hkM) el('div', 'bmn', 'HK mandor ' + fmtN(s.hkM) + ' tidak dihitung', c);
     if (V.units.length) el('div', 'bi-cd', V.units.map(u => u.code + (u.hm ? ' ' + fmtN(u.hm) : '') + (u.out ? ' · ' + fmtN(u.out) + ' ' + u.ouom : '')).join(' | '), c);
@@ -746,7 +753,7 @@ function incPreview(body, foot, W, m, root, toast) {
   ['Baris WO', 'Dari BKM', 'Jlh Realisasi', 'Close', 'Unit', 'Catatan'].forEach(x => el('th', null, x, h));
   const ba = (a, b) => { const c = el('td', 'bc'); if (txt(a) !== txt(b)) { el('span', 'bi-old', txt(a) || '-', c); c.append(' \u2192 '); el('span', 'bi-newv', txt(b) || '-', c); } else c.textContent = txt(b) || '-'; return c; };
   P.forEach(g => {
-    const tr = el('tr', null, null, tb), r = g.row >= 0 ? W.rows[g.row] : null;
+    const tr = el('tr', g.bad ? 'bi-bad' : null, null, tb), r = g.row >= 0 ? W.rows[g.row] : null;
     const c0 = el('td', 'bnw', null, tr);
     if (r) { el('b', null, 'Baris ' + (g.row + 1), c0); el('div', null, dmy(r.date || W.start || '') + ' · ' + (txt(r.shift) ? 'Shift ' + txt(r.shift) + ' · ' : '') + txt(r.paddock), c0); }
     else { el('b', null, 'Baris baru', c0); el('div', null, dmy(g.nw.iso) + ' · Shift ' + g.nw.sh + ' · ' + g.nw.pad, c0); el('div', 'bna', g.nw.desc, c0); }
@@ -758,9 +765,10 @@ function incPreview(body, foot, W, m, root, toast) {
     el('td', 'bwm', g.notes.join(' '), tr);
   });
   sc.appendChild(t);
-  el('span', 'bi-cnt', P.length + ' baris WO akan diisi (' + P.filter(g => g.row < 0).length + ' baris baru).', foot);
+  const nb = P.filter(g => g.bad).length;
+  el('span', 'bi-cnt' + (nb ? ' bad' : ''), nb ? nb + ' baris paddock-nya tidak dikenal (lihat Catatan). Perbaiki dulu sebelum mengirim.' : P.length + ' baris WO akan diisi (' + P.filter(g => g.row < 0).length + ' baris baru).', foot);
   const bk = el('button', 'bk-sv g', '\u2190 Kembali', foot); bk.type = 'button'; bk.onclick = () => { I.preview = false; rerender(); };
-  const go = el('button', 'bk-olah', 'Kirim ke WO ' + (W.no || ''), foot); go.type = 'button';
+  const go = el('button', 'bk-olah', 'Kirim ke WO ' + (W.no || ''), foot); go.type = 'button'; go.disabled = !!nb;
   go.onclick = async () => {
     if (!confirm('Kirim data BKM ke WO ' + (W.no || '') + '?\n' + P.length + ' baris akan disimpan dan tercatat di Riwayat.')) return;
     go.disabled = bk.disabled = true; go.textContent = 'Mengirim…';

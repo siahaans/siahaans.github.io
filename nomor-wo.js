@@ -6,12 +6,12 @@
  *   digit  : panjang nomor urut (0001 = 4)
  *   reset  : nomor urut mulai lagi dari 1: 'none' (tidak pernah) | 'year' (tiap tahun) | 'month' (tiap bulan)
  * Form WO: nextNomor() = nomor urut terbesar yang sudah ada untuk PT + kode yang sama, ditambah 1.
- * Dibaca sebagai file statis (tanpa Firestore). Setelah disimpan, hasilnya dipakai dulu dari localStorage sampai GitHub Pages memperbarui file.
+ * Dibaca sebagai file statis (tanpa Firestore), lihat repofile.js.
  */
-import { ls } from './util.js';
+import { loadRepoText, setPendingText } from './repofile.js';
 
 export const NW_URL = 'nomor-wo.json';
-const CACHE_KEY = 'nomorWoCache', PENDING_KEY = 'nomorWoPending', PENDING_TTL = 15 * 60 * 1000;
+const CACHE_KEY = 'nomorWoCache', PENDING_KEY = 'nomorWoPending';
 export const TOKENS = [['{PT}', 'kode PT, mis. GPA'], ['{KODE}', 'kode pekerjaan'], ['{NO}', 'nomor urut'], ['{TAHUN}', 'tahun, mis. 2026'], ['{THN}', 'tahun 2 digit, mis. 26'], ['{BULAN}', 'bulan 01-12']];
 export const PT_DEF = { 'Global Papua Abadi': 'GPA', 'Murni Nusantara Mandiri': 'MNM' };
 export const RESETS = { none: 'Tidak pernah (terus bertambah)', year: 'Tiap tahun', month: 'Tiap bulan' };
@@ -95,24 +95,6 @@ export function formatIssues(c) {
   return out;
 }
 
-export function setPendingNomorWO(text) { ls(PENDING_KEY, JSON.stringify({ t: Date.now(), text })); ls(CACHE_KEY, text); }
-export async function loadNomorWOText() {
-  let text = null, err = null;
-  try {
-    const r = await fetch(NW_URL, { cache: 'no-cache' });
-    if (r.status === 404) text = '';            // belum ada file = belum ada pengaturan
-    else if (!r.ok) throw new Error('HTTP ' + r.status);
-    else text = await r.text();
-  } catch (e) { err = e; }
-  let pend = null; try { pend = JSON.parse(ls(PENDING_KEY) || 'null'); } catch (e) {}
-  if (pend && pend.text) {
-    if (text != null && text.replace(/\r/g, '') === pend.text.replace(/\r/g, '')) ls(PENDING_KEY, null);
-    else if (Date.now() - pend.t < PENDING_TTL) text = pend.text;
-    else ls(PENDING_KEY, null);
-  }
-  if (text != null) { ls(CACHE_KEY, text); return text; }
-  text = ls(CACHE_KEY);
-  if (text != null) return text;
-  throw err;
-}
+export const setPendingNomorWO = text => setPendingText(CACHE_KEY, PENDING_KEY, text);
+export const loadNomorWOText = () => loadRepoText(NW_URL, CACHE_KEY, PENDING_KEY);
 export const loadNomorWO = async () => parseNomorWO(await loadNomorWOText());

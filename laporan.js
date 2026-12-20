@@ -8,6 +8,8 @@
  *  - Labor    : Jumlah HK (rencana) vs Jlh Realisasi HK.
  *  - Machinery: Est HM/KM/Rit per unit (rencana) vs Realisasi HM/KM/Rit per unit, dipisah per satuan.
  *  - Material : Total Kebutuhan (rencana) vs Realisasi; material pengganti / di luar rencana dicatat atas nama aktualnya.
+ *  - Alokasi Overhead (WO Upkeep): HK & HM/KM/Rit realisasi di Lokasi Overhead (overhead.json, o.oh) dibagi ke paddock sebanding
+ *    luas realisasi (Close Ha) Upkeep di hari & PT yang sama. Hari tanpa luas realisasi = belum teralokasi (ditampilkan terpisah).
  */
 import { num, has, okIso, pk, clean, matsOf, matAct, satAct } from './util.js?v=22';
 
@@ -91,7 +93,43 @@ export function buildReport(o) {
     });
   });
   const acts = [...A.values()].sort((x, y) => y.hk.p - x.hk.p || y.ha.p - x.ha.p || x.name.localeCompare(y.name));
-  return { from, to, today, dept, T, acts };
+  return { from, to, today, dept, T, acts, oh: !dept || UPK(dept) ? ohAlloc(o.docs || [], from, to, o.oh) : null };
+}
+
+const UPK = d => /upkeep/i.test(d || '');
+const addM = (a, b, f) => Object.entries(b).forEach(([k, v]) => { a[k] = (a[k] || 0) + v * (f == null ? 1 : f); });
+export function ohAlloc(docs, from, to, oh) {
+  if (!oh || !oh.size) return null;
+  const O = new Map(), B = new Map(), locs = new Map(), sats = new Set();
+  docs.forEach(d => {
+    if (!UPK(d.dept)) return;
+    const pt = String(d.pt || '').trim();
+    (d.rows || []).forEach(r => {
+      const date = okIso(r.date) ? r.date : okIso(d.start) ? d.start : '', pad = String(r.paddock || '').trim();
+      if (!date || date < from || date > to || !pad) return;
+      const k = date + '\u0000' + pt;
+      if (oh.has(pk(pad))) {
+        const mac = {}, hk = num(r.uom);
+        (r.units || []).forEach(u => { if (has(u.rhm) && num(u.rhm)) { const sa = u.rhmu || 'HM'; mac[sa] = (mac[sa] || 0) + num(u.rhm); sats.add(sa); } });
+        if (!hk && !Object.keys(mac).length) return;
+        const e = getM(O, k, () => ({ date, pt, hk: 0, mac: {} })); e.hk += hk; addM(e.mac, mac);
+        const l = getM(locs, pk(pad) + '|' + pt, () => ({ name: pad, pt, hk: 0, mac: {}, days: new Set() })); l.hk += hk; addM(l.mac, mac); l.days.add(date);
+      } else if (num(r.close) > 0) getM(getM(B, k, () => new Map()), pk(pad), () => ({ name: pad, ha: 0 })).ha += num(r.close);
+    });
+  });
+  if (!O.size) return null;
+  const pads = new Map(), un = [], tot = { hk: 0, mac: {}, ha: 0 };
+  O.forEach((e, k) => {
+    const b = B.get(k), ha = b ? [...b.values()].reduce((a, p) => a + p.ha, 0) : 0;
+    if (!(ha > 0)) { un.push(e); return; }
+    tot.hk += e.hk; addM(tot.mac, e.mac); tot.ha += ha;
+    b.forEach((p, key) => {
+      const f = p.ha / ha, a = getM(pads, key + '|' + e.pt, () => ({ name: p.name, pt: e.pt, ha: 0, hk: 0, mac: {}, det: [] }));
+      a.ha += p.ha; a.hk += e.hk * f; addM(a.mac, e.mac, f); a.det.push({ date: e.date, ha: p.ha, all: ha, f, hk: e.hk * f, mac: Object.fromEntries(Object.entries(e.mac).map(([sa, v]) => [sa, v * f])) });
+    });
+  });
+  const byName = (x, y) => x.pt.localeCompare(y.pt) || x.name.localeCompare(y.name, undefined, { numeric: true });
+  return { sats: [...sats].sort(), locs: [...locs.values()].sort(byName), pads: [...pads.values()].sort(byName), un: un.sort((x, y) => x.date.localeCompare(y.date)), tot, multiPt: new Set([...O.values()].map(e => e.pt)).size > 1 };
 }
 
 /* status satu pasangan rencana vs realisasi */
@@ -259,5 +297,35 @@ export function renderReport(el, R) {
     cell(tr, m.name, 'rnm'); cell(tr, m.sat || '-'); pvRow(tr, m, fut); cell(tr, [...m.acts].join(', '), 'rac');
   });
   if (!mats.length) { const tr = h('tr', null, null, tb), td = cell(tr, 'Tidak ada rencana / realisasi material pada periode ini.', 'rem'); td.colSpan = 8 + (fut ? 1 : 0); }
+  if (R.oh) renderOh(el, R.oh);
   h('p', 'rp-foot', 'Sesuai = selisih paling banyak ' + TOL + '% dari rencana s/d hari ini. Belum diisi = rencana sudah jatuh tempo tetapi realisasinya kosong. Belum jatuh tempo = semua rencananya setelah hari ini.', el);
+}
+
+// 6. alokasi overhead (Upkeep)
+function renderOh(el, H) {
+  const s = section(el, 'Alokasi Overhead (Upkeep)', 'HK dan HM/KM/Rit realisasi di Lokasi Overhead dibagi ke paddock sebanding luas realisasi (Close) Upkeep di hari dan PT yang sama. Angka ini sudah termasuk di Labor dan Machinery di atas; bagian ini hanya menunjukkan pembebanannya ke paddock.');
+  const pt = H.multiPt ? [['PT']] : [], sat = H.sats.map(x => [x, 'rn']), mv = (m, x) => m[x] ? fx(m[x]) : '-';
+  const sum = (L, f) => L.reduce((a, x) => a + f(x), 0);
+  let tb = table(s, [['Lokasi overhead']].concat(pt, [['Hari', 'rn', 'Jumlah hari ada kegiatan'], ['HK', 'rn']], sat), 'oh');
+  H.locs.forEach(l => { const tr = h('tr', null, null, tb); cell(tr, l.name, 'rnm'); if (H.multiPt) cell(tr, l.pt || '-'); cell(tr, String(l.days.size), 'rn'); cell(tr, fx(l.hk), 'rn'); H.sats.forEach(x => cell(tr, mv(l.mac, x), 'rn')); });
+  { const tr = h('tr', 'tot', null, tb); cell(tr, 'Total', 'rnm'); if (H.multiPt) cell(tr, ''); cell(tr, '', 'rn'); cell(tr, fx(sum(H.locs, l => l.hk)), 'rn'); H.sats.forEach(x => cell(tr, fx(sum(H.locs, l => l.mac[x] || 0)), 'rn')); }
+  h('h4', 'rp-h4', 'Dibagi ke paddock', s);
+  if (!H.pads.length) h('p', 'rp-sub', 'Belum ada yang bisa dibagi: tidak ada luas realisasi Upkeep di hari-hari tersebut.', s);
+  else {
+    tb = table(s, [['Paddock']].concat(pt, [['Luas realisasi (Ha)', 'rn', 'Luas realisasi (Close) Upkeep pada hari-hari yang ada kegiatan overhead; dasar pembagian'], ['Bagian HK', 'rn']], H.sats.map(x => ['Bagian ' + x, 'rn']), [['', 'tg']]), 'oh');
+    H.pads.forEach(p => {
+      const tr = h('tr', null, null, tb); cell(tr, p.name, 'rnm'); if (H.multiPt) cell(tr, p.pt || '-');
+      cell(tr, fx(p.ha), 'rn'); cell(tr, fx(p.hk), 'rn'); H.sats.forEach(x => cell(tr, mv(p.mac, x), 'rn'));
+      const dt = h('tr', 'rp-det', null, tb), td = h('td', null, null, dt); td.colSpan = 3 + pt.length + H.sats.length;
+      const db = table(td, [['Tanggal'], ['Luas paddock (Ha)', 'rn'], ['Luas semua paddock (Ha)', 'rn'], ['Porsi', 'rn'], ['Bagian HK', 'rn']].concat(H.sats.map(x => ['Bagian ' + x, 'rn'])), 'units');
+      p.det.forEach(d => { const r = h('tr', null, null, db); cell(r, dLong(d.date)); cell(r, fx(d.ha), 'rn'); cell(r, fx(d.all), 'rn'); cell(r, Math.round(d.f * 1000) / 10 + '%', 'rn'); cell(r, fx(d.hk), 'rn'); H.sats.forEach(x => cell(r, mv(d.mac, x), 'rn')); });
+      toggler(tr, dt, 'Rincian per hari ' + p.name);
+    });
+    const tr = h('tr', 'tot', null, tb); cell(tr, 'Total', 'rnm'); if (H.multiPt) cell(tr, '');
+    cell(tr, fx(sum(H.pads, p => p.ha)), 'rn'); cell(tr, fx(H.tot.hk), 'rn'); H.sats.forEach(x => cell(tr, fx(H.tot.mac[x] || 0), 'rn')); cell(tr, '');
+  }
+  if (H.un.length) {
+    const hk = sum(H.un, e => e.hk), m = {}; H.un.forEach(e => addM(m, e.mac));
+    h('p', 'rp-fill warn', 'Belum teralokasi: ' + [fx(hk) + ' HK'].concat(Object.entries(m).map(([x, v]) => fx(v) + ' ' + x)).join(', ') + ' pada ' + H.un.map(e => dShort(e.date) + (H.multiPt && e.pt ? ' (' + e.pt + ')' : '')).join(', ') + ', karena tidak ada luas realisasi Upkeep di hari itu.', s);
+  }
 }
