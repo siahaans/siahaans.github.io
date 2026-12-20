@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lokasi Overhead</title>
+<link rel="stylesheet" href="base.css">
+<style>
+:root{--bg:#e9ebef;--paper:#fff;--ink:#111;--mute:#5b6270;--line:#c9cdd4;--head:#1f3a73;--grey:#f1f3f6;--inp:#fff;--chg:rgba(46,160,67,.16);--bad:#b3261e;--oh:#7c3aed;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#15171b;--paper:#1e2127;--ink:#e8e8e8;--mute:#9aa0aa;--line:#3a3f48;--head:#2c4f94;--grey:#262a31;--inp:#1e2127;--chg:rgba(46,160,67,.28);--oh:#a78bfa}}
+.top{max-width:900px;margin:0 auto 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.paper{max-width:900px;margin:0 auto;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:16px}
+h1{margin:0;font-size:20px;color:var(--oh)}
+.lead{margin:4px 0 14px;color:var(--mute);font-size:13px;line-height:1.55;max-width:72ch}
+.h2r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.h2r h2{margin:0 auto 0 0;font-size:15px}
+.h2r h2 small{font-weight:400;color:var(--mute);font-size:13px}
+.h2r input{height:32px;padding:0 9px;border:1px solid var(--line);border-radius:4px;background:var(--inp);color:var(--ink);font:inherit;font-size:13px;width:220px}
+.kerr{margin-bottom:10px;padding:9px 12px;border:1px solid var(--bad);background:rgba(179,38,30,.1);border-radius:6px;font-size:13px;color:var(--bad)}
+table{border-collapse:collapse;width:100%;min-width:480px}
+th{text-align:left}
+td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th.no,td.no{width:40px;text-align:right}td.no{color:var(--mute)}
+td.kd{width:200px;font:700 13px Consolas,Menlo,monospace}
+td.act{width:40px;text-align:right}
+td input{width:100%;height:30px;padding:0 8px;border:1px solid var(--line);border-radius:4px;background:var(--inp);color:var(--ink);font:inherit;font-size:13px}
+td.kd input{font:700 13px Consolas,Menlo,monospace;text-transform:uppercase}
+td input:focus,.h2r input:focus{outline:2px solid #4da3ff;outline-offset:-1px}
+tbody tr.alt{background:var(--grey)}
+tbody tr.chg td{background:var(--chg)}
+tbody tr.bad td.kd input,tbody tr.bad td.kd{color:var(--bad);border-color:var(--bad)}
+.hlp{font-size:12px;color:var(--mute);line-height:1.5;margin:8px 0 0}
+dialog{width:min(640px,94vw);padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)}
+dialog input[type=text],dialog input[type=password]{width:100%;height:36px;padding:0 9px;margin-top:3px;border:1px solid var(--line);border-radius:4px;background:var(--inp);color:var(--ink);font:inherit;font-size:14px}
+dialog textarea{width:100%;padding:8px;border:1px solid var(--line);border-radius:4px;background:var(--inp);color:var(--ink);font:13px Consolas,Menlo,monospace}
+button.dg{background:var(--bad);border-color:var(--bad);color:#fff}
+.ghx{font-size:12px;color:var(--mute);line-height:1.5;margin:0 0 10px}
+@media(max-width:700px){.h2r input{width:100%;order:3}}
+</style>
+</head>
+<body>
+<p id="ld" style="text-align:center;padding:30px">Memuat...</p>
+<div id="app" hidden>
+ <div class="top"><span id="who"></span><button class="g" id="bGh" hidden>&#9881; GitHub</button><button class="g" id="bHome">&larr; Beranda</button><button class="g" id="bWO">Work Order</button><button class="g" id="bOut">Keluar</button></div>
+ <div class="paper">
+  <h1>Lokasi Overhead</h1>
+  <p class="lead">Lokasi yang bukan paddock tanam tetapi ada kegiatannya, misalnya jalan KM5, camp, atau workshop. Kode di sini boleh dipakai sebagai Paddock di WO dan BKM. Di Laporan, HK dan HM/KM/Rit realisasinya dibagi ke paddock Upkeep sebanding luas realisasi (Close) di hari yang sama.</p>
+  <div class="pend" id="pend" hidden><span id="pendTxt"></span><button id="bPush">Simpan ke GitHub</button><button class="g" id="bDiscard">Batalkan</button></div>
+  <div class="h2r"><h2>Daftar lokasi <small id="kCt"></small></h2><input id="q" type="search" placeholder="Cari kode / keterangan..." autocomplete="off"><button class="g" id="bPaste" hidden>Tempel Daftar</button><button id="bAdd" hidden>+ Tambah Lokasi</button></div>
+  <div class="kerr" id="kErr" hidden></div>
+  <div class="scroll"><table>
+   <thead><tr><th class="no">No</th><th>Kode (ditulis di kolom Paddock)</th><th>Keterangan</th><th id="thAct" hidden></th></tr></thead>
+   <tbody id="tb"></tbody>
+  </table></div>
+  <p id="msg"></p>
+  <p class="hlp" id="kHlp"></p>
+ </div>
+</div>
+<dialog id="dlgPaste">
+ <h2>Tempel Daftar Lokasi</h2>
+ <p class="ghx">Satu lokasi per baris: <b>Kode</b>, lalu keterangan (opsional) setelah tab, titik koma, atau tanda <b>=</b>. Contoh: <code>KM5 = Jalan KM 5</code>. Kode yang sudah ada diperbarui keterangannya.</p>
+ <textarea id="pTxt" rows="10" spellcheck="false"></textarea>
+ <p class="derr" id="pErr"></p>
+ <div class="dbtn"><span style="flex:1"></span><button type="button" class="g" id="pCancel">Batal</button><button type="button" id="pOk">Tambahkan</button></div>
+</dialog>
+<dialog id="dlgGh">
+ <h2>Pengaturan GitHub</h2>
+ <p class="ghx">Lokasi Overhead disimpan sebagai <b>commit</b> ke file JSON di GitHub (token yang sama dengan halaman Master). Token butuh akses <b>Contents: Read and write</b> hanya untuk repo ini dan disimpan di browser ini saja.</p>
+ <label>Repo (pemilik/nama)<input id="ghRepo" type="text" autocomplete="off" placeholder="siahaans/siahaans.github.io"></label>
+ <label>Branch (kosongkan = branch utama)<input id="ghBranch" type="text" autocomplete="off"></label>
+ <label>Path file<input id="ghPath" type="text" autocomplete="off" placeholder="overhead.json"></label>
+ <label>Token<input id="ghToken" type="password" autocomplete="off" placeholder="github_pat_..."></label>
+ <p class="derr" id="ghMsg"></p>
+ <div class="dbtn"><button type="button" class="g" id="ghTest">Uji Koneksi</button><button type="button" class="dg" id="ghClear">Hapus Token</button><span style="flex:1"></span><button type="button" class="g" id="ghClose">Tutup</button><button type="button" id="ghSave">Simpan Pengaturan</button></div>
+</dialog>
+<div id="toast" hidden></div>
+<script type="module">
+import {auth,signOut,onAuthStateChanged,connect} from "./firebase.js?v=20";
+import {ls} from "./util.js";
+import {createGithub} from "./github.js";
+import {loadPaddocks} from "./paddock.js?v=24";
+import {cleanKode,parseOverhead,serializeOverhead,loadOverheadText,setPendingOverhead} from "./overhead.js?v=1";
+const $=id=>document.getElementById(id);
+let base=null,work=null,isAdmin=false,email='',pads=new Set(),timer;
+function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{e.hidden=true},3800)}
+async function getRole(u){try{const {snap}=await connect(u.uid);return snap.exists()?(snap.data().role||''):''}catch(e){return ''}}
+onAuthStateChanged(auth,async u=>{
+ if(!u){location.replace('index.html');return}
+ email=u.email||'';$('who').textContent=email;
+ try{
+  const [role,text]=await Promise.all([getRole(u),loadOverheadText()]);
+  isAdmin=role==='admin';setBase(text);
+  $('bGh').hidden=$('bAdd').hidden=$('bPaste').hidden=$('thAct').hidden=!isAdmin;
+  $('ld').hidden=true;$('app').hidden=false;draw();
+  loadPaddocks().then(l=>{pads=new Set(l.map(p=>cleanKode(p.paddock)));draw()},()=>{});   // kode tidak boleh sama dengan nama paddock
+ }catch(e){$('ld').textContent='Gagal memuat overhead.json: '+e.message+'.'}
+});
+const sig=L=>serializeOverhead({lokasi:L.filter(l=>l.kode||l.ket)});
+function setBase(text){base=text;work=parseOverhead(text).lokasi;work.forEach(l=>{l._o=l.kode+'\u0000'+l.ket})}
+const changed=()=>sig(work)!==sig(parseOverhead(base).lokasi);
+function issues(){
+ const out=[],seen=new Map();
+ work.forEach((l,i)=>{if(l.kode){if(!seen.has(l.kode))seen.set(l.kode,[]);seen.get(l.kode).push(i+1)}});
+ const dup=[...seen].filter(([,v])=>v.length>1),clash=[...seen.keys()].filter(k=>pads.has(k));
+ if(dup.length)out.push('Kode ganda: '+dup.map(([k,v])=>k+' (baris '+v.join(', ')+')').join('; ')+'.');
+ if(clash.length)out.push('Sudah ada di Master Paddock (pakai paddock itu saja): '+clash.join(', ')+'.');
+ const nk=work.map((l,i)=>!l.kode&&l.ket?i+1:0).filter(Boolean);
+ if(nk.length)out.push('Kode belum diisi di baris '+nk.join(', ')+'.');
+ return{out,bad:new Set(dup.map(([k])=>k).concat(clash))};
+}
+function pend(){$('pend').hidden=!changed();$('pendTxt').textContent='Perubahan belum disimpan ke GitHub.'}
+addEventListener('beforeunload',e=>{if(work&&changed()){e.preventDefault();e.returnValue=''}});
+const rowCls=(l,n,bad)=>[n%2?'alt':'',l._o!==l.kode+'\u0000'+l.ket?'chg':'',bad.has(l.kode)?'bad':''].filter(Boolean).join(' ');
+const count=()=>work.filter(l=>l.kode).length;
+function draw(){
+ const terms=$('q').value.toLowerCase().split(/\s+/).filter(Boolean),fr=document.createDocumentFragment(),{bad}=issues();let n=0;
+ work.forEach((l,i)=>{
+  if(terms.length&&!terms.every(t=>(l.kode+' '+l.ket).toLowerCase().includes(t)))return;
+  const tr=document.createElement('tr');tr.className=rowCls(l,n++,bad);
+  const td=cls=>{const x=document.createElement('td');if(cls)x.className=cls;tr.appendChild(x);return x};
+  td('no').textContent=i+1;const kd=td('kd'),kt=td('kt');
+  if(isAdmin){
+   const a=document.createElement('input');a.value=l.kode;a.maxLength=30;a.setAttribute('aria-label','Kode baris '+(i+1));a.autocomplete='off';a.spellcheck=false;
+   const b=document.createElement('input');b.value=l.ket;b.setAttribute('aria-label','Keterangan baris '+(i+1));b.autocomplete='off';
+   a.oninput=()=>{l.kode=cleanKode(a.value);live()};a.onchange=()=>{a.value=l.kode};b.oninput=()=>{l.ket=b.value.trim();live()};
+   kd.appendChild(a);kt.appendChild(b);
+   const x=document.createElement('button');x.type='button';x.className='g sm';x.textContent='\u00d7';x.title='Hapus '+(l.kode||'baris ini');x.setAttribute('aria-label','Hapus baris '+(i+1));
+   x.onclick=()=>{work.splice(i,1);draw();toast('Lokasi dihapus (belum disimpan ke GitHub).')};td('act').appendChild(x);
+  }else{kd.textContent=l.kode;kt.textContent=l.ket||'-'}
+  fr.appendChild(tr);
+ });
+ $('tb').replaceChildren(fr);$('kCt').textContent=count()+' lokasi';
+ $('msg').textContent=!work.length?'Belum ada lokasi overhead.'+(isAdmin?' Klik "+ Tambah Lokasi" atau "Tempel Daftar".':''):!n?'Tidak ada yang cocok.':'';
+ $('kHlp').textContent=isAdmin?'Kode otomatis huruf besar dan harus ditulis sama persis di kolom Paddock WO / BKM (huruf besar-kecil tidak berpengaruh). Menghapus lokasi tidak mengubah WO yang sudah ada, tetapi WO itu tidak bisa disimpan lagi sampai paddock-nya diganti.':'Hanya admin yang bisa mengubah daftar ini.';
+ kErr();pend();
+}
+function kErr(){const{out}=issues();$('kErr').hidden=!out.length;$('kErr').textContent=out.join(' ')}
+function live(){const{bad}=issues();let n=0;[...$('tb').rows].forEach(tr=>{const l=work[+tr.cells[0].textContent-1];if(l)tr.className=rowCls(l,n++,bad)});$('kCt').textContent=count()+' lokasi';kErr();pend()}
+$('q').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(draw,120)});
+$('bAdd').onclick=()=>{
+ if(work.some(l=>!l.kode&&!l.ket))toast('Isi dulu baris kosong yang ada.');else work.push({kode:'',ket:''});
+ $('q').value='';draw();const r=$('tb').rows[$('tb').rows.length-1];if(r){r.scrollIntoView({block:'nearest'});r.querySelector('input').focus()}
+};
+$('bPaste').onclick=()=>{$('pTxt').value='';$('pErr').textContent='';$('dlgPaste').showModal();$('pTxt').focus()};
+$('pCancel').onclick=()=>$('dlgPaste').close();
+$('pOk').onclick=()=>{
+ let add=0,upd=0;
+ $('pTxt').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).forEach(s=>{
+  const p=s.split(/\t|;|=/),kode=cleanKode(p[0]),ket=p.slice(1).join(' ').trim();if(!kode)return;
+  const ex=work.find(l=>l.kode===kode);
+  if(ex){if(ket&&ex.ket!==ket){ex.ket=ket;upd++}}else{work=work.filter(l=>l.kode||l.ket);work.push({kode,ket});add++}
+ });
+ if(!add&&!upd){$('pErr').textContent='Tidak ada lokasi baru. Contoh: KM5 = Jalan KM 5';return}
+ $('dlgPaste').close();$('q').value='';draw();toast(add+' lokasi ditambahkan'+(upd?', '+upd+' diperbarui':'')+'. Klik "Simpan ke GitHub" untuk menerapkannya.');
+};
+$('bDiscard').onclick=()=>{if(confirm('Batalkan semua perubahan yang belum disimpan?')){setBase(base);draw()}};
+$('bHome').onclick=()=>{location.href='index.html'};
+$('bWO').onclick=()=>{location.href='work-order.html'};
+$('bOut').onclick=()=>signOut(auth);
+
+/* ---------- GitHub: simpan sebagai commit; ditolak bila file di GitHub sudah diubah orang lain sejak halaman dibuka ---------- */
+const {ghCfg,fileUrl,b64dec,b64enc,gh,ghErr,openGh}=createGithub({key:'ghCfgOverhead',path:'overhead.json',toast});
+$('bPush').onclick=async()=>{
+ if(!changed()){toast('Tidak ada perubahan.');return}
+ const{out}=issues();if(out.length){alert('Perbaiki dulu sebelum menyimpan:\n\n'+out.join('\n'));return}
+ if(!ls('ghToken')){openGh('Isi token GitHub dulu untuk bisa menyimpan.');return}
+ const c=ghCfg();if(!confirm('Simpan Lokasi Overhead ('+count()+' lokasi) ke GitHub?\n'+c.repo+' / '+c.path))return;
+ const btn=$('bPush');btn.disabled=true;btn.textContent='Menyimpan...';
+ try{
+  let f=null;try{f=await gh('GET',fileUrl(c)+(c.branch?'?ref='+encodeURIComponent(c.branch):''))}catch(e){if(e.status!==404)throw e}
+  const remote=f?b64dec(f.content):'';
+  if(sig(parseOverhead(remote).lokasi)!==sig(parseOverhead(base).lokasi)){alert('Daftar di GitHub sudah diubah sejak halaman ini dibuka. Muat ulang halaman dulu, lalu ulangi perubahan Anda.');return}
+  const text=serializeOverhead({lokasi:work.filter(l=>l.kode).map(({kode,ket})=>({kode,ket}))});
+  await gh('PUT',fileUrl(c),Object.assign({message:'Update Lokasi Overhead via web'+(email?' ('+email+')':''),content:b64enc(text)},f?{sha:f.sha}:{},c.branch?{branch:c.branch}:{}));
+  setPendingOverhead(text);setBase(text);draw();
+  toast('Tersimpan ke GitHub. Perubahan tampil untuk semua pengguna dalam 1-2 menit.');
+ }catch(e){
+  if(e.status===0||e.status===401)openGh(ghErr(e));else alert('Gagal menyimpan ke GitHub:\n'+ghErr(e)+'\n\nPerubahan Anda masih tertampung di halaman ini.');
+ }finally{btn.disabled=false;btn.textContent='Simpan ke GitHub'}
+};
+</script>
+</body>
+</html>

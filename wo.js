@@ -8,7 +8,7 @@ import {loadUnits,unitsOf,getUnit} from "./unit.js";
 
 const $=id=>document.getElementById(id);
 let db;
-const mods={},MV={bkm:12,'nomor-wo':2,timesheet:2,sandbox:7,compile:1,laporan:3,'export-excel':24,summary:22,costing:22,audit:22};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
+const mods={},MV={bkm:13,'nomor-wo':3,overhead:1,timesheet:2,sandbox:7,compile:1,laporan:4,'export-excel':24,summary:22,costing:22,audit:22};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
 let me=null,cur={id:null,status:'open',mode:'plan'},master=null,ops=null,padFail=false,opsFail=false,luasRO=true,sel=-1;
 const MAXR=100;
 const isR=(...r)=>r.includes(me.role)||me.role==='admin';
@@ -349,6 +349,8 @@ const UE=()=>({code:'',impl:'',jlh:'',est:'',estu:'HM',rcode:'',rimpl:'',rjlh:''
 const UT={unik:'jlh',unama:'rjlh',uest:'est',uhk:'rhm'};
 const UTYPE={code:'unit',rcode:'unit',impl:'impl',rimpl:'impl'};
 let umaster=null;
+// Lokasi Overhead (overhead.json): ikut dianggap paddock sah; di Laporan HK/HM-nya dibagi ke paddock
+let ohP=null;const ohLoad=()=>ohP||(ohP=mod('overhead').then(async m=>m.ohItems(await m.loadOverhead())).catch(()=>[]));
 function loadUnitMaster(){loadUnits().then(l=>{umaster=l},()=>{umaster=null})}
 function unitsFrom(r){
  if(Array.isArray(r.units))return r.units.map(e=>Object.assign(UE(),e));
@@ -532,6 +534,7 @@ function cand(q){
  return r.map((it,i)=>({it,i,s:sc(it),k:it.ts?basisRank(it,b):0})).sort((a,c)=>a.s-c.s||a.k-c.k||a.i-c.i).map(x=>x.it);
 }
 function padLabel(it){
+ if(it.oh)return [it.paddock,'Lokasi overhead'+(it.ket?' \u00b7 '+it.ket:'')];
  if(!it.ts)return [it.paddock,[it.varietas,it.luas!=null?fmtLuas(it.luas)+' Ha':''].filter(Boolean).join(' \u00b7 ')];
  const b=basis(),v=luasFor(it,b),f=n=>fmtLuas(n)+' Ha';
  const x=b==='tanam'?(it.tanam>0?f(it.tanam)+' tertanam':'belum ada tanaman'):b==='sisa'?(it.ts!=='full'&&it.sisa>0.005?'sisa '+f(it.sisa):'tanam ulang \u00b7 net '+f(v)):b==='road'?(it.road>0?'jalan '+f(it.road):'net '+f(v)):(v!=null?f(v):'');
@@ -540,6 +543,8 @@ function padLabel(it){
 // kunci Luas Area hanya bila nilainya = luas tertanam (Upkeep / tanpa department); selain itu bisa diubah
 function padLock(tr,it,setVal){
  const inp=tr.querySelector('[data-k=paddock]'),lu=tr.querySelector('.luas'),b=basis();
+ inp.classList.toggle('oh',!!it.oh);
+ if(it.oh){if(setVal)lu.value='';delete lu.dataset.auto;lu.readOnly=true;inp.title='Lokasi overhead'+(it.ket?': '+it.ket:'')+'. HK & HM-nya dibagi ke paddock di Laporan.';return}
  if(!it.ts){if(setVal)lu.value=numStr(it.luas);lu.readOnly=true;return}
  const v=numStr(luasFor(it,b));
  if(setVal)lu.value=v;
@@ -549,13 +554,13 @@ function padLock(tr,it,setVal){
 }
 function resolvePad(tr){
  const inp=tr.querySelector('[data-k=paddock]'),lu=tr.querySelector('.luas'),val=inp.value.trim();
- inp.classList.remove('bad','warn');inp.title='';
+ inp.classList.remove('bad','warn','oh');inp.title='';
  if(!master)return;
  if(!val){lu.value='';delete lu.dataset.auto;lu.readOnly=true;return}
  let it=getPaddock(master,val);
  if(!it){const m=nameMatch(val);if(m.length===1)it=m[0]}   // koreksi otomatis jika hanya 1 paddock yang cocok
  if(it){inp.value=it.paddock;padLock(tr,it,true)}
- else{inp.classList.add('bad');inp.title='Paddock tidak ditemukan di master';lu.value='';delete lu.dataset.auto;lu.readOnly=false}
+ else{inp.classList.add('bad');inp.title='Paddock tidak ditemukan di Master Paddock / Lokasi Overhead';lu.value='';delete lu.dataset.auto;lu.readOnly=false}
 }
 // Department berubah: Luas Area yang masih otomatis ikut dihitung ulang; yang sudah diubah manual dibiarkan
 function padDept(){
@@ -735,8 +740,8 @@ function warnUpdate(){
  $('mwarn').textContent=m.join(' ');$('mwarn').hidden=!m.length;
 }
 function loadMaster(){
- loadPaddocks().then(l=>{
-  master=l;luasRO=true;padFail=false;
+ Promise.all([loadPaddocks(),ohLoad()]).then(([l,oh])=>{
+  l=l.concat(oh);master=l;luasRO=true;padFail=false;
   opEl.querySelectorAll('.luas').forEach(e=>{e.readOnly=true});
   warnUpdate();
   if(me&&cur.mode!=='view')opRows().forEach(tr=>{
@@ -744,7 +749,7 @@ function loadMaster(){
    if(!tr.querySelector('.luas').value)resolvePad(tr);
    else{const it=getPaddock(l,p);if(it)padLock(tr,it,false);else tr.querySelector('.luas').readOnly=false}   // WO lama: nilai tidak diubah
   });
-  calc();
+  ohMark();calc();
  },()=>{
   master=null;luasRO=false;padFail=true;
   opEl.querySelectorAll('.luas').forEach(e=>{e.readOnly=false});
@@ -1035,7 +1040,10 @@ function apply(d){
  renum();sync();calc();sigSync();
  bp.load(d&&d.bppb||null);bs.load(d&&d.bpps||null);
  if(ops)opRows().forEach(deptCheck);
+ ohMark();
 }
+// tandai paddock yang merupakan Lokasi Overhead (juga di mode lihat)
+function ohMark(){if(master)opRows().forEach(tr=>{const i=tr.querySelector('[data-k=paddock]'),it=i.value.trim()&&getPaddock(master,i.value.trim());i.classList.toggle('oh',!!(it&&it.oh));if(it&&it.oh&&!i.title)i.title='Lokasi overhead'+(it.ket?': '+it.ket:'')})}
 
 /* ---------- kunci form: Forecast Start wajib diisi pertama ---------- */
 // mode: plan = buat/ubah rencana (kolom Close terkunci), real = realisasi (semua bisa diubah, termasuk Close & tambah baris), view = hanya lihat
@@ -1060,7 +1068,7 @@ function validate(){
  if(master){
   const bad=[];
   opRows().forEach((tr,i)=>{const p=tr.querySelector('[data-k=paddock]').value.trim();if(p&&!getPaddock(master,p))bad.push(i+1)});
-  if(bad.length)return 'Paddock tidak ada di master pada baris: '+bad.join(', ')+'.\nPilih dari daftar saran atau perbaiki penulisannya.';
+  if(bad.length)return 'Paddock tidak ada di Master Paddock maupun Lokasi Overhead pada baris: '+bad.join(', ')+'.\nPilih dari daftar saran atau perbaiki penulisannya. Lokasi non-paddock (jalan, camp, dll.) bisa ditambahkan admin di menu Lokasi Overhead.';
  }
  return '';
 }
@@ -1338,7 +1346,8 @@ async function repDraw(){
  $('rDept').dataset.v=$('rDept').value;ls('repF',JSON.stringify({from:f,to:t,dept:$('rDept').value}));
  const{buildReport,renderReport}=await mod('laporan');
  const nameOf=c=>{const o=ops&&c&&ops.find(o=>pk(o.code)===pk(c));return o?clean(o.desc):''};
- renderReport($('rBody'),buildReport({docs:listDocs.map(xlDoc),from:f,to:t,dept:$('rDept').value,today:todayStr(),nameOf}));
+ const oh=new Set((await ohLoad()).map(i=>pk(i.paddock)));
+ renderReport($('rBody'),buildReport({docs:listDocs.map(xlDoc),from:f,to:t,dept:$('rDept').value,today:todayStr(),nameOf,oh}));
 }
 ['rFrom','rTo','rDept'].forEach(i=>$(i).addEventListener('change',repDraw));
 $('rPrint').onclick=()=>window.print();

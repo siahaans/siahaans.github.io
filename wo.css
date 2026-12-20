@@ -711,3 +711,12 @@ button.nt[hidden]{display:none}
 .bi-old{color:var(--mute);text-decoration:line-through}.bi-newv{color:#14663c;font-weight:700}
 @media(max-width:900px){.bi-body{grid-template-columns:1fr;overflow:auto}.bi-sc{max-height:50vh}}
 .bk-ol .bmn,.bk-inc .bmn{font-size:10.5px;font-weight:400;color:var(--mute);font-style:italic}
+/* Lokasi Overhead di kolom Paddock (bukan paddock tanam; dibagi ke paddock di Laporan) */
+input.oh{box-shadow:inset 3px 0 0 #7c3aed;background:color-mix(in srgb,#7c3aed 9%,transparent);font-weight:600;padding-right:62px}
+td:has(> input.oh){position:relative}
+td:has(> input.oh)::after{content:'Overhead';position:absolute;right:8px;top:50%;transform:translateY(-50%);padding:0 5px;border-radius:4px;background:#7c3aed;color:#fff;font-size:9.5px;font-weight:700;line-height:15px;pointer-events:none}
+.bk-inc .bi-oh,.bk-inc .bi-unk{margin-left:6px;padding:0 5px;border-radius:4px;font-size:9.5px;font-weight:700;line-height:15px;vertical-align:1px;color:#fff;background:#7c3aed}
+.bk-inc .bi-unk{background:#b3261e}
+.bi-pt tr.bi-bad td{background:color-mix(in srgb,#b3261e 8%,var(--paper))}
+.bi-cnt.bad{color:#b3261e;font-weight:600}
+.rp-h4{margin:12px 0 4px;font-size:12.5px}
