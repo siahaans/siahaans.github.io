@@ -356,6 +356,8 @@ const addTo = (o, k, n) => { o[k] = (o[k] || 0) + n; };
 const outTxt = o => Object.entries(o).filter(([, n]) => n).map(([u, n]) => fmtN(n) + ' ' + u).join(' · ');
 
 // ringkasan sekumpulan baris BKM: orang, HK, luas (Output Ha baris tanpa unit), output lain, per unit (HM/KM, output per UoM)
+// teks pilihan WO: No WO · deskripsi · Forecast Start · closed
+const woTxt = d => { const ds = [...new Set((d.rows || []).map(r => txt(r.desc)).filter(Boolean))]; return (d.no || '(tanpa nomor)') + (ds.length ? ' · ' + ds[0] + (ds.length > 1 ? ' +' + (ds.length - 1) : '') : '') + (/^\d{4}-\d{2}-\d{2}$/.test(d.start || '') ? ' · Forecast Start ' + dmy(d.start) : '') + (d.closed ? ' · closed' : ''); };
 function stats(xs, m) {
   const s = { names: new Set(), hk: 0, hkT: 0, hkO: 0, hkM: 0, ha: 0, oth: {}, units: new Map(), ten: new Map(), warn: 0 };
   xs.forEach(x => {
@@ -524,7 +526,7 @@ async function renderOlah(root, toast) {
   const docs = (S.wos || []).slice().sort((a, b) => String(a.no).localeCompare(String(b.no))), cr = el('div', 'bk-hctl', null, R);
   const rs = el('select', null, null, lbl(cr, 'Pilih WO'));
   el('option', null, '— pilih WO —', rs).value = '';
-  docs.forEach(d => { const ds = [...new Set((d.rows || []).map(r => txt(r.desc)).filter(Boolean))]; el('option', null, (d.no || '(tanpa nomor)') + (ds.length ? ' · ' + ds[0] + (ds.length > 1 ? ' +' + (ds.length - 1) : '') : '') + (d.closed ? ' · closed' : ''), rs).value = d.id; });
+  docs.forEach(d => { el('option', null, woTxt(d), rs).value = d.id; });
   const W = docs.find(d => d.id === S.o.pick) || null;
   rs.value = W ? W.id : ''; rs.onchange = () => { S.o.pick = rs.value; S.o.wd = ''; renderOlah(root, toast); };
   if (!W) { el('p', 'bk-sumline', docs.length ? 'Pilih WO untuk melihat baris Operation-nya. No WO yang ada di BKM bisa dilihat di sebelah kiri.' : 'Daftar WO tidak tersedia.', R); }
@@ -696,7 +698,7 @@ function renderInc(root, toast) {
   const R = el('div', 'bi-r', null, body);
   const wl = el('label', 'bi-f', null, R); el('span', null, 'WO tujuan', wl); const ws = el('select', null, null, wl);
   el('option', null, '— pilih WO —', ws).value = '';
-  docs.forEach(d => { const dsc = [...new Set((d.rows || []).map(r => txt(r.desc)).filter(Boolean))]; el('option', null, (d.no || '(tanpa nomor)') + (dsc.length ? ' · ' + dsc[0] : '') + (d.closed ? ' · closed' : ''), ws).value = d.id; });
+  docs.forEach(d => { el('option', null, woTxt(d), ws).value = d.id; });
   ws.value = W ? W.id : ''; ws.onchange = () => { I.wo = ws.value; A.clear(); rerender(); };
   const drop = t => {                                                                  // lepas / klik ke tujuan t (indeks baris atau 'new')
     const src = I.drag || I.sel; I.drag = null; if (!src || !W) return;
