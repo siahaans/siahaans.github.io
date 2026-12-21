@@ -5,6 +5,18 @@
   {"kode": "KM8", "ket": "Gudang"},
   {"kode": "KM10", "ket": "Mess"},
   {"kode": "F1", "ket": "Office"},
-  {"kode": "F2", "ket": "Mess"}
+  {"kode": "F2", "ket": "Mess"},
+  {"kode": "KM0", "ket": ""},
+  {"kode": "KM1", "ket": ""},
+  {"kode": "KM2", "ket": ""},
+  {"kode": "KM3", "ket": ""},
+  {"kode": "KM4", "ket": ""},
+  {"kode": "KM6", "ket": ""},
+  {"kode": "KM7", "ket": ""},
+  {"kode": "KM9", "ket": ""},
+  {"kode": "KM11", "ket": ""},
+  {"kode": "KM12", "ket": ""},
+  {"kode": "KM13", "ket": ""},
+  {"kode": "KM14", "ket": ""}
  ]
 }
