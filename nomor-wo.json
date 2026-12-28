@@ -35,7 +35,9 @@
     {"kode": "PIRG", "ket": "PC Irrigation"},
     {"kode": "RIRG", "ket": "RC Irrigation"},
     {"kode": "PMDE", "ket": "PC Manual Drainage"},
-    {"kode": "RMDE", "ket": "RC Manual Drainage"}
+    {"kode": "RMDE", "ket": "RC Manual Drainage"},
+    {"kode": "RSSP", "ket": "RC Spot Spraying"},
+    {"kode": "PSSP", "ket": "PC Spot Spraying"}
    ]
   }
  }
