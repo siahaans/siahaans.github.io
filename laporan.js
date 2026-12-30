@@ -218,6 +218,23 @@ function kbox(grid, title, rows, empty, foot) {
   if (foot) foot(k);
   return k;
 }
+// popup Detail material: semua material dengan Rencana (s/d hari ini), Realisasi, %; urut rencana terbanyak, di luar rencana paling bawah
+function matDialog(el, mats) {
+  const d = h('dialog', 'rp-dlg', null, el), hd = h('div', 'rp-dh', null, d), x = h('button', 'rp-dx', '\u00d7', hd);
+  h('h3', null, 'Detail material', hd).id = 'rpMatT'; hd.appendChild(x);
+  d.setAttribute('aria-labelledby', 'rpMatT'); x.type = 'button'; x.setAttribute('aria-label', 'Tutup'); x.onclick = () => d.close();
+  d.onclick = e => { if (e.target === d) d.close(); };                    // klik di luar kotak = tutup
+  h('p', 'rp-sub', mats.length + ' jenis material. Rencana = yang sudah jatuh tempo s/d hari ini; Sesuai = selisih paling banyak ' + TOL + '%.', d);
+  const tb = table(h('div', 'rp-dsc', null, d), [['No', 'rn'], ['Material'], ['Satuan'], ['Rencana', 'rn'], ['Realisasi', 'rn'], ['%', 'rn']], 'mdet');
+  const rank = e => e.pd > 0 ? 0 : e.p > 0 ? 1 : 2;
+  mats.slice().sort((a, b) => rank(a) - rank(b) || b.pd - a.pd || b.p - a.p || b.r - a.r || a.name.localeCompare(b.name)).forEach((e, i) => {
+    const tr = h('tr', null, null, tb), j = e.j;
+    cell(tr, String(i + 1), 'rn rd'); cell(tr, e.name, 'rnm'); cell(tr, e.sat || '-', 'rd');
+    cell(tr, e.pd > 0 ? fx(e.pd) : '-', 'rn'); cell(tr, e.hr ? fx(e.r) : '-', 'rn');
+    const c = cell(tr, j.pc != null ? Math.round(j.pc) + '%' : '', 'rn pc ' + ST[j.s][1]); if (j.pc == null) chip(j.s, c); else if (ST[j.s][0]) c.title = ST[j.s][0];
+  });
+  return d;
+}
 // gabung per satuan (Map berisi {p, pd, r, hr})
 const bySat = (M, satOf) => { const o = new Map(); M.forEach((e, k) => { const sa = satOf(e, k); add2(getM(o, pk(sa), () => Object.assign(z(), { sat: sa })), e); }); return [...o.values()].sort((a, b) => b.pd - a.pd || b.r - a.r).map(e => ({ u: e.sat, e })); };
 const add2 = (a, e) => { a.p += e.p; a.pd += e.pd; a.r += e.r; a.hr = a.hr || e.hr; };
@@ -232,12 +249,19 @@ export function renderReport(el, R) {
   if (T.due) h('p', 'rp-fill' + (T.filled < T.due ? ' warn' : ''), 'Realisasi sudah diisi pada ' + T.filled + ' dari ' + T.due + ' baris rencana yang sudah jatuh tempo (' + Math.round(T.filled / T.due * 100) + '%).' + (T.filled < T.due ? ' Baris yang belum diisi membuat realisasi terlihat kurang.' : ''), el);
 
   // 1. ringkasan: Area, Labor, Machinery, Material
+  let matDlg = null;
   const grid = h('div', 'rp-kg', null, el), per = (e, u) => fut && e.p !== e.pd ? k => h('div', 'rp-kx', 'Rencana seluruh periode: ' + fx(e.p) + ' ' + u, k) : null;
   kbox(grid, 'Area (Ha)', [{ e: T.ha }], '', per(T.ha, 'Ha'));
   kbox(grid, 'Labor (HK)', [{ e: T.hk }], '', per(T.hk, 'HK'));
   kbox(grid, 'Machinery', bySat(T.mac, (e, k) => k), 'Tidak ada rencana / realisasi unit.', T.out.size ? k => h('div', 'rp-kx', 'Output tercatat: ' + [...T.out].map(([u, v]) => fx(v) + ' ' + u).join(', '), k) : null);
   const mats = [...T.mat.values()].map(e => Object.assign(e, { j: judge(e) })).filter(e => e.j.s !== 'none');
   kbox(grid, 'Material', bySat(new Map(mats.map((e, i) => [i, e])), e => e.sat || 'Tanpa satuan'), 'Tidak ada rencana / realisasi material.', mats.length ? k => {
+    // 3 material dengan rencana terbanyak; semua material (rencana, realisasi, %) lewat tombol Detail
+    const top = mats.filter(e => e.pd > 0).sort((x, y) => y.pd - x.pd).slice(0, 3), ml = h('div', 'rp-km', null, k);
+    if (top.length) h('div', 'rp-kmh', 'Rencana terbanyak', ml);
+    top.forEach(e => { const r = h('div', 'rp-kmr', null, ml); h('span', 'n', e.name, r).title = e.name; h('span', 'q', fx(e.pd) + (e.sat ? ' ' + e.sat : ''), r); });
+    const f = h('div', 'rp-kmf', mats.length > top.length ? '+' + (mats.length - top.length) + ' material lainnya' : '', ml), b = h('button', 'rp-kd', 'Detail', f);
+    b.type = 'button'; b.setAttribute('aria-haspopup', 'dialog'); b.onclick = () => (matDlg || (matDlg = matDialog(el, mats))).showModal();
     const cl = h('div', 'rp-kx rp-kc', mats.length + ' jenis material: ', k);
     ['ok', 'less', 'more', 'miss', 'extra', 'pend'].forEach(st => { const n = mats.filter(e => e.j.s === st).length; if (n) chip(st, cl).textContent = n + ' ' + ST[st][0].toLowerCase(); });
   } : null);
