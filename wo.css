@@ -438,8 +438,12 @@ button.nt[hidden]{display:none}
 .rp-per{font-size:18px;font-weight:700;color:color-mix(in srgb,var(--head) 60%,var(--ink))}.rp-meta{color:var(--mute);font-size:11px}
 .rp-fill{margin:0 0 10px;padding:6px 10px;border-radius:8px;background:var(--auto)}
 .rp-fill.warn{background:color-mix(in srgb,#e8590c 13%,var(--paper));border:1px solid color-mix(in srgb,#e8590c 45%,transparent)}
-.rp-kg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-@media(max-width:1000px){.rp-kg{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.rp-kg{grid-template-columns:1fr}}
+/* lebar kotak mengikuti isinya (angka), sisa ruang dibagi rata; catatan bawah (.rp-kx) tidak ikut menentukan lebar */
+/* Area & Labor (1 baris angka) ditumpuk di kolom kiri supaya tingginya pas dengan Machinery & Material */
+.rp-kg{display:grid;grid-template-columns:repeat(3,auto);grid-template-areas:'a m t' 'l m t';gap:10px}
+.rp-kg>.rp-k:nth-child(1){grid-area:a}.rp-kg>.rp-k:nth-child(2){grid-area:l}.rp-kg>.rp-k:nth-child(3){grid-area:m}.rp-kg>.rp-k:nth-child(4){grid-area:t}
+@media(max-width:1000px){.rp-kg{grid-template-columns:repeat(2,auto);grid-template-areas:'a m' 'l m' 't t'}}@media(max-width:520px){.rp-kg{grid-template-columns:1fr;grid-template-areas:'a' 'l' 'm' 't'}}
+.rp-kg .rp-kx{width:0;min-width:100%;box-sizing:border-box}
 .rp-k{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:5px;min-width:0}
 .rp-kt{font-size:12.5px;font-weight:700;color:color-mix(in srgb,var(--head) 60%,var(--ink))}
 .rp-kl{color:var(--mute);font-size:11px}.rp-kx{font-size:11px;border-top:1px dashed color-mix(in srgb,var(--line) 40%,transparent);padding-top:5px;margin-top:auto}
@@ -448,10 +452,8 @@ button.nt[hidden]{display:none}
 .rp-kn{width:100%;border-collapse:collapse;table-layout:auto;font-variant-numeric:tabular-nums}
 .rp-kn th{background:none;color:var(--mute);border:0;padding:0 4px 3px;font-size:10.5px;font-weight:600;text-align:center}
 .rp-kn td{border:0;height:auto;padding:3px 4px;text-align:center;font-size:12.5px;white-space:nowrap}
-.rp-kn :is(th,td).u{width:1%;text-align:left;padding-left:0;white-space:normal;line-height:1.15}.rp-kn td.u{font-weight:700;min-width:30px;max-width:64px}
-.rp-k{container-type:inline-size}
-.rp-kn.big{table-layout:fixed}.rp-kn.big :is(th,td){padding-left:2px;padding-right:2px}.rp-kn.big th:nth-child(-n+2){width:37%}
-.rp-kn.big td{font-size:clamp(14px,7.6cqi,20px);font-weight:700;padding-top:4px}
+.rp-kn :is(th,td).u{width:1%;text-align:left;padding-left:0}.rp-kn td.u{font-weight:700;min-width:30px}
+.rp-kn.big :is(th,td){padding-left:6px;padding-right:6px}.rp-kn.big td{font-size:20px;font-weight:700;padding-top:4px}
 .rp-kn tbody tr+tr td{border-top:1px solid color-mix(in srgb,var(--line) 30%,transparent)}
 .rp-kn td.pc{font-weight:700}.rp-kn td.pc.ok{color:#1a7f37}.rp-kn td.pc.less{color:#bc4c00}.rp-kn td.pc.more{color:#0969da}.rp-kn td.pc.miss{color:#cf222e}.rp-kn td.pc.extra{color:#8250df}
 .rp-kc{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
@@ -487,7 +489,7 @@ button.nt[hidden]{display:none}
 .rp-foot{margin:14px 0 0;color:var(--mute);font-size:10.5px}
 @media(max-width:600px){#rep .rp-flt,#rep .rp-top{position:sticky;left:17px;max-width:calc(100vw - 54px);box-sizing:border-box}}
 @media(prefers-reduced-motion:reduce){.rp-tg button::before{transition:none}}
-@media print{.rp-flt,#rPrint,.rp-t th.tg,.rp-t td.rp-tg{display:none!important}.rp-sec{break-inside:auto}.rp-t tr{break-inside:avoid}.rp-k{break-inside:avoid}.rp-kg{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.rp-k{padding:7px 8px}.rp-kn td{font-size:10.5px;padding:2px}.rp-kn.big td{font-size:15px}}
+@media print{.rp-flt,#rPrint,.rp-t th.tg,.rp-t td.rp-tg{display:none!important}.rp-sec{break-inside:auto}.rp-t tr{break-inside:avoid}.rp-k{break-inside:avoid}.rp-kg{grid-template-columns:repeat(3,auto);grid-template-areas:'a m t' 'l m t';gap:6px}.rp-k{padding:7px 8px}.rp-kn td{font-size:10.5px;padding:2px}.rp-kn.big td{font-size:15px}}
 /* ===== Compile WO: dialog pilih WO ===== */
 .cbox{width:min(860px,100%)}
 .cflt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--grey)}
