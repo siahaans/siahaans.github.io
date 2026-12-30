@@ -86,6 +86,9 @@ export function buildReport(o) {
         const put = (nm, sat, p, rv, hr, x) => {
           const k = pk(nm) + '|' + pk(sat), init = () => Object.assign(z(), { name: nm, sat, x: true, acts: new Set() });
           [getM(T.mat, k, init), getM(a.mat, k, init)].forEach(e => { add(e, p, rv, hr); if (!x) e.x = false; e.acts.add(name); });
+          // per WO (untuk popup Detail material: material ini ada di WO mana)
+          const tm = T.mat.get(k), w = getM(tm.wo || (tm.wo = new Map()), d.id, () => Object.assign(z(), { no: d.no || d.id, closed: d.closed, acts: new Set(), d0: date, d1: date }));
+          add(w, p, rv, hr); w.acts.add(name); if (date < w.d0) w.d0 = date; if (date > w.d1) w.d1 = date;
         };
         if (!m.x && (has(m.mat) || num(m.keb) > 0)) put(String(m.mat || '').trim() || '(material)', m.sat || '', num(m.keb), 0, false, false);
         if (has(m.real)) put(matAct(m) || '(material)', satAct(m), 0, num(m.real), true, !!m.x);
@@ -224,14 +227,23 @@ function matDialog(el, mats) {
   h('h3', null, 'Detail material', hd).id = 'rpMatT'; hd.appendChild(x);
   d.setAttribute('aria-labelledby', 'rpMatT'); x.type = 'button'; x.setAttribute('aria-label', 'Tutup'); x.onclick = () => d.close();
   d.onclick = e => { if (e.target === d) d.close(); };                    // klik di luar kotak = tutup
-  h('p', 'rp-sub', mats.length + ' jenis material. Rencana = yang sudah jatuh tempo s/d hari ini; Sesuai = selisih paling banyak ' + TOL + '%.', d);
-  const tb = table(h('div', 'rp-dsc', null, d), [['No', 'rn'], ['Material'], ['Satuan'], ['Rencana', 'rn'], ['Realisasi', 'rn'], ['%', 'rn']], 'mdet');
-  const rank = e => e.pd > 0 ? 0 : e.p > 0 ? 1 : 2;
+  h('p', 'rp-sub', mats.length + ' jenis material. Klik baris untuk melihat WO yang memakai material itu. Rencana = yang sudah jatuh tempo s/d hari ini; Sesuai = selisih paling banyak ' + TOL + '%.', d);
+  const tb = table(h('div', 'rp-dsc', null, d), [['No', 'rn'], ['Material'], ['Satuan'], ['Rencana', 'rn'], ['Realisasi', 'rn'], ['%', 'rn'], ['WO', 'rn', 'Jumlah Work Order yang memakai material ini'], ['', 'tg']], 'mdet');
+  const rank = e => e.pd > 0 ? 0 : e.p > 0 ? 1 : 2, pc = (tr, j) => { const c = cell(tr, j.pc != null ? Math.round(j.pc) + '%' : '', 'rn pc ' + ST[j.s][1]); if (j.pc == null) chip(j.s, c); else if (ST[j.s][0]) c.title = ST[j.s][0]; };
   mats.slice().sort((a, b) => rank(a) - rank(b) || b.pd - a.pd || b.p - a.p || b.r - a.r || a.name.localeCompare(b.name)).forEach((e, i) => {
-    const tr = h('tr', null, null, tb), j = e.j;
+    const tr = h('tr', null, null, tb), ws = [...(e.wo || new Map()).values()].sort((x, y) => x.d0.localeCompare(y.d0) || String(x.no).localeCompare(String(y.no)));
     cell(tr, String(i + 1), 'rn rd'); cell(tr, e.name, 'rnm'); cell(tr, e.sat || '-', 'rd');
-    cell(tr, e.pd > 0 ? fx(e.pd) : '-', 'rn'); cell(tr, e.hr ? fx(e.r) : '-', 'rn');
-    const c = cell(tr, j.pc != null ? Math.round(j.pc) + '%' : '', 'rn pc ' + ST[j.s][1]); if (j.pc == null) chip(j.s, c); else if (ST[j.s][0]) c.title = ST[j.s][0];
+    cell(tr, e.pd > 0 ? fx(e.pd) : '-', 'rn'); cell(tr, e.hr ? fx(e.r) : '-', 'rn'); pc(tr, e.j); cell(tr, String(ws.length), 'rn');
+    // rincian: WO yang memakai material ini, dengan rencana & realisasi per WO
+    const dt = h('tr', 'rp-det', null, tb), td = h('td', null, null, dt); td.colSpan = 8;
+    const wb = table(td, [['No WO'], ['Aktivitas'], ['Tanggal'], ['Rencana', 'rn'], ['Realisasi', 'rn'], ['%', 'rn'], ['Status WO']], 'units');
+    ws.forEach(w => {
+      const r = h('tr', null, null, wb);
+      cell(r, w.no, 'rnm'); cell(r, [...w.acts].join(', '), 'rac'); cell(r, span(w.d0, w.d1));
+      cell(r, w.pd > 0 ? fx(w.pd) : '-', 'rn'); cell(r, w.hr ? fx(w.r) : '-', 'rn'); pc(r, judge(w));
+      h('span', 'rp-wst ' + (w.closed ? 'c' : 'o'), w.closed ? 'Closed' : 'Open', cell(r, ''));
+    });
+    toggler(tr, dt, 'Lihat WO yang memakai ' + e.name);
   });
   return d;
 }
