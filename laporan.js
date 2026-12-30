@@ -237,7 +237,7 @@ export function renderReport(el, R) {
   kbox(grid, 'Labor (HK)', [{ e: T.hk }], '', per(T.hk, 'HK'));
   kbox(grid, 'Machinery', bySat(T.mac, (e, k) => k), 'Tidak ada rencana / realisasi unit.', T.out.size ? k => h('div', 'rp-kx', 'Output tercatat: ' + [...T.out].map(([u, v]) => fx(v) + ' ' + u).join(', '), k) : null);
   const mats = [...T.mat.values()].map(e => Object.assign(e, { j: judge(e) })).filter(e => e.j.s !== 'none');
-  kbox(grid, 'Material', bySat(new Map(mats.map((e, i) => [i, e])), e => e.sat || '(tanpa satuan)'), 'Tidak ada rencana / realisasi material.', mats.length ? k => {
+  kbox(grid, 'Material', bySat(new Map(mats.map((e, i) => [i, e])), e => e.sat || 'Tanpa satuan'), 'Tidak ada rencana / realisasi material.', mats.length ? k => {
     const cl = h('div', 'rp-kx rp-kc', mats.length + ' jenis material: ', k);
     ['ok', 'less', 'more', 'miss', 'extra', 'pend'].forEach(st => { const n = mats.filter(e => e.j.s === st).length; if (n) chip(st, cl).textContent = n + ' ' + ST[st][0].toLowerCase(); });
   } : null);
