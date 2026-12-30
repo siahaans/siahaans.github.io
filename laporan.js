@@ -256,11 +256,8 @@ export function renderReport(el, R) {
   kbox(grid, 'Machinery', bySat(T.mac, (e, k) => k), 'Tidak ada rencana / realisasi unit.', T.out.size ? k => h('div', 'rp-kx', 'Output tercatat: ' + [...T.out].map(([u, v]) => fx(v) + ' ' + u).join(', '), k) : null);
   const mats = [...T.mat.values()].map(e => Object.assign(e, { j: judge(e) })).filter(e => e.j.s !== 'none');
   kbox(grid, 'Material', bySat(new Map(mats.map((e, i) => [i, e])), e => e.sat || 'Tanpa satuan'), 'Tidak ada rencana / realisasi material.', mats.length ? k => {
-    // 3 material dengan rencana terbanyak; semua material (rencana, realisasi, %) lewat tombol Detail
-    const top = mats.filter(e => e.pd > 0).sort((x, y) => y.pd - x.pd).slice(0, 3), ml = h('div', 'rp-km', null, k);
-    if (top.length) h('div', 'rp-kmh', 'Rencana terbanyak', ml);
-    top.forEach(e => { const r = h('div', 'rp-kmr', null, ml); h('span', 'n', e.name, r).title = e.name; h('span', 'q', fx(e.pd) + (e.sat ? ' ' + e.sat : ''), r); });
-    const f = h('div', 'rp-kmf', mats.length > top.length ? '+' + (mats.length - top.length) + ' material lainnya' : '', ml), b = h('button', 'rp-kd', 'Detail', f);
+    // rincian per material (rencana, realisasi, %) lewat tombol Detail
+    const b = h('button', 'rp-kd', 'Detail', h('div', 'rp-kmf', null, k));
     b.type = 'button'; b.setAttribute('aria-haspopup', 'dialog'); b.onclick = () => (matDlg || (matDlg = matDialog(el, mats))).showModal();
     const cl = h('div', 'rp-kx rp-kc', mats.length + ' jenis material: ', k);
     ['ok', 'less', 'more', 'miss', 'extra', 'pend'].forEach(st => { const n = mats.filter(e => e.j.s === st).length; if (n) chip(st, cl).textContent = n + ' ' + ST[st][0].toLowerCase(); });
