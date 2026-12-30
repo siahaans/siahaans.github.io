@@ -199,17 +199,28 @@ function pvRow(tr, e, fut) {
 const PV = fut => [['Rencana s/d hari ini', 'rn', 'Rencana dari tanggal yang sudah lewat / hari ini'], ['Realisasi', 'rn'], ['Selisih', 'rn'], ['%', 'rpc'], ['Status', 'rs']]
   .concat(fut ? [['Rencana periode', 'rn rd', 'Seluruh rencana dalam rentang tanggal, termasuk yang belum jatuh tempo']] : []);
 
-function kpi(grid, title, unit, e, extra) {
-  const k = h('div', 'rp-k', null, grid), j = judge(e);
+// kotak ringkasan: kolom Rencana (s/d hari ini) | Realisasi | %, satu baris per satuan (Machinery / Material bisa beberapa satuan)
+function kbox(grid, title, rows, empty, foot) {
+  const k = h('div', 'rp-k', null, grid), multi = rows.some(r => r.u);
   h('div', 'rp-kt', title, k);
-  const big = h('div', 'rp-kb', null, k);
-  h('b', null, j.pc != null ? Math.round(j.pc) + '%' : '-', big);
-  chip(j.s, big);
-  h('div', 'rp-kl', (e.hr ? fx(e.r) : '-') + ' dari ' + fx(e.pd) + ' ' + unit + ' rencana s/d hari ini', k);
-  if (j.pc != null) meter(k, j.pc, ST[j.s][1]);
-  if (extra) extra(k);
+  if (!rows.length) h('div', 'rp-kl', empty, k);
+  else {
+    const t = h('table', 'rp-kn' + (multi ? '' : ' big'), null, k), hr = h('tr', null, null, h('thead', null, null, t)), tb = h('tbody', null, null, t);
+    if (multi) h('th', 'u', '', hr);
+    h('th', null, 'Rencana', hr).title = 'Rencana yang sudah jatuh tempo s/d hari ini'; h('th', null, 'Realisasi', hr); h('th', null, '%', hr);
+    rows.forEach(({ u, e }) => {
+      const j = judge(e), tr = h('tr', null, null, tb);
+      if (multi) h('td', 'u', u, tr);
+      h('td', null, fx(e.pd), tr); h('td', null, e.hr ? fx(e.r) : '-', tr);
+      const c = h('td', 'pc ' + ST[j.s][1], j.pc != null ? Math.round(j.pc) + '%' : '-', tr); if (ST[j.s][0]) c.title = ST[j.s][0];
+    });
+  }
+  if (foot) foot(k);
   return k;
 }
+// gabung per satuan (Map berisi {p, pd, r, hr})
+const bySat = (M, satOf) => { const o = new Map(); M.forEach((e, k) => { const sa = satOf(e, k); add2(getM(o, pk(sa), () => Object.assign(z(), { sat: sa })), e); }); return [...o.values()].sort((a, b) => b.pd - a.pd || b.r - a.r).map(e => ({ u: e.sat, e })); };
+const add2 = (a, e) => { a.p += e.p; a.pd += e.pd; a.r += e.r; a.hr = a.hr || e.hr; };
 
 export function renderReport(el, R) {
   el.textContent = '';
@@ -220,28 +231,16 @@ export function renderReport(el, R) {
   if (!acts.length) { h('p', 'rp-empty', 'Tidak ada aktivitas Work Order pada rentang tanggal ini. Coba ubah tanggal Dari / Sampai atau department.', el); return; }
   if (T.due) h('p', 'rp-fill' + (T.filled < T.due ? ' warn' : ''), 'Realisasi sudah diisi pada ' + T.filled + ' dari ' + T.due + ' baris rencana yang sudah jatuh tempo (' + Math.round(T.filled / T.due * 100) + '%).' + (T.filled < T.due ? ' Baris yang belum diisi membuat realisasi terlihat kurang.' : ''), el);
 
-  // 1. ringkasan
-  const grid = h('div', 'rp-kg', null, el);
-  kpi(grid, 'Labor', 'HK', T.hk, k => { if (fut) h('div', 'rp-kx', 'Rencana periode: ' + fx(T.hk.p) + ' HK', k); });
-  const km = h('div', 'rp-k', null, grid);
-  h('div', 'rp-kt', 'Machinery', km);
-  if (!T.mac.size) h('div', 'rp-kl', 'Tidak ada rencana / realisasi unit.', km);
-  [...T.mac.entries()].sort((a, b) => b[1].p - a[1].p).forEach(([sat, e]) => {
-    const j = judge(e), ln = h('div', 'rp-kr', null, km);
-    h('span', 'u', sat, ln); h('span', 'v', (e.hr ? fx(e.r) : '-') + ' / ' + fx(e.pd), ln);
-    meter(ln, j.pc, ST[j.s][1]); h('b', null, j.pc != null ? Math.round(j.pc) + '%' : '-', ln);
-  });
-  if (T.out.size) h('div', 'rp-kx', 'Output tercatat: ' + [...T.out].map(([u, v]) => fx(v) + ' ' + u).join(', '), km);
-  const kt = h('div', 'rp-k', null, grid);
-  h('div', 'rp-kt', 'Material', kt);
+  // 1. ringkasan: Area, Labor, Machinery, Material
+  const grid = h('div', 'rp-kg', null, el), per = (e, u) => fut && e.p !== e.pd ? k => h('div', 'rp-kx', 'Rencana seluruh periode: ' + fx(e.p) + ' ' + u, k) : null;
+  kbox(grid, 'Area (Ha)', [{ e: T.ha }], '', per(T.ha, 'Ha'));
+  kbox(grid, 'Labor (HK)', [{ e: T.hk }], '', per(T.hk, 'HK'));
+  kbox(grid, 'Machinery', bySat(T.mac, (e, k) => k), 'Tidak ada rencana / realisasi unit.', T.out.size ? k => h('div', 'rp-kx', 'Output tercatat: ' + [...T.out].map(([u, v]) => fx(v) + ' ' + u).join(', '), k) : null);
   const mats = [...T.mat.values()].map(e => Object.assign(e, { j: judge(e) })).filter(e => e.j.s !== 'none');
-  const cnt = s => mats.filter(e => e.j.s === s).length;
-  const kb = h('div', 'rp-kb', null, kt); h('b', null, String(mats.length), kb); kb.append(' jenis material');
-  const cl = h('div', 'rp-kc', null, kt);
-  ['ok', 'less', 'more', 'miss', 'extra', 'pend'].forEach(s => { const n = cnt(s); if (n) { const c = chip(s, cl); c.textContent = n + ' ' + ST[s][0].toLowerCase(); } });
-  if (!mats.length) h('div', 'rp-kl', 'Tidak ada rencana / realisasi material.', kt);
-  const ha = judge(T.ha);
-  h('p', 'rp-note', 'Luas dikerjakan: ' + (T.ha.hr ? fx(T.ha.r) : '-') + ' dari ' + fx(T.ha.pd) + ' Ha rencana s/d hari ini' + (ha.pc != null ? ' (' + Math.round(ha.pc) + '%)' : '') + (fut ? ', rencana periode ' + fx(T.ha.p) + ' Ha.' : '.'), el);
+  kbox(grid, 'Material', bySat(new Map(mats.map((e, i) => [i, e])), e => e.sat || '(tanpa satuan)'), 'Tidak ada rencana / realisasi material.', mats.length ? k => {
+    const cl = h('div', 'rp-kx rp-kc', mats.length + ' jenis material: ', k);
+    ['ok', 'less', 'more', 'miss', 'extra', 'pend'].forEach(st => { const n = mats.filter(e => e.j.s === st).length; if (n) chip(st, cl).textContent = n + ' ' + ST[st][0].toLowerCase(); });
+  } : null);
 
   // 2. daftar aktivitas & WO
   let s = section(el, 'Aktivitas dalam periode', 'Klik baris untuk melihat Work Order-nya.');
