@@ -132,16 +132,30 @@ function calcUK(){
   const r=G(e.rcode||e.code);                                    // realisasi: milik unit aktual (kosong = unit rencana)
   if(r){const j=nf(e.rjlh);if(j!=null){r.rj+=j;r.arj=true}const h=nf(e.rhm);if(h!=null)add(r.hm,e.rhmu||'HM',h);const o=nf(e.rout);if(o!=null)add(r.out,e.ruom||'Ha',o)}
  }));
- const B='\u00a0',L=(a,n)=>Array.from({length:n},(_,i)=>a[i]||B),C={kode:[],jlh:[],rjlh:[],est:[],real:[]};
+ ftU=[];
  g.forEach(a=>{
   const fl=m=>[...m].map(([s,x])=>nTxt(x)+' '+s),E=fl(a.est),H=fl(a.hm),O=fl(a.out),R=[];
   for(let i=0;i<Math.max(H.length,O.length);i++)R.push([H[i],O[i]].filter(Boolean).join(' \u00b7 '));
-  const n=Math.max(E.length,R.length,1);
-  C.kode.push(...L([a.name],n));C.jlh.push(...L([a.aj?nTxt(a.j):''],n));C.rjlh.push(...L([a.arj?nTxt(a.rj):''],n));
-  C.est.push(...L(E,n));C.real.push(...L(R,n));
+  for(let i=0,n=Math.max(E.length,R.length,1);i<n;i++)ftU.push(i?{est:E[i]||'',real:R[i]||'',cont:true}:{name:a.name,j:a.aj?nTxt(a.j):'',rj:a.arj?nTxt(a.rj):'',est:E[0]||'',real:R[0]||''});
  });
- const put=(id,a)=>{$(id).textContent=a.some(x=>x!==B)?a.join('\n'):''};
- put('u_kode',C.kode);put('u_unik',C.jlh);put('u_unama',C.rjlh);put('u_uest',C.est);put('u_uhk',C.real);
+ ukFoot();
+}
+// baris Total tabel Unit & Material: satu baris tabel per unit / material, jadi nama & angkanya selalu sejajar walau ada yang turun baris
+let ftU=[],ftM=[];
+function ukFoot(){
+ const tf=document.querySelector('#uk tfoot');if(!tf)return;
+ const n=Math.max(ftU.length,ftM.length,1),rows=[];
+ for(let i=0;i<n;i++){
+  const tr=document.createElement('tr'),u=ftU[i]||{},m=ftM[i]||{},uc=u.cont?' uc':'';
+  const td=(t,c,span)=>{const x=document.createElement('td');if(c)x.className=c;if(t)x.textContent=t;if(span)Object.assign(x,span);tr.appendChild(x);return x};
+  const lbl=()=>{const x=td('','ftl',{rowSpan:n});x.innerHTML='<span>Total</span>'};
+  if(!i)lbl();
+  td(u.name,'fn'+uc);td(u.j,'fv'+uc);td(u.rj,'fv'+uc);td(u.est,'fv'+uc);td(u.real,'fv'+uc);
+  if(!i){lbl();td('','',{rowSpan:n,colSpan:2})}
+  td(m.name,'fn');td(m.keb,'fv');td(m.real,'fv');
+  rows.push(tr);
+ }
+ tf.replaceChildren(...rows);
 }
 document.getElementById('uk').addEventListener('input',calcUK);
 
@@ -208,10 +222,7 @@ function matCalc(){
   if(!m.x){const p=at(m.mat,m.sat);if(p)p.keb+=nf(m.keb)||0}
   const rv=nf(m.real);if(rv!=null){const q=at(m.rmat||m.mat,m.rsat||m.sat);if(q){q.real+=rv;q.hasR=true}}
  }));
- const a=[...g.values()];
- $('u_vnama').textContent=a.map(x=>x.name).join('\n');
- $('u_vest').textContent=a.map(x=>withSat(nTxt(x.keb)||'0',x.sat)).join('\n');
- $('u_vhk').textContent=a.some(x=>x.hasR)?a.map(x=>x.hasR?withSat(nTxt(x.real),x.sat):'\u00a0').join('\n'):'';
+ ftM=[...g.values()].map(x=>({name:x.name,keb:withSat(nTxt(x.keb)||'0',x.sat),real:x.hasR?withSat(nTxt(x.real),x.sat):''}));   // ditampilkan oleh ukFoot()
 }
 
 let mCur=null;   // {i, kind:'plan'|'real', list:[...]}
