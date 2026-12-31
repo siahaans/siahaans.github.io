@@ -110,10 +110,17 @@ body[data-v=list] #nav{max-width:1000px}
 .ctl,.sh,#hint,#ac,#mwarn,#toast{display:none!important}.kc .ket{width:100%}td.n.sel{background:var(--grey)!important}}
 [hidden]{display:none!important}
 /* --- material (rekap 1 baris, isi lewat pop-up) --- */
-#uk td.mc,#uk td.mt{white-space:pre-line;vertical-align:top;padding:1px 3px;line-height:15px;position:relative;overflow-wrap:anywhere}
-#uk td.md,#uk td.mk,#uk td.mr,#uk td.mt.t{text-align:center}
-#uk td.mt#u_vnama,#uk td.mt#u_kode{font-weight:700}
-#uk tfoot td.mt{vertical-align:top}
+#uk td.mc{white-space:pre-line;vertical-align:top;padding:1px 3px;line-height:15px;position:relative;overflow-wrap:anywhere}
+#uk td.md,#uk td.mk,#uk td.mr{text-align:center}
+/* baris Total Unit & Material: satu baris per unit / material */
+#uk tfoot td{vertical-align:top;padding:3px 4px;line-height:15px;background:color-mix(in srgb,var(--head) 6%,var(--paper))}
+#uk tfoot tr:first-child td{border-top:2px solid var(--head)}
+#uk tfoot td.fn{font-weight:700;overflow-wrap:anywhere}
+#uk tfoot td.fv{text-align:center;font-variant-numeric:tabular-nums;padding-left:1px;padding-right:1px}
+#uk tfoot td.uc{border-top-style:dotted}
+#uk tfoot td.ftl{text-align:center;vertical-align:middle;padding:4px 0}
+#uk tfoot td.ftl span{display:inline-block;writing-mode:vertical-rl;transform:rotate(180deg);font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--head)}
+@media print{#uk tfoot td{background:none}}
 .paper.on #uk td.md,.paper.on #uk td.mn,.paper.on #uk td.mk,.paper.on.real #uk td.mr{cursor:pointer}
 .paper.on #uk tr:hover td.md,.paper.on #uk tr:hover td.mn,.paper.on #uk tr:hover td.mk,.paper.on.real #uk tr:hover td.mr{background:rgba(77,163,255,.1)}
 .paper.on #uk td.mn:empty::before,.paper.on.real #uk td.mr.can:empty::before{display:inline-block;margin:1px 0;padding:0 8px;border-radius:999px;background:var(--head);color:#fff;font-size:10px;line-height:14px;font-weight:600;white-space:nowrap}
