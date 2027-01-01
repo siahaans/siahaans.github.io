@@ -116,14 +116,6 @@ body[data-v=list] #nav{max-width:1000px}
 #uk td.mc{white-space:pre-line;vertical-align:top;padding:1px 3px;line-height:15px;position:relative;overflow-wrap:anywhere}
 #uk td.md,#uk td.mk,#uk td.mr{text-align:center}
 /* baris Total Unit & Material: satu baris per unit / material */
-#uk tfoot td{vertical-align:top;padding:3px 4px;line-height:15px;background:color-mix(in srgb,var(--head) 6%,var(--paper))}
-#uk tfoot tr:first-child td{border-top:2px solid var(--head)}
-#uk tfoot td.fn{font-weight:700;overflow-wrap:anywhere}
-#uk tfoot td.fv{text-align:center;font-variant-numeric:tabular-nums;padding-left:1px;padding-right:1px}
-#uk tfoot td.uc{border-top-style:dotted}
-#uk tfoot td.ftl{text-align:center;vertical-align:middle;padding:4px 0}
-#uk tfoot td.ftl span{display:inline-block;writing-mode:vertical-rl;transform:rotate(180deg);font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--head)}
-@media print{#uk tfoot td{background:none}}
 .paper.on #uk td.md,.paper.on #uk td.mn,.paper.on #uk td.mk,.paper.on.real #uk td.mr{cursor:pointer}
 .paper.on #uk tr:hover td.md,.paper.on #uk tr:hover td.mn,.paper.on #uk tr:hover td.mk,.paper.on.real #uk tr:hover td.mr{background:rgba(77,163,255,.1)}
 .paper.on #uk td.mn:empty::before,.paper.on.real #uk td.mr.can:empty::before{display:inline-block;margin:1px 0;padding:0 8px;border-radius:999px;background:var(--head);color:#fff;font-size:10px;line-height:14px;font-weight:600;white-space:nowrap}
@@ -787,7 +779,7 @@ td:has(> input.oh)::after{content:'Overhead';position:absolute;right:8px;top:50%
 .rz-g{margin:8px 0 3px;padding-top:6px;border-top:1px solid color-mix(in srgb,var(--ink) 12%,transparent);font-size:11px;font-weight:700;color:var(--head)}
 .rz-it{padding:3px 0 5px}.rz-it b{font-size:12px}.rz-it span{color:var(--mute)}.rz-it div{font-size:11.5px}
 .rz-u,.rz-m{padding-left:10px;color:var(--mute)}.rz-u::before{content:"Unit: "}.rz-m::before{content:"Material: "}
-.rz-t{margin-top:8px;padding-top:6px;border-top:1px solid color-mix(in srgb,var(--ink) 18%,transparent);font-weight:700}
+.rz-t{margin-top:8px;padding-top:6px;border-top:1px solid color-mix(in srgb,var(--ink) 18%,transparent)}.rz-t>div:first-child{font-weight:700}
 .rz-none{margin:4px 0 0;color:var(--mute)}
 .wrap[hidden]~.rz{display:none}
 @media(max-width:1520px){.rz{position:static;width:auto;margin:12px 0 0}}
