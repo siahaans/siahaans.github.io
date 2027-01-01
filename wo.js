@@ -1102,6 +1102,7 @@ addEventListener('beforeprint',()=>{const b=$('ptprint');b.hidden=!(petaMod&&$('
 /* Lampiran "Timeline Rencana Kerja": tanggal x shift, isi nama paddock saja (baris yang punya Open, sama dengan Summary Rencana).
  * Tampil di bawah form bila dicentang & jadi halaman terakhir Cetak / PDF (A4 mendatar, 7 hari per tabel). */
 const HARI=['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
+const TKS={'1':['Shift 1','#1f6feb','rgba(31,111,235,.10)'],'2':['Shift 2','#e8590c','rgba(232,89,12,.10)'],'3':['Shift 3','#8250df','rgba(130,80,223,.10)'],'':['Tanpa shift','#6e7781','rgba(110,119,129,.10)']};   // warna sama dengan tab Timeline
 function tkDraw(L){
  const box=$('tkprint');if(!$('cTlrk').checked||curTab!=='wo'){box.hidden=true;return}
  L=(L||srRows()).filter(({r,date})=>nf(r.open)>0&&hasV(r.paddock)&&dParts(date));
@@ -1119,10 +1120,11 @@ function tkDraw(L){
  for(let i=0;i<days.length;i+=7){
   const ds=days.slice(i,i+7),t=h('table','tk-t',null,sh),cg=h('colgroup',null,null,t);t.style.width=(9+DW*ds.length)/(9+DW*7)*100+'%';
   h('col',null,null,cg).style.width=9/(9+DW*ds.length)*100+'%';ds.forEach(()=>{h('col',null,null,cg).style.width=DW/(9+DW*ds.length)*100+'%'});
-  const hr=h('tr',null,null,h('thead',null,null,t));h('th',null,'Shift',hr);
-  ds.forEach(d=>{const p=dParts(d),w=new Date(ut(d)).getUTCDay();h('th',w===0?'tk-sun':'',HARI[w]+', '+p.d+' '+MON[p.m],hr)});
+  const hr=h('tr',null,null,h('thead',null,null,t));h('th','tk-cn','Shift / Hari',hr);
+  ds.forEach(d=>{const p=dParts(d),w=new Date(ut(d)).getUTCDay(),th=h('th',w===0||w===6?'tk-wk':'',null,hr);h('div','tk-dn',HARI[w],th);h('div','tk-dd',p.d+' '+MON[p.m],th)});
   const tb=h('tbody',null,null,t);
-  shifts.forEach(s=>{const tr=h('tr',null,null,tb);h('th',null,s?'Shift '+s:'Tanpa shift',tr);ds.forEach(d=>{const w=new Date(ut(d)).getUTCDay();h('td',w===0?'tk-sun':'',(C.get(d+'|'+s)||[]).join('\n').replace(/-/g,'\u2011'),tr)})});
+  shifts.forEach(s=>{const k=TKS[s]||[s?'Shift '+s:'Tanpa shift','#6e7781','rgba(110,119,129,.10)'],tr=h('tr',null,null,tb),lh=h('th','tk-lh',k[0],tr);lh.style.background=k[1];
+   ds.forEach(d=>{const td=h('td',null,null,tr);td.style.background=k[2];(C.get(d+'|'+s)||[]).forEach(p=>{const c=h('div','tk-c',p.replace(/-/g,'\u2011'),td);c.style.borderLeftColor=k[1]})})});   // kartu = nama paddock saja
  }
  const n=new Date();h('div','tk-ft','Nama paddock dari baris Operation yang punya Open (rencana). Dicetak '+n.getDate()+' '+MON[n.getMonth()]+' '+n.getFullYear(),sh);
  box.hidden=false;
