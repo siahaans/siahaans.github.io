@@ -8,7 +8,7 @@ import {loadUnits,unitsOf,getUnit} from "./unit.js";
 
 const $=id=>document.getElementById(id);
 let db;
-const mods={},MV={bkm:15,'nomor-wo':3,overhead:1,timesheet:2,sandbox:7,compile:1,laporan:9,'export-excel':26,peta:6,timeline:2,costing:23,audit:25};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / costing / export-excel / peta dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
+const mods={},MV={bkm:15,'nomor-wo':3,overhead:1,timesheet:2,sandbox:7,compile:2,laporan:9,'export-excel':26,peta:6,timeline:2,costing:23,audit:25};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / costing / export-excel / peta dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
 let me=null,cur={id:null,status:'open',mode:'plan'},master=null,ops=null,padFail=false,opsFail=false,luasRO=true,sel=-1;
 const MAXR=100;
 const isR=(...r)=>r.includes(me.role)||me.role==='admin';
@@ -1862,7 +1862,7 @@ $('cGo').onclick=async()=>{
   for(const {d} of sel){cur={id:d.id,status:stOf(d.x),mode:'view'};apply(norm(d.x));pages.push(paperSnap())}
   const base=new URL('.',location.href).href,css=new URL(document.querySelector('link[href^="wo.css"]').getAttribute('href'),location.href).href;
   let t='';try{t=localStorage.getItem('cmpT')||''}catch(e){}
-  const html=buildDoc({docs:sel.map(o=>o.X),pages,base,css,title:t});
+  const html=buildDoc({docs:sel.map(o=>({...o.X,rows:o.X.rows.map(r=>({...r,mats:matsFrom(r)}))})),pages,base,css,title:t});   // material format lama ikut terbaca
   w.document.open();w.document.write(html);w.document.close();
   toast(sel.length+' WO dikompilasi di tab baru');
  }catch(e){try{w.document.body.textContent='Gagal menyusun: '+e.message}catch(x){}toast('Gagal compile: '+e.message)}
