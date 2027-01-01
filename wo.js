@@ -114,44 +114,8 @@ function calc(){
  $('tPct').textContent=o?String(f2(c/o*100)).replace('.',',')+'%':'';
  calcUK();
 }
-// rekap Unit Kerja (seperti rekap material): tiap unit unik satu kelompok, dengan total Jlh Unit/Opt dan estimasi per satuan (HM/KM/Rit)
-function calcUK(){
- matCalc();
- const g=new Map(),add=(m,k,x)=>m.set(k,(m.get(k)||0)+x);
- const G=c=>{const n=String(c||'').trim();if(!n)return null;const k=n.toLowerCase();
-  if(!g.has(k))g.set(k,{name:n,j:0,aj:false,rj:0,arj:false,est:new Map(),hm:new Map(),out:new Map()});return g.get(k)};
- ukRows().forEach(u=>getUnits(u).forEach(e=>{
-  const p=e.x?null:G(e.code);                                   // rencana: milik unit rencana
-  if(p){const j=nf(e.jlh);if(j!=null){p.j+=j;p.aj=true}const s=nf(e.est);if(s!=null)add(p.est,e.estu||'HM',s)}
-  const r=G(e.rcode||e.code);                                    // realisasi: milik unit aktual (kosong = unit rencana)
-  if(r){const j=nf(e.rjlh);if(j!=null){r.rj+=j;r.arj=true}const h=nf(e.rhm);if(h!=null)add(r.hm,e.rhmu||'HM',h);const o=nf(e.rout);if(o!=null)add(r.out,e.ruom||'Ha',o)}
- }));
- ftU=[];
- g.forEach(a=>{
-  const fl=m=>[...m].map(([s,x])=>nTxt(x)+' '+s),E=fl(a.est),H=fl(a.hm),O=fl(a.out),R=[];
-  for(let i=0;i<Math.max(H.length,O.length);i++)R.push([H[i],O[i]].filter(Boolean).join(' \u00b7 '));
-  for(let i=0,n=Math.max(E.length,R.length,1);i<n;i++)ftU.push(i?{est:E[i]||'',real:R[i]||'',cont:true}:{name:a.name,j:a.aj?nTxt(a.j):'',rj:a.arj?nTxt(a.rj):'',est:E[0]||'',real:R[0]||''});
- });
- ukFoot();
-}
-// baris Total tabel Unit & Material: satu baris tabel per unit / material, jadi nama & angkanya selalu sejajar walau ada yang turun baris
-let ftU=[],ftM=[];
-function ukFoot(){
- const tf=document.querySelector('#uk tfoot');if(!tf)return;
- const n=Math.max(ftU.length,ftM.length,1),rows=[];
- for(let i=0;i<n;i++){
-  const tr=document.createElement('tr'),u=ftU[i]||{},m=ftM[i]||{},uc=u.cont?' uc':'';
-  const td=(t,c,span)=>{const x=document.createElement('td');if(c)x.className=c;if(t)x.textContent=t;if(span)Object.assign(x,span);tr.appendChild(x);return x};
-  const lbl=()=>{const x=td('','ftl',{rowSpan:n});x.innerHTML='<span>Total</span>'};
-  if(!i)lbl();
-  td(u.name,'fn'+uc);td(u.j,'fv'+uc);td(u.rj,'fv'+uc);td(u.est,'fv'+uc);td(u.real,'fv'+uc);
-  if(!i){lbl();td('','',{rowSpan:n,colSpan:2})}
-  td(m.name,'fn');td(m.keb,'fv');td(m.real,'fv');
-  rows.push(tr);
- }
- tf.replaceChildren(...rows);
- srLater();
-}
+// Unit & Material berubah: hitung ulang kebutuhan material (dosis x Open) lalu Summary Rencana/Realisasi (yang memuat totalnya)
+function calcUK(){recalcMats();srLater()}
 document.getElementById('uk').addEventListener('input',calcUK);
 
 /* ---------- Summary Rencana (di dalam kotak WO, ikut tercetak & Export Excel) + Summary Realisasi (di luar kotak, tidak dicetak) ----------
@@ -162,37 +126,53 @@ const srBody=document.querySelector('#sr tbody'),srFoot=document.querySelector('
 const hasV=x=>String(x==null?'':x).trim()!=='';
 const actShort=d=>clean(d).replace(/^[A-Z]{1,4}\s*-\s*/,'');
 const numT=x=>{const n=nf(x);return n==null?String(x==null?'':x).trim():nTxt(n)};
+// total per unit (kode) & per material (nama + satuan), satu baris teks per kelompok
+function uTot(M,code,jlh,vals){const n=String(code||'').trim();if(!n)return;const k=n.toLowerCase();const g=M.get(k)||{n,j:0,v:new Map()};M.set(k,g);g.j+=nf(jlh)||0;vals.forEach(([x,u])=>{const y=nf(x);if(y!=null)g.v.set(u,(g.v.get(u)||0)+y)})}
+function mTot(M,nm,sat,x){const n=String(nm||'').trim(),y=nf(x);if(!n||y==null)return;const k=n.toLowerCase()+'|'+(sat||'');const g=M.get(k)||{n,sat:sat||'',v:0};M.set(k,g);g.v+=y}
+const uTxt=M=>[...M.values()].map(g=>[g.n+(g.j>1?' \u00d7'+nTxt(g.j):''),...[...g.v].map(([u,x])=>nTxt(x)+' '+u)].join(' \u00b7 ')).join('\n');
+const mTxt=M=>[...M.values()].map(g=>g.n+' \u00b7 '+nTxt(g.v)+(g.sat?' '+g.sat:'')).join('\n');
 let srT=0;const srLater=()=>{if(!srT)srT=requestAnimationFrame(()=>{srT=0;srDraw()})};
 function srRows(){
  const st=startEl.value,k=x=>x||'9';
  return collect().rows.map((r,i)=>({r,i,date:r.date||st||''})).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:k(a.r.shift)<k(b.r.shift)?-1:k(a.r.shift)>k(b.r.shift)?1:a.i-b.i);
 }
 function srDraw(){
- const L=srRows(),td=(tr,t,c)=>{const x=document.createElement('td');if(c)x.className=c;x.textContent=t||'';tr.appendChild(x);return x};
- let tl=0,th=0,n=0;const rows=[];
+ const L=srRows(),td=(tr,t,c,sp)=>{const x=document.createElement('td');if(c)x.className=c;x.textContent=t||'';if(sp)Object.assign(x,sp);tr.appendChild(x);return x};
+ let tl=0,th=0,n=0;const rows=[],UT=new Map(),MT=new Map();
+ // satu entri = beberapa baris tabel: tiap unit & tiap material satu baris (nama & angka selalu sejajar), kolom lain digabung (rowSpan)
+ const block=(head,U,M)=>{
+  const k=Math.max(U.length,M.length,1),out=[];
+  for(let i=0;i<k;i++){
+   const tr=document.createElement('tr'),c=i?' sr-s':'',u=U[i]||(i?['','']:['\u2013','']),m=M[i]||(i?['','']:['\u2013','']);
+   if(!i)head(tr,{rowSpan:k});
+   td(tr,u[0],'sr-l'+c);td(tr,u[1],'sr-c'+c);td(tr,m[0],'sr-l'+c);td(tr,m[1],'sr-c'+c);out.push(tr);
+  }
+  return out;
+ };
  L.forEach(({r,date})=>{
   const us=(r.units||[]).filter(u=>!u.x&&(hasV(u.code)||hasV(u.impl)||hasV(u.est))),ms=(r.mats||[]).filter(m=>!m.x&&(hasV(m.mat)||hasV(m.keb)));
   if(!(nf(r.open)>0))return;                           // hanya baris yang punya Open (rencana luas); tanpa Open = pekerjaan di luar rencana
-  const tr=document.createElement('tr');n++;tl+=nf(r.open)||0;th+=nf(r.hk)||0;
-  td(tr,String(n),'n');td(tr,dShort(date),'sr-c');td(tr,r.shift,'sr-c');td(tr,actShort(r.desc),'sr-l');td(tr,r.paddock,'sr-c');td(tr,numT(r.open),'sr-c');td(tr,numT(r.hk),'sr-c');
-  td(tr,us.map(u=>[(u.code||'\u2013')+(u.impl?' + '+u.impl:'')+((nf(u.jlh)||0)>1?' \u00d7'+numT(u.jlh):''),hasV(u.est)?numT(u.est)+' '+(u.estu||'HM'):''].filter(Boolean).join(' \u00b7 ')).join('\n')||'\u2013','sr-l');
-  td(tr,ms.map(m=>[m.mat||'\u2013',hasV(m.keb)?numT(m.keb)+(m.sat?' '+m.sat:''):''].filter(Boolean).join(' \u00b7 ')).join('\n')||'\u2013','sr-l');
-  rows.push(tr);
+  n++;tl+=nf(r.open)||0;th+=nf(r.hk)||0;const no=n;
+  const U=us.map(u=>[(u.code||'\u2013')+(u.impl?' + '+u.impl:'')+((nf(u.jlh)||0)>1?' \u00d7'+numT(u.jlh):''),hasV(u.est)?numT(u.est)+' '+(u.estu||'HM'):'']);
+  const M=ms.map(m=>[m.mat||'\u2013',hasV(m.keb)?numT(m.keb)+(m.sat?' '+m.sat:''):'']);
+  rows.push(...block((tr,sp)=>{td(tr,String(no),'n',sp);td(tr,dShort(date),'sr-c',sp);td(tr,r.shift,'sr-c',sp);td(tr,actShort(r.desc),'sr-l',sp);td(tr,r.paddock,'sr-c',sp);td(tr,numT(r.open),'sr-c',sp);td(tr,numT(r.hk),'sr-c',sp)},U,M));
+  us.forEach(u=>uTot(UT,u.code,u.jlh,[[u.est,u.estu||'HM']]));ms.forEach(m=>mTot(MT,m.mat,m.sat,m.keb));
  });
- if(!rows.length){const tr=document.createElement('tr');td(tr,'Belum ada rencana di baris Operation.','sr-none').colSpan=9;rows.push(tr)}
+ if(!rows.length){const tr=document.createElement('tr');td(tr,'Belum ada rencana di baris Operation.','sr-none').colSpan=11;rows.push(tr)}
  srBody.replaceChildren(...rows);
- const ft=document.createElement('tr');td(ft,'Total','sr-t').colSpan=5;td(ft,nTxt(tl),'sr-c');td(ft,nTxt(th),'sr-c');td(ft,'','');td(ft,'','');
- srFoot.replaceChildren(...(n?[ft]:[]));
+ const UP=[...UT.values()].map(g=>[g.n+(g.j>1?' \u00d7'+nTxt(g.j):''),[...g.v].map(([u,x])=>nTxt(x)+' '+u).join(' \u00b7 ')]),MP=[...MT.values()].map(g=>[g.n,nTxt(g.v)+(g.sat?' '+g.sat:'')]);
+ srFoot.replaceChildren(...(n?block((tr,sp)=>{td(tr,'Total','sr-t',{rowSpan:sp.rowSpan,colSpan:5});td(tr,nTxt(tl),'sr-c',sp);td(tr,nTxt(th),'sr-c',sp)},UP,MP):[]));
  rzDraw(L);
 }
 // Summary Realisasi: dikelompokkan per tanggal & shift, hanya baris yang sudah punya realisasi
 function rzDraw(L){
  const h=(t,c,x,p)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;if(p)p.appendChild(e);return e};
- const it=[];let tl=0,th=0;
+ const it=[],UT=new Map(),MT=new Map();let tl=0,th=0;
  L.forEach(({r,date})=>{
   const us=(r.units||[]).filter(u=>hasV(u.rhm)||hasV(u.rjlh)||hasV(u.rout)),ms=(r.mats||[]).filter(m=>hasV(m.real));
   if(!(hasV(r.close)||hasV(r.uom)||us.length||ms.length))return;
   tl+=nf(r.close)||0;th+=nf(r.uom)||0;it.push({r,date,us,ms});
+  us.forEach(u=>uTot(UT,u.rcode||u.code,u.rjlh,[[u.rhm,u.rhmu||'HM'],[u.rout,u.ruom||'Ha']]));ms.forEach(m=>mTot(MT,m.rmat||m.mat,m.rsat||m.sat,m.real));
  });
  rzEl.textContent='';
  if(!it.length&&cur.mode!=='real'){rzEl.hidden=true;return}
@@ -206,7 +186,8 @@ function rzDraw(L){
   us.forEach(u=>h('div','rz-u',[(u.rcode||u.code||'\u2013')+(u.rimpl?' + '+u.rimpl:'')+((nf(u.rjlh)||0)>1?' \u00d7'+numT(u.rjlh):''),hasV(u.rhm)?numT(u.rhm)+' '+(u.rhmu||'HM'):'',hasV(u.rout)?numT(u.rout)+' '+(u.ruom||'Ha'):''].filter(Boolean).join(' \u00b7 '),b));
   ms.forEach(m=>h('div','rz-m',(m.rmat||m.mat||'\u2013')+' \u00b7 '+numT(m.real)+((m.rsat||m.sat)?' '+(m.rsat||m.sat):''),b));
  });
- if(it.length)h('div','rz-t','Total: luas '+nTxt(tl)+' Ha \u00b7 HK '+nTxt(th),rzEl);
+ if(it.length){const t=h('div','rz-t',null,rzEl);h('div',null,'Total: luas '+nTxt(tl)+' Ha \u00b7 HK '+nTxt(th),t);
+  uTxt(UT).split('\n').filter(Boolean).forEach(x=>h('div','rz-u',x,t));mTxt(MT).split('\n').filter(Boolean).forEach(x=>h('div','rz-m',x,t))}
  rzEl.hidden=false;rzPos();
 }
 function rzPos(){if(!rzEl.hidden)rzEl.style.top=($('sr').getBoundingClientRect().top-rzEl.parentNode.getBoundingClientRect().top)+'px'}
@@ -264,18 +245,6 @@ function recalcMats(){
   ms.forEach(m=>{if(m.x)return;const d=nf(m.dosis),k=d!=null&&o!=null?nTxt(d*o):'';if(k!==m.keb){m.keb=k;ch=true}});
   if(ch)setMats(u,ms);
  });
-}
-// rekap per material di baris Total
-function matCalc(){
- recalcMats();
- const g=new Map();
- ukRows().forEach(u=>getMats(u).forEach(m=>{
-  const at=(nm,sat)=>{const name=String(nm||'').trim();if(!name)return null;const key=name.toLowerCase()+'|'+(sat||'');
-   if(!g.has(key))g.set(key,{name:name,sat:sat||'',keb:0,real:0,hasR:false});return g.get(key)};
-  if(!m.x){const p=at(m.mat,m.sat);if(p)p.keb+=nf(m.keb)||0}
-  const rv=nf(m.real);if(rv!=null){const q=at(m.rmat||m.mat,m.rsat||m.sat);if(q){q.real+=rv;q.hasR=true}}
- }));
- ftM=[...g.values()].map(x=>({name:x.name,keb:withSat(nTxt(x.keb)||'0',x.sat),real:x.hasR?withSat(nTxt(x.real),x.sat):''}));   // ditampilkan oleh ukFoot()
 }
 
 let mCur=null;   // {i, kind:'plan'|'real', list:[...]}
@@ -971,7 +940,7 @@ function mkForm(c){
   const b=$(c.side),ed=ntEd(),lbl=!has()?'Buat '+c.label:c.label+' · '+(isSet()?'Set':'Un-set');
   b.hidden=!(has()||ed);b.classList.toggle('set',has()&&isSet());b.lastElementChild.textContent=lbl;
   const tb=$(c.btn);tb.hidden=!(has()||ed);tb.title=lbl;
-  const tf=document.querySelector('#uk tfoot tr');
+  const tf=document.querySelector('#uk tbody tr:last-child');
   if(tf){const base=b.parentNode.getBoundingClientRect().top,r=tf.getBoundingClientRect();b.style.top=(r.top-base+4)+'px'}
  };
  const stat=()=>{
