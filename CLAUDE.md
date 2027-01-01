@@ -61,6 +61,11 @@ Browser menyimpan file lama di cache, jadi setiap file yang berubah harus dinaik
 - CSS global berlaku di banyak tempat: `table{table-layout:fixed}` dan kelas generik seperti `.ft`, `td.n`, `.t`. Untuk komponen baru, pakai kelas berprefix (mis. `bk-`, `rp-`, `bi-`) supaya tidak bertabrakan.
 - Fitur **Cetak / PDF** dipakai. Cek juga tampilan `@media print`.
 
+## Otomasi Claude Code (`.claude/`)
+- **Hook cek versi** (`hooks/cek-versi.sh`, dijalankan saat Stop): kalau ada file JS/CSS yang berubah dibanding `origin/main` tapi angka `?v=` atau `MV`-nya belum naik, Claude ditahan satu kali dengan daftar yang harus dinaikkan.
+- **Hook pelindung data** (`hooks/lindungi-data.sh`, dijalankan saat PreToolUse Edit/Write): sebelum `*.csv`, `nomor-wo.json`, atau `overhead.json` di root repo diedit, pemilik diminta konfirmasi dulu.
+- **Subagent `pemeriksa-firestore`** (`agents/pemeriksa-firestore.md`): panggil subagent ini sebelum membuka PR yang menambah atau mengubah baca/tulis Firestore. Hasil hitungannya dimasukkan ke deskripsi PR.
+
 ## Uji
 - Jalankan `node --check` untuk setiap file JS yang diubah.
 - Belum ada folder uji di repo. Cara yang selama ini dipakai:
