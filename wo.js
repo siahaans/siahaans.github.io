@@ -181,7 +181,7 @@ const rzHas=r=>hasV(r.close)||hasV(r.uom)||(r.units||[]).some(rzU)||(r.mats||[])
 const rzOut=u=>hasV(u.rout)&&(u.ruom||'Ha')!=='Ha';   // output Ha sudah tampak di Luas; output m / rit ditampilkan di HM/KM
 const rzHm=u=>[hasV(u.rhm)?numT(u.rhm)+' '+(u.rhmu||'HM'):'',rzOut(u)?numT(u.rout)+' '+u.ruom:''].filter(Boolean).join(' \u00b7 ');
 const rzQty=m=>numT(m.real)+((m.rsat||m.sat)?' '+(m.rsat||m.sat):'');
-const RZW=440,RZMIN=320,RZG=12;let rzSide=false,rzPairs=[];
+const RZW=440,RZMIN=320,RZG=26;let rzSide=false,rzPairs=[],rzOpen=false;   // RZG = kantong (tombol) + jarak; rzOpen: tabel sedang dibuka
 function rzMode(){                 // lebar & geser kiri kertas supaya tabel muat di kanan; null = tidak muat (tampil di bawah form)
  const vw=document.documentElement.clientWidth,pw=rzEl.parentNode.offsetWidth||820,l=(vw-pw)/2,free=vw-10-l-pw-RZG;
  if(free>=RZW)return{w:RZW,s:0};
@@ -215,7 +215,10 @@ function rzDraw(L,SB,F){
   const put=(tr,x,c,sp)=>{const o=typeof x==='object'?x:{t:x},e=td(tr,o.t,c+(o.c?' '+o.c:''),sp);if(o.ti)e.title=o.ti};
   return srBlock((tr,sp)=>{put(tr,pad,'sr-c',sp);td(tr,numT(r.close),'sr-c',sp);td(tr,numT(r.uom),'sr-c',sp)},U,M,min);
  };
- const NC=side?7:8,tb=el('table','rz-tb',null,rzEl),cg=el('colgroup',null,null,tb);
+ // kantong di tepi kanan kertas: klik = tabel realisasi meluncur keluar (kertas tetap di tengah selama tertutup)
+ const pk=el('button','rz-pk',null,rzEl),box=el('div','rz-in',null,rzEl);pk.type='button';box.id='rzin';pk.setAttribute('aria-controls','rzin');
+ pk.innerHTML='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span>Realisasi</span>';pk.onclick=()=>{rzOpen=!rzOpen;rzFit()};
+ const NC=side?7:8,tb=el('table','rz-tb',null,box),cg=el('colgroup',null,null,tb);
  (side?[19,8,6,20,15,20,12]:[4,14,8,6,21,14,21,12]).forEach(w=>el('col',null,null,cg).style.width=w+'%');
  const hd=el('thead',null,null,tb),h1=el('tr',null,null,hd),t1=el('th',null,'Summary Realisasi',h1),h2=el('tr',null,null,hd);
  t1.colSpan=NC;el('span','rz-np','tidak ikut tercetak',t1);
@@ -239,34 +242,40 @@ function rzDraw(L,SB,F){
   el('tfoot',null,null,tb).append(...f);rzPairs.push([F,f]);
  }
  if(loose.length){                  // tanggal/shift/aktivitas tanpa entri rencana: tidak bisa disejajarkan
-  const t2=el('table','rz-tb rz-lo',null,rzEl),c2=el('colgroup',null,null,t2);[...cg.children].forEach(c=>c2.appendChild(c.cloneNode()));
+  const t2=el('table','rz-tb rz-lo',null,box),c2=el('colgroup',null,null,t2);[...cg.children].forEach(c=>c2.appendChild(c.cloneNode()));
   const th2=el('th',null,'Di luar rencana',el('tr',null,null,el('thead',null,null,t2)));th2.colSpan=NC;el('span','rz-np','tanggal, shift & aktivitas ini tidak ada di rencana (sudah termasuk di Total)',th2);
   const b2=el('tbody',null,null,t2);
   loose.forEach(({r,date})=>{const h=el('tr',null,null,b2);td(h,[dShort(date),r.shift?'Shift '+r.shift:'',actShort(r.desc)||'(tanpa aktivitas)'].filter(Boolean).join(' \u00b7 '),'rz-lh').colSpan=NC;
    const rs=real(r,null,X(r.paddock,'Pekerjaan di luar rencana'));if(!side)rs[0].insertBefore(Object.assign(document.createElement('td'),{className:'n',rowSpan:rs.length}),rs[0].firstChild);b2.append(...rs)});
  }
- const lg=el('p','rz-lg',null,rzEl);el('i','rz-sw',null,lg);el('span',null,'Berbeda dari rencana: paddock lain, unit/material pengganti, atau di luar rencana. Arahkan kursor ke sel untuk melihat rencananya.',lg);
+ const lg=el('p','rz-lg',null,box);el('i','rz-sw',null,lg);el('span',null,'Berbeda dari rencana: paddock lain, unit/material pengganti, atau di luar rencana. Arahkan kursor ke sel untuk melihat rencananya.',lg);
+ const nx=box.querySelectorAll('td.rz-x').length;pk.dataset.n=nx;if(nx)el('b','rz-pkn',String(nx),pk);   // jumlah sel berbeda dari rencana
  rzEl.classList.toggle('rz-below',!side);rzEl.hidden=false;rzFit();
 }
-// samakan tinggi baris Summary Rencana & Realisasi (pasangan per entri), geser kertas ke kiri bila perlu, dan taruh tabel sejajar #sr
+// tertutup: hanya kantong, kertas di tengah. Terbuka: samakan tinggi baris Summary Rencana & Realisasi (pasangan per entri),
+// geser kertas ke kiri bila perlu, dan taruh tabel sejajar #sr
 function rzFit(){
  const R=document.documentElement;
  document.querySelectorAll('#sr tr').forEach(t=>{t.style.removeProperty('--rzh');t.classList.remove('rz-st')});rzEl.querySelectorAll('tr').forEach(t=>t.style.height='');
  const on=!rzEl.hidden&&rzEl.offsetParent!==null,m=on?rzMode():null;      // offsetParent null = form/tab WO sedang tidak tampil
  if(on&&!!m!==rzSide){srLater();return}
- R.classList.toggle('rz-on',!!(on&&m));
+ const open=!!(on&&m&&rzOpen),pk=rzEl.querySelector('.rz-pk');
+ R.classList.toggle('rz-on',open);R.style.setProperty('--rzs',(open?m.s:0)+'px');rzEl.classList.toggle('rz-open',open);
+ if(pk){const n=+pk.dataset.n;pk.setAttribute('aria-expanded',open);pk.title=(open?'Sembunyikan':'Lihat')+' Summary Realisasi'+(n?' ('+n+' sel berbeda dari rencana)':'')}
  if(!on||!m){rzEl.style.width=rzEl.style.top='';return}
- R.style.setProperty('--rzs',m.s+'px');rzEl.style.width=m.w+'px';
- const H=t=>t.getBoundingClientRect().height,P=rzPairs.map(([a,b])=>[a,b,a.map(H),b.map(H)]);
- P.forEach(([a,b,ha,hb])=>{
-  const k=a.length;
-  for(let i=0;i<k-1;i++){const h=Math.max(ha[i],hb[i]);a[i].style.setProperty('--rzh',h+'px');b[i].style.height=h+'px'}
-  const rest=hb.slice(k-1),B=rest.reduce((x,y)=>x+y,0),h=Math.max(ha[k-1],B);   // baris realisasi yang lebih banyak -> baris rencana terakhir dipertinggi
-  a[k-1].style.setProperty('--rzh',h+'px');a[k-1].classList.toggle('rz-st',h>ha[k-1]+1);   // rz-st: unit/material di atas, sejajar pasangannya
-  rest.forEach((x,j)=>{b[k-1+j].style.height=(j===rest.length-1?x+h-B:x)+'px'});
- });
+ rzEl.style.width=open?(m.w+RZG)+'px':'';
+ if(open){
+  const H=t=>t.getBoundingClientRect().height,P=rzPairs.map(([a,b])=>[a,b,a.map(H),b.map(H)]);
+  P.forEach(([a,b,ha,hb])=>{
+   const k=a.length;
+   for(let i=0;i<k-1;i++){const h=Math.max(ha[i],hb[i]);a[i].style.setProperty('--rzh',h+'px');b[i].style.height=h+'px'}
+   const rest=hb.slice(k-1),B=rest.reduce((x,y)=>x+y,0),h=Math.max(ha[k-1],B);   // baris realisasi yang lebih banyak -> baris rencana terakhir dipertinggi
+   a[k-1].style.setProperty('--rzh',h+'px');a[k-1].classList.toggle('rz-st',h>ha[k-1]+1);   // rz-st: unit/material di atas, sejajar pasangannya
+   rest.forEach((x,j)=>{b[k-1+j].style.height=(j===rest.length-1?x+h-B:x)+'px'});
+  });
+ }
  rzEl.style.top='0px';
- const w=rzEl.getBoundingClientRect().top,r0=rzEl.querySelector('tr').getBoundingClientRect().top-w;
+ const w=rzEl.getBoundingClientRect().top,r0=open?rzEl.querySelector('tr').getBoundingClientRect().top-w:0;
  rzEl.style.top=($('sr').tHead.rows[0].getBoundingClientRect().top-w-r0)+'px';
 }
 let rzT=0;const rzLater=()=>{if(!rzT)rzT=requestAnimationFrame(()=>{rzT=0;rzFit()})};
