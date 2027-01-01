@@ -1211,17 +1211,17 @@ function tkDraw(L){
  h('span',null,[S()[0].value.trim(),S()[2].value,days.length?dLong(days[0])+(days.length>1?' \u2013 '+dLong(days[days.length-1]):''):''].filter(Boolean).join(' \u00b7 '),hd);
  if(!days.length){h('p','tk-none','Belum ada rencana (baris dengan Open, paddock, dan tanggal).',sh);box.hidden=false;return}
  const shifts=[...SH].sort((a,b)=>(a||'9')<(b||'9')?-1:1);
- const DW=91/7;                                       // lebar kolom hari tetap; tabel terakhir yang < 7 hari tidak melebar
- for(let i=0;i<days.length;i+=7){
-  const ds=days.slice(i,i+7),t=h('table','tk-t',null,sh),cg=h('colgroup',null,null,t);t.style.width=(9+DW*ds.length)/(9+DW*7)*100+'%';
-  h('col',null,null,cg).style.width=9/(9+DW*ds.length)*100+'%';ds.forEach(()=>{h('col',null,null,cg).style.width=DW/(9+DW*ds.length)*100+'%'});
-  const hr=h('tr',null,null,h('thead',null,null,t));h('th','tk-cn','Shift / Hari',hr);
-  ds.forEach(d=>{const p=dParts(d),w=new Date(ut(d)).getUTCDay(),th=h('th',w===0||w===6?'tk-wk':'',null,hr);h('div','tk-dn',HARI[w],th);h('div','tk-dd',p.d+' '+MON[p.m],th)});
-  const tb=h('tbody',null,null,t);
-  shifts.forEach(s=>{const k=TKS[s]||[s?'Shift '+s:'Tanpa shift','#6e7781','rgba(110,119,129,.10)'],tr=h('tr',null,null,tb),lh=h('th','tk-lh',k[0],tr);lh.style.background=k[1];
-   ds.forEach(d=>{const td=h('td',null,null,tr);td.style.background=k[2];(C.get(d+'|'+s)||[]).forEach(p=>{const c=h('div','tk-c',p.replace(/-/g,'\u2011'),td);c.style.borderLeftColor=k[1]})})});   // kartu = nama paddock saja
- }
- const n=new Date();h('div','tk-ft','Nama paddock dari baris Operation yang punya Open (rencana). Dicetak '+n.getDate()+' '+MON[n.getMonth()]+' '+n.getFullYear(),sh);
+ // semua hari dalam SATU tabel (satu baris). <= 7 hari: lebar kolom tetap (tabel tidak melebar); lebih: kolom menyempit,
+ // tk-d2 = huruf lebih kecil, tk-d3 (> 18 hari) = kartu tegak. Kartu = kode paddock pendek (2 bagian terakhir, mis. B-006), nama lengkap di tooltip.
+ const n=days.length,DW=91/7,t=h('table','tk-t'+(n>18?' tk-d3':n>10?' tk-d2':''),null,sh),cg=h('colgroup',null,null,t);
+ if(n<=7){t.style.width=(9+DW*n)/(9+DW*7)*100+'%';h('col',null,null,cg).style.width=9/(9+DW*n)*100+'%';days.forEach(()=>{h('col',null,null,cg).style.width=DW/(9+DW*n)*100+'%'})}
+ else{h('col',null,null,cg).style.width=(n>18?6:8)+'%';days.forEach(()=>h('col',null,null,cg))}
+ const hr=h('tr',null,null,h('thead',null,null,t));h('th','tk-cn','Shift / Hari',hr);
+ days.forEach(d=>{const p=dParts(d),w=new Date(ut(d)).getUTCDay(),th=h('th',w===0||w===6?'tk-wk':'',null,hr);h('div','tk-dn',HARI[w],th);h('div','tk-dd',n>18?String(p.d):p.d+' '+MON[p.m],th);th.title=dLong(d)});
+ const tb=h('tbody',null,null,t),pk=p=>{const a=p.split('-');return(a.length>2?a.slice(-2).join('-'):p).replace(/-/g,'\u2011')};
+ shifts.forEach(s=>{const k=TKS[s]||[s?'Shift '+s:'Tanpa shift','#6e7781','rgba(110,119,129,.10)'],tr=h('tr',null,null,tb),lh=h('th','tk-lh',n>18?k[0].replace('Shift ','S'):k[0],tr);lh.style.background=k[1];lh.title=k[0];
+  days.forEach(d=>{const td=h('td',null,null,tr);td.style.background=k[2];(C.get(d+'|'+s)||[]).forEach(p=>{const c=h('div','tk-c',pk(p),td);c.style.setProperty('--c',k[1]);c.title=p})})});
+ const now=new Date();h('div','tk-ft','Kode paddock (mis. B-006 = JAGF-1-B-006) dari baris Operation yang punya Open (rencana). Dicetak '+now.getDate()+' '+MON[now.getMonth()]+' '+now.getFullYear(),sh);
  box.hidden=false;
 }
 $('cTlrk').addEventListener('change',()=>tkDraw());
