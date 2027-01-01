@@ -181,11 +181,13 @@ const rzHas=r=>hasV(r.close)||hasV(r.uom)||(r.units||[]).some(rzU)||(r.mats||[])
 const rzOut=u=>hasV(u.rout)&&(u.ruom||'Ha')!=='Ha';   // output Ha sudah tampak di Luas; output m / rit ditampilkan di HM/KM
 const rzHm=u=>[hasV(u.rhm)?numT(u.rhm)+' '+(u.rhmu||'HM'):'',rzOut(u)?numT(u.rout)+' '+u.ruom:''].filter(Boolean).join(' \u00b7 ');
 const rzQty=m=>numT(m.real)+((m.rsat||m.sat)?' '+(m.rsat||m.sat):'');
+// jendela Edit/Simpan (lebar FWW px) di kiri kertas bila cukup ruang; tidak cukup: pindah ke kiri bawah
+const FWW=148,fwTop=()=>{const vw=document.documentElement.clientWidth,pw=rzEl.parentNode.offsetWidth||820;return (vw-pw)/2-10>=FWW+16};
 const RZW=440,RZMIN=320,RZG=26;let rzSide=false,rzPairs=[],rzOpen=false;   // RZG = kantong (tombol) + jarak; rzOpen: tabel sedang dibuka
 function rzMode(){                 // lebar & geser kiri kertas supaya tabel muat di kanan; null = tidak muat (tampil di bawah form)
  const vw=document.documentElement.clientWidth,pw=rzEl.parentNode.offsetWidth||820,l=(vw-pw)/2,free=vw-10-l-pw-RZG;
  if(free>=RZW)return{w:RZW,s:0};
- const s=Math.max(0,Math.min(RZW-free,l-10)),w=Math.floor(free+s);
+ const s=Math.max(0,Math.min(RZW-free,l-10-(fwTop()?FWW+16:0))),w=Math.floor(free+s);   // jendela Edit/Simpan di kiri tetap kelihatan
  return w>=RZMIN?{w,s}:null;
 }
 function rzDraw(L,SB,F){
@@ -861,16 +863,21 @@ function warnUpdate(){
  if(opsFail)m.push('Master Op Code (operation.csv) tidak bisa dimuat. Op Code dan Desc diisi manual.');
  $('mwarn').textContent=m.join(' ');$('mwarn').hidden=!m.length;
 }
+// mode edit: luas paddock dari master (kosong = diisi; ada = dikunci bila paddock dikenal, WO lama: nilai tidak diubah)
+function padRefresh(){
+ if(!master||!me||cur.mode==='view')return;
+ opRows().forEach(tr=>{
+  const p=tr.querySelector('[data-k=paddock]').value.trim();if(!p)return;
+  if(!tr.querySelector('.luas').value)resolvePad(tr);
+  else{const it=getPaddock(master,p);if(it)padLock(tr,it,false);else tr.querySelector('.luas').readOnly=false}
+ });
+}
 function loadMaster(){
  Promise.all([loadPaddocks(),ohLoad()]).then(([l,oh])=>{
   l=l.concat(oh);master=l;luasRO=true;padFail=false;
   opEl.querySelectorAll('.luas').forEach(e=>{e.readOnly=true});
   warnUpdate();
-  if(me&&cur.mode!=='view')opRows().forEach(tr=>{
-   const p=tr.querySelector('[data-k=paddock]').value.trim();if(!p)return;
-   if(!tr.querySelector('.luas').value)resolvePad(tr);
-   else{const it=getPaddock(l,p);if(it)padLock(tr,it,false);else tr.querySelector('.luas').readOnly=false}   // WO lama: nilai tidak diubah
-  });
+  padRefresh();
   ohMark();calc();
  },()=>{
   master=null;luasRO=false;padFail=true;
@@ -1881,15 +1888,16 @@ $('bOd').onclick=()=>{
 };
 
 /* Setelah simpan / close / hapus: perbarui daftar di memori saja (0 read). Dulu memuat ulang 25 dokumen setiap kali. */
-function listPut(id,x){
- if(!listOk){loadList();return}                      // daftar belum pernah dimuat di sesi ini
+function listPut(id,x,stay){                          // stay: tetap di form (setelah Simpan)
+ if(!listOk){if(!stay)loadList();return}             // daftar belum pernah dimuat di sesi ini
  const i=listDocs.findIndex(d=>d.id===id);if(i>=0)listDocs.splice(i,1);
  listDocs.unshift({id:id,x:{...x,updatedAt:Timestamp.now()}});persistList();   // sinkron berikutnya mengambil versi server (1 read)
+ if(stay)return;
  $('lmsg').textContent='';show('list');renderList();
 }
-function openWO(id,x,want,skipDraft){
- const st=stOf(x);
- cur={id:id,status:st,mode:(st==='closed'||!isR('mandor'))?'view':(want||'plan')};
+function openWO(id,x,want,skipDraft){   // want kosong (klik baris) = mode lihat; 'real' = Input Realisasi; draft: mode draft
+ const st=stOf(x),can=st!=='closed'&&isR('mandor');
+ cur={id:id,status:st,can:can,mode:can&&want?want:'view'};
  apply(norm(x));ui();setBase();
  if(skipDraft||cur.mode==='view')return;
  const it=dMine().find(z=>z.k===id);       // ada draft lama untuk WO ini (mis. sesi terputus)?
@@ -1961,19 +1969,47 @@ $('bXls').onclick=async()=>{
  try{const[{exportWorkbook},tl]=await Promise.all([mod('export-excel'),tlModel()]);exportWorkbook({root:paper,timeline:tl,tlInfo:{title:tlTitle()},filename:tlTitle()||'Work Order'})}
  catch(e){alert('Gagal export Excel: '+(e.message||e))}
 };
-function ui(){
- show('formv');
- tab('wo');
+function ui(){show('formv');tab('wo');uiMode();window.scrollTo(0,0)}
+// tampilan yang bergantung mode (lihat / rencana / realisasi): kunci isian, label, tombol, jendela Edit/Simpan
+function uiMode(){
  lock();
  const mn={plan:'Perencanaan',real:'Realisasi',view:'Lihat saja'}[cur.mode];
  {const sb=$('stat'),pill=(t,c)=>{const s=document.createElement('span');s.className='pill '+c;s.textContent=t;sb.appendChild(s)};sb.textContent='';pill(cur.id?cur.status.toUpperCase():'WO BARU',!cur.id?'new':cur.status==='closed'?'closed':'open');pill('Mode: '+mn,'mode')}
- $('bSave').hidden=cur.mode==='view';$('bTs').hidden=cur.mode!=='real';if(cur.mode==='real')tsMark();
+ $('bTs').hidden=cur.mode!=='real';if(cur.mode==='real')tsMark();
  $('bHist').hidden=!(me.role==='admin'&&cur.id);
  $('bClose').hidden=!(cur.mode!=='view'&&cur.id);
  $('sepC').hidden=$('bClose').hidden;
- window.scrollTo(0,0);
- nwMode();
+ nwMode();fwDraw();
 }
+function setMode(m){cur.mode=m;uiMode();srLater()}
+/* ---------- jendela mengambang (kiri atas; layar sempit: kiri bawah): mode + Edit/Batal + Simpan ----------
+ * Klik WO di daftar = mode lihat. Edit = ubah rencana; Batal = buang perubahan, kembali ke mode lihat.
+ * Input Realisasi & WO Baru langsung bisa diisi. Setelah Simpan tetap di WO ini dalam mode lihat. */
+function fwDraw(){
+ const v=cur.mode==='view',nw=!cur.id,ed=$('bEdit'),sv=$('bSave');
+ $('fw').dataset.m=nw?'new':cur.mode;
+ $('fwMode').textContent=nw?'WO baru':v?'Mode lihat':'Mode edit';
+ $('fwSub').textContent=nw?'belum tersimpan':v?(cur.can?'Klik Edit untuk mengubah':cur.status==='closed'?'WO sudah di-close':'Tanpa hak mengubah'):cur.mode==='real'?'Realisasi':'Rencana';
+ ed.hidden=nw||(v&&!cur.can);ed.classList.toggle('fw-cn',!v);ed.lastElementChild.textContent=v?'Edit':'Batal';
+ ed.title=v?'Ubah isi WO ini':'Batalkan perubahan yang belum disimpan dan kembali ke mode lihat';
+ sv.hidden=v&&!cur.can;sv.disabled=v;sv.title=v?'Klik Edit dulu untuk mengubah WO':'Simpan perubahan Work Order';
+ fwPos();
+}
+function fwPos(){$('fw').classList.toggle('fw-low',!fwTop())}
+addEventListener('resize',fwPos);
+$('bEdit').onclick=()=>{
+ if(cur.mode==='view'){
+  if(!cur.can)return;
+  const it=dMine().find(z=>z.k===cur.id),dr=!!it&&confirm('Ada draft yang belum tersimpan untuk WO ini ('+dTime(it.r)+').\nOK = lanjutkan draft.\nBatal = mulai dari versi tersimpan (draft lama diganti bila Anda mulai mengubah).');
+  setMode(dr&&it.r.mode==='real'?'real':'plan');padRefresh();
+  if(dr)useDraft(it.r);
+  return;
+ }
+ if(isDirty()&&!confirm('Batalkan perubahan yang belum disimpan?\nOK = buang perubahan dan kembali ke mode lihat.\nBatal = lanjut mengedit.'))return;
+ dDel(dKey());dSess=false;
+ if(base)apply(JSON.parse(base));       // kembali ke isi terakhir yang tersimpan
+ setMode('view');
+};
 /* ---------- draft otomatis: isian yang belum tersimpan diingat di perangkat ini saja (0 read/write Firestore) ----------
  * base  = isi form saat dibuka / terakhir tersimpan di server. Form dianggap "berubah" bila isinya beda dari base.
  * Draft ditulis ~3 dtk setelah ada aktivitas, saat tab disembunyikan/ditutup, saat sesi habis, dan sebelum Simpan.
@@ -2098,7 +2134,7 @@ async function nwFinal(){
  return !!r;
 }
 function newBlank(){
- cur={id:null,status:'open',mode:'plan'};apply(null);
+ cur={id:null,status:'open',mode:'plan',can:true};apply(null);
  const d=new Date(),p=n=>String(n).padStart(2,'0');
  S()[0].value='WO-'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes());
  nwAuto=S()[0].value;delete S()[0].dataset.kode;
@@ -2157,7 +2193,7 @@ $('bSave').onclick=async()=>{
  if(cur.mode!=='view'){const err=validate();if(err){alert(err);return}const w=warnAll();if(w&&!confirm(w))return}
  if(!cur.id&&!(await nwFinal()))return;
  if(!cur.id&&!$('dOpen').value)$('dOpen').value=todayStr();   // Tanggal Open WO = hari WO pertama disimpan
- if(await save('open')){toast('WO tersimpan');listPut(lastSaved.id,{...(listDocs.find(d=>d.id===lastSaved.id)||{}).x,...lastSaved.x});nwMode()}   // sudah tersimpan: No WO tetap, kolom No kembali biasa
+ if(await save('open')){toast('WO tersimpan');listPut(lastSaved.id,{...(listDocs.find(d=>d.id===lastSaved.id)||{}).x,...lastSaved.x},true);cur.can=true;setMode('view')}   // tetap di WO ini, mode lihat (No WO tetap, kolom No kembali biasa)
 };
 $('bClose').onclick=async()=>{
  if(cur.mode!=='view'){const err=validate();if(err){alert(err);return}const w=warnAll();if(w&&!confirm(w))return}
