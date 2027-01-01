@@ -90,3 +90,18 @@ export function msumHTML(docs, view = 'hk') {
     '<p class="cdt-ft">Dari baris Operation yang punya Open (rencana). Kartu: ' + note + '; arahkan kursor ke kartu untuk rincian lengkapnya. S1 = Shift 1, S2 = Shift 2.' +
     (span > 31 ? ' Rentang tanggal lebih dari 31 hari: hanya hari yang ada rencananya yang ditampilkan.' : '') + '</p></section>';
 }
+
+/* Cetak Foto: gambar PNG resolusi tinggi dari lembar (tanpa library) - lembar + CSS laman dibungkus SVG <foreignObject>,
+ * digambar ke canvas pada skala 2-3x (lebar sekitar 3000 px, dibatasi ~60 juta piksel), lalu diunduh. */
+export async function sectionPNG(el, css) {
+  const r = el.getBoundingClientRect(), w = Math.ceil(r.width), h = Math.ceil(r.height);
+  const sc = Math.max(1, Math.min(3, 3000 / w, Math.sqrt(6e7 / (w * h))));
+  const box = document.createElement('div'), st = document.createElement('style'), cl = el.cloneNode(true);
+  box.setAttribute('style', 'width:' + w + 'px;background:#fff;font:13px Arial,Helvetica,sans-serif;color:#111');
+  st.textContent = css; cl.style.margin = '0'; cl.style.boxShadow = 'none'; box.append(st, cl);
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject width="100%" height="100%">' + new XMLSerializer().serializeToString(box) + '</foreignObject></svg>';
+  const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
+  const cv = document.createElement('canvas'); cv.width = Math.round(w * sc); cv.height = Math.round(h * sc);
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+  return new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('Gambar gagal dibuat')), 'image/png'));
+}
