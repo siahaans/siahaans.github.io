@@ -12,6 +12,10 @@ body{margin:0;background:#e9ecf1;color:#111;font:13px Arial,Helvetica,sans-serif
 .ms-bar b{font-size:15px}.ms-bar span{flex:1;min-width:200px;font-size:12.5px;opacity:.9}
 .ms-bar button,.ms-bar a{background:#fff;color:#1f3a73;border:0;border-radius:6px;padding:7px 16px;font:700 13px Arial,Helvetica,sans-serif;cursor:pointer;text-decoration:none}
 .ms-bar a{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.55)}
+.ms-seg{display:inline-flex;gap:2px;padding:3px;border-radius:9px;background:rgba(255,255,255,.14)}.ms-seg[hidden]{display:none}
+.ms-bar .ms-seg button{background:transparent;color:#fff;padding:6px 14px;border-radius:7px}
+.ms-bar .ms-seg button[aria-pressed=true]{background:#fff;color:#1f3a73}
+.ms-bar .ms-seg button:hover:not([aria-pressed=true]){background:rgba(255,255,255,.16)}
 .ms-bar button:focus-visible,.ms-bar a:focus-visible{outline:3px solid #9ec5ff;outline-offset:2px}
 main{padding:18px 16px 30px}
 .ms-none{max-width:560px;margin:40px auto;background:#fff;border-radius:10px;padding:22px 24px;line-height:1.5;box-shadow:0 2px 14px rgba(0,0,0,.12)}
@@ -29,6 +33,12 @@ main{padding:18px 16px 30px}
 .cdt-t td{vertical-align:top;padding:4px}
 .cdt-k{display:inline-flex;align-items:baseline;gap:5px;margin:0 4px 4px 0;padding:2px 7px 2px 5px;background:#fff;border:1px solid #d0d7de;border-left:3px solid var(--c,#1f6feb);border-radius:5px;font-size:10px;color:#333;white-space:nowrap;box-shadow:0 1px 2px rgba(15,23,42,.07);cursor:default}
 .cdt-k b{font-size:11px;color:#111}
+.cdt-k.cdt-kl{display:inline-grid;grid-template-columns:auto auto;align-items:start;white-space:normal;text-align:left}
+.cdt-il{display:flex;flex-direction:column}.cdt-il i,.cdt-v-unit td.cdt-tot i,.cdt-v-material td.cdt-tot i,.cdt-t tfoot i{font-style:normal;font-weight:700}
+.cdt-v-unit .cdt-il{color:#1f3a73}.cdt-v-material .cdt-il{color:#17653e}.cdt-no{color:#8a93a3}
+.cdt-v-unit td.cdt-tot span,.cdt-v-material td.cdt-tot span,.cdt-v-unit tfoot td span,.cdt-v-material tfoot td span{display:block;text-align:left;font-weight:400;line-height:1.35}
+.cdt-v-unit td.cdt-tot,.cdt-v-material td.cdt-tot,.cdt-v-unit tfoot td,.cdt-v-material tfoot td{padding:4px 6px}
+.cdt-vw{font-weight:400;color:#475066}
 .cdt-d2 .cdt-k{font-size:9px;padding:1px 5px 1px 4px;gap:4px}.cdt-d2 .cdt-k b{font-size:10px}
 .cdt-d3 .cdt-k{font-size:8px;padding:1px 4px 1px 3px;gap:3px;border-left-width:2px;margin:0 2px 3px 0}.cdt-d3 .cdt-k b{font-size:9px}.cdt-d3 td{padding:2px}
 .cdt-t td.cdt-tot{vertical-align:middle;text-align:center;font-weight:700;font-size:10px;background:#f4f6fa;line-height:1.35}
@@ -42,17 +52,20 @@ main{padding:18px 16px 30px}
 </style>
 </head>
 <body>
-<div class="ms-bar"><b>Multiple Summary</b><span id="msInfo"></span><a href="work-order.html">Daftar WO</a><button type="button" id="msPrint">Cetak / PDF</button></div>
+<div class="ms-bar"><b>Multiple Summary</b><div class="ms-seg" id="msView" role="group" aria-label="Tampilan"><button type="button" data-v="hk">HK</button><button type="button" data-v="unit">Unit</button><button type="button" data-v="material">Material</button></div><span id="msInfo"></span><a href="work-order.html">Daftar WO</a><button type="button" id="msPrint">Cetak / PDF</button></div>
 <main id="msMain"></main>
 <script type="module">
-import {msumHTML} from './msum.js?v=2';
+import {msumHTML,VIEWS} from './msum.js?v=3';
 const M=document.getElementById('msMain');let d=null;
 try{d=JSON.parse(sessionStorage.getItem('msumData')||'null')}catch(e){}
 if(!d||!Array.isArray(d.docs)||!d.docs.length){
- document.getElementById('msPrint').hidden=true;
+ document.getElementById('msPrint').hidden=true;document.getElementById('msView').hidden=true;
  M.innerHTML='<div class="ms-none"><h2>Belum ada WO yang dipilih</h2>Buka dari <b>Daftar WO</b> \u203a <b>Compile WO</b> \u203a <b>See Multiple Summary</b>, centang WO-nya, lalu klik <b>Lihat Summary</b>.</div>';
 }else{
- M.innerHTML=msumHTML(d.docs);
+ // tombol tampilan HK / Unit / Material; pilihan disimpan di alamat (#unit, #material) supaya tetap saat dimuat ulang
+ const draw=()=>{const v=VIEWS[location.hash.slice(1)]?location.hash.slice(1):'hk';M.innerHTML=msumHTML(d.docs,v);document.querySelectorAll('#msView button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))};
+ document.querySelectorAll('#msView button').forEach(b=>{b.onclick=()=>{history.replaceState(null,'',b.dataset.v==='hk'?location.pathname:'#'+b.dataset.v);draw()}});
+ addEventListener('hashchange',draw);draw();
  const t=new Date(d.t);
  document.getElementById('msInfo').textContent=d.docs.length+' WO \u00b7 data dari salinan Daftar WO di perangkat ini, '+t.toLocaleString('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+'. Untuk data terbaru, buka lagi dari Daftar WO.';
  document.title='Multiple Summary \u00b7 '+d.docs.length+' WO';
