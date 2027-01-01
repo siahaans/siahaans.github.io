@@ -819,7 +819,7 @@ td:has(> input.oh)::after{content:'Overhead';position:absolute;right:8px;top:50%
 .tk-t th.tk-cn{font-size:10px;vertical-align:middle}
 .tk-t th.tk-lh{color:#fff;font-size:12px;font-weight:700;text-align:center;vertical-align:middle;border-color:rgba(0,0,0,.15)}
 .tk-t td{vertical-align:top;padding:5px;height:44px}
-.tk-c{background:#fff;border:1px solid #d0d7de;border-left:4px solid var(--c,#1f6feb);border-radius:6px;padding:4px 6px;margin-bottom:5px;font-size:11px;font-weight:700;line-height:14px;color:#111;box-shadow:0 1px 2px rgba(15,23,42,.08);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tk-c{background:#fff;border:1px solid #d0d7de;border-left:4px solid var(--c,#1f6feb);border-radius:6px;padding:4px 6px;margin-bottom:5px;font-size:11px;font-weight:700;line-height:14px;color:#111;box-shadow:0 1px 2px rgba(15,23,42,.08);white-space:nowrap;text-align:center;overflow:hidden;text-overflow:ellipsis}
 .tk-c:last-child{margin-bottom:0}
 .tk-none{margin:6px 0;color:#5b6270;font-size:12px}
 .tk-ft{font-size:9.5px;color:#555}
