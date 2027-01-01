@@ -27,6 +27,7 @@ Browser menyimpan file lama di cache, jadi setiap file yang berubah harus dinaik
 ## Struktur
 - `index.html`: Beranda, login, dan menu.
 - `work-order.html` + `wo.js`/`wo.css`: Daftar WO, form WO, Laporan (`#laporan`), dan Sandbox (`#sandbox`, khusus admin).
+- `multi-summary.html` + `msum.js`: See Multiple Summary (dari tombol Compile WO): rencana beberapa WO dalam timeline ke samping. Data dikirim Daftar WO lewat `sessionStorage` (`msumData`), 0 read. `msum.js` mengimpor `compile.js?v=N`: naikkan bersama `MV.compile`.
 - `approval.html`: approval WO yang sudah di-close.
 - `log.html`: Riwayat perubahan (`auditLogs`).
 - Halaman master, yang menyimpan ke GitHub lewat token di browser:

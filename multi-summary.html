@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multiple Summary</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+/* laman See Multiple Summary: isi dari msum.js (data dikirim Daftar WO lewat sessionStorage, 0 read Firestore) */
+body{margin:0;background:#e9ecf1;color:#111;font:13px Arial,Helvetica,sans-serif}
+.ms-bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:9px 16px;background:#1f3a73;color:#fff}
+.ms-bar b{font-size:15px}.ms-bar span{flex:1;min-width:200px;font-size:12.5px;opacity:.9}
+.ms-bar button,.ms-bar a{background:#fff;color:#1f3a73;border:0;border-radius:6px;padding:7px 16px;font:700 13px Arial,Helvetica,sans-serif;cursor:pointer;text-decoration:none}
+.ms-bar a{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.55)}
+.ms-bar button:focus-visible,.ms-bar a:focus-visible{outline:3px solid #9ec5ff;outline-offset:2px}
+main{padding:18px 16px 30px}
+.ms-none{max-width:560px;margin:40px auto;background:#fff;border-radius:10px;padding:22px 24px;line-height:1.5;box-shadow:0 2px 14px rgba(0,0,0,.12)}
+.ms-none h2{margin:0 0 6px;font-size:17px}
+.cdt{box-sizing:border-box;max-width:1600px;margin:0 auto;background:#fff;padding:26px 28px 22px;box-shadow:0 2px 14px rgba(0,0,0,.14);font-family:Arial,Helvetica,sans-serif}
+.cdt h2{margin:0 0 4px;font-size:20px;text-align:center}.cdt-sub{margin:0 0 12px;text-align:center;font-size:12.5px;color:#333}.cdt-none{text-align:center;color:#5b6270}
+.cdt-t{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px}
+.cdt-t th,.cdt-t td{border:1px solid #c3cad4;height:auto;background-clip:padding-box}
+.cdt-t thead th{background:#1f3a73;color:#fff;border-color:#1f3a73;padding:4px 2px;font-size:10.5px;font-weight:700;text-align:center;line-height:1.2}
+.cdt-t thead th span{display:block;font-size:9px;font-weight:400;opacity:.85}.cdt-t thead th.cdt-wk{background:#8b2e2e;border-color:#8b2e2e}
+.cdt-t th.cdt-wo{background:#f4f6fa;color:#111;text-align:left;vertical-align:top;padding:6px 7px;font-size:10.5px;border-bottom:2px solid #1f3a73}
+.cdt-t th.cdt-wo b{display:block;white-space:nowrap}.cdt-t th.cdt-wo span{display:block;margin-top:2px;font-weight:400;color:#333;font-size:10px;line-height:1.3}
+.cdt-t th.cdt-sh{color:#fff;font-size:10.5px;font-weight:700;text-align:center;vertical-align:middle;padding:0}
+.cdt-t tr.cdt-wl td,.cdt-t tr.cdt-wl th.cdt-sh{border-bottom:2px solid #1f3a73}
+.cdt-t td{vertical-align:top;padding:4px}
+.cdt-k{background:#fff;border:1px solid #d0d7de;border-left:3px solid var(--c,#1f6feb);border-radius:5px;padding:3px 5px;margin-bottom:4px;line-height:1.3;box-shadow:0 1px 2px rgba(15,23,42,.07);overflow-wrap:anywhere}
+.cdt-k:last-child{margin-bottom:0}
+.cdt-kh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 6px;align-items:baseline}.cdt-kh b{font-size:11px}.cdt-kh span{color:#333;font-size:9.5px}
+.cdt-ku,.cdt-km{font-size:9.5px;border-top:1px dotted #d6dbe3;margin-top:2px;padding-top:2px}.cdt-ku{color:#1f3a73}.cdt-km{color:#17653e}.cdt-ku+.cdt-ku,.cdt-km+.cdt-km{border-top:0;margin-top:0;padding-top:0}
+.cdt-ku i,.cdt-km i{font-style:normal;font-weight:700;white-space:nowrap}
+.cdt-t td.cdt-tot{vertical-align:middle;text-align:center;font-weight:700;font-size:10px;background:#f4f6fa;line-height:1.35}
+.cdt-t tfoot td{background:#e9edf5;font-weight:700;text-align:center;vertical-align:middle;padding:4px 2px;font-size:10px;line-height:1.35}
+.cdt-t tfoot td:first-child{text-align:right;padding-right:8px}
+.cdt-d2{font-size:9px}.cdt-d2 .cdt-kh b{font-size:10px}.cdt-d2 .cdt-kh span,.cdt-d2 .cdt-ku,.cdt-d2 .cdt-km{font-size:8.5px}.cdt-d2 .cdt-k{padding:2px 4px}
+.cdt-d3 .cdt-kh b{font-size:9px}.cdt-d3 .cdt-kh span,.cdt-d3 .cdt-ku,.cdt-d3 .cdt-km{font-size:7.5px}.cdt-d3 .cdt-k{padding:2px 3px;border-left-width:2px}.cdt-d3 td{padding:2px}
+.cdt-d3 thead th,.cdt-d3 tfoot td,.cdt-d3 td.cdt-tot{font-size:8.5px}
+.cdt-sum{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin:8px 0 0;font-size:10.5px}
+.cdt-sum b{margin-right:2px}.cdt-sum span{border:1px solid #c3cad4;border-radius:10px;padding:2px 8px;background:#f7f8fb}
+.cdt-ft{margin:8px 0 0;font-size:10px;color:#555}
+@page{size:A4 landscape;margin:9mm}
+@media print{body{background:#fff}.ms-bar{display:none}main{padding:0}.cdt{max-width:none;padding:0;box-shadow:none}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.cdt-t thead{display:table-header-group}.cdt-t tbody tr{break-inside:avoid}.cdt-k{box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="ms-bar"><b>Multiple Summary</b><span id="msInfo"></span><a href="work-order.html">Daftar WO</a><button type="button" id="msPrint">Cetak / PDF</button></div>
+<main id="msMain"></main>
+<script type="module">
+import {msumHTML} from './msum.js?v=1';
+const M=document.getElementById('msMain');let d=null;
+try{d=JSON.parse(sessionStorage.getItem('msumData')||'null')}catch(e){}
+if(!d||!Array.isArray(d.docs)||!d.docs.length){
+ document.getElementById('msPrint').hidden=true;
+ M.innerHTML='<div class="ms-none"><h2>Belum ada WO yang dipilih</h2>Buka dari <b>Daftar WO</b> \u203a <b>Compile WO</b> \u203a <b>See Multiple Summary</b>, centang WO-nya, lalu klik <b>Lihat Summary</b>.</div>';
+}else{
+ M.innerHTML=msumHTML(d.docs);
+ const t=new Date(d.t);
+ document.getElementById('msInfo').textContent=d.docs.length+' WO \u00b7 data dari salinan Daftar WO di perangkat ini, '+t.toLocaleString('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+'. Untuk data terbaru, buka lagi dari Daftar WO.';
+ document.title='Multiple Summary \u00b7 '+d.docs.length+' WO';
+}
+document.getElementById('msPrint').onclick=()=>window.print();
+</script>
+</body>
+</html>

@@ -8,7 +8,7 @@ import {loadUnits,unitsOf,getUnit} from "./unit.js";
 
 const $=id=>document.getElementById(id);
 let db;
-const mods={},MV={bkm:15,'nomor-wo':3,overhead:1,timesheet:2,sandbox:7,compile:3,laporan:9,'export-excel':26,peta:6,timeline:2,costing:23,audit:25};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / costing / export-excel / peta dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
+const mods={},MV={bkm:15,'nomor-wo':3,overhead:1,timesheet:2,sandbox:7,compile:4,laporan:9,'export-excel':26,peta:6,timeline:2,costing:23,audit:25};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / costing / export-excel / peta dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
 let me=null,cur={id:null,status:'open',mode:'plan'},master=null,ops=null,padFail=false,opsFail=false,luasRO=true,sel=-1;
 const MAXR=100;
 const isR=(...r)=>r.includes(me.role)||me.role==='admin';
@@ -1819,11 +1819,20 @@ function cDraw(){
 function cCount(){
  const vis=listDocs.filter(d=>cMatch(d.x)),n=cSel.size,on=vis.filter(d=>cSel.has(d.id)).length;
  $('cAll').checked=!!vis.length&&on===vis.length;$('cAll').indeterminate=on>0&&on<vis.length;
- $('cCount').textContent=n?n+' WO dipilih':'Belum ada WO dipilih';$('cGo').disabled=!n;$('cGo').textContent=n?'Compile '+n+' WO':'Compile';
+ $('cCount').textContent=n?n+' WO dipilih':'Belum ada WO dipilih';$('cGo').disabled=!n;$('cGo').textContent=CM[cMode].b+(n?' '+n+' WO':'');
 }
 const cHide=()=>{$('cdlg').hidden=true};
-$('bCmp').onclick=async()=>{
- if(!okLeave())return;
+/* tombol Compile WO: pilih dulu Compile WO (dokumen cetak) atau See Multiple Summary (laman multi-summary.html), lalu pilih WO-nya */
+let cMode='cmp';
+const CM={cmp:{k:'Compile WO',t:'Pilih Work Order yang digabung',s:'Hasilnya satu dokumen: lembar 1 rekap, lembar berikutnya tiap WO (tanpa BPPB/BPPS), urut menurut Forecast Start lalu No WO.',b:'Compile'},
+ sum:{k:'See Multiple Summary',t:'Pilih Work Order untuk Multiple Summary',s:'Rencana WO terpilih ditampilkan dalam timeline ke samping (baris = WO, kolom = tanggal) di laman tersendiri.',b:'Lihat Summary'}};
+$('bCmp').onclick=()=>{if(!okLeave())return;$('cpk').hidden=false;$('cpk').querySelector('.cpk-o').focus()};
+const cpkHide=()=>{$('cpk').hidden=true};
+$('cpk').querySelectorAll('.cpk-o').forEach(b=>{b.onclick=()=>{cpkHide();cOpen(b.dataset.m)}});
+$('cpkX').onclick=cpkHide;$('cpk').addEventListener('mousedown',e=>{if(e.target===$('cpk'))cpkHide()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('cpk').hidden)cpkHide()});
+async function cOpen(m){
+ cMode=m;const c=CM[m];$('cKind').textContent=c.k;$('cTitle').textContent=c.t;$('cSub').textContent=c.s;
  try{await syncList(SYNC_AGE)}catch(e){if(!listDocs.length){toast('Gagal memuat daftar WO: '+(e.code||e.message));return}}
  const sel=$('cDept'),v=sel.value,ds=[...new Set(listDocs.map(d=>deptOf(d.x)).filter(Boolean))].sort();
  sel.textContent='';[['','Semua department'],...ds.map(d=>[d,d])].forEach(([k,t])=>sel.add(new Option(t,k)));sel.value=ds.includes(v)?v:'';
@@ -1849,20 +1858,31 @@ function paperSnap(){
  p.querySelectorAll('button,[hidden],datalist,script,.ctl').forEach(e=>e.remove());   // .ctl = baris Tambah/Hapus Baris
  return p.outerHTML;
 }
+// WO terpilih, urut Forecast Start lalu No WO (urutan cetak / baris timeline)
+const cPicked=()=>listDocs.filter(d=>cSel.has(d.id)).map(d=>({d,X:xlDoc(d)}))
+ .sort((a,b)=>String(a.X.start||'').localeCompare(String(b.X.start||''))||String(a.X.no).localeCompare(String(b.X.no),undefined,{numeric:true}));
+// See Multiple Summary: data WO terpilih dikirim lewat sessionStorage (ikut tersalin ke tab baru), laman dibuka di tab baru; 0 read Firestore
+function msumGo(){
+ const sel=cPicked(),docs=sel.map(({X})=>({...X,rows:X.rows.map(r=>({...r,mats:matsFrom(r)}))}));
+ try{sessionStorage.setItem('msumData',JSON.stringify({t:Date.now(),docs}))}catch(e){toast('Data WO terpilih terlalu besar untuk dibuka. Pilih lebih sedikit WO.');return}
+ const w=window.open('multi-summary.html','_blank');
+ if(!w){toast('Tab baru diblokir browser. Izinkan pop-up untuk situs ini lalu klik lagi.');return}
+ cHide();toast(sel.length+' WO dibuka di Multiple Summary (tab baru)');
+}
 $('cGo').onclick=async()=>{
+ if(cMode==='sum'){msumGo();return}
  const w=window.open('','_blank');                                // dibuka langsung saat klik supaya tidak diblokir browser
  if(!w){toast('Tab baru diblokir browser. Izinkan pop-up untuk situs ini lalu klik lagi.');return}
  w.document.write('<!doctype html><title>Menyusun Work Order...</title><p style="font:15px Arial;text-align:center;margin-top:60px">Menyusun Work Order...</p>');
  cHide();
- const sel=listDocs.filter(d=>cSel.has(d.id)).map(d=>({d,X:xlDoc(d)}))
-  .sort((a,b)=>String(a.X.start||'').localeCompare(String(b.X.start||''))||String(a.X.no).localeCompare(String(b.X.no),undefined,{numeric:true}));
+ const sel=cPicked();
  const wasForm=!$('formv').hidden,prev=cur,pages=[];
  try{
   const{buildDoc}=await mod('compile');
   for(const {d} of sel){cur={id:d.id,status:stOf(d.x),mode:'view'};apply(norm(d.x));pages.push(paperSnap())}
   const base=new URL('.',location.href).href,css=new URL(document.querySelector('link[href^="wo.css"]').getAttribute('href'),location.href).href;
   let t='';try{t=localStorage.getItem('cmpT')||''}catch(e){}
-  const html=buildDoc({docs:sel.map(o=>({...o.X,rows:o.X.rows.map(r=>({...r,mats:matsFrom(r)}))})),pages,base,css,title:t});   // material format lama ikut terbaca
+  const html=buildDoc({docs:sel.map(o=>o.X),pages,base,css,title:t});
   w.document.open();w.document.write(html);w.document.close();
   toast(sel.length+' WO dikompilasi di tab baru');
  }catch(e){try{w.document.body.textContent='Gagal menyusun: '+e.message}catch(x){}toast('Gagal compile: '+e.message)}
