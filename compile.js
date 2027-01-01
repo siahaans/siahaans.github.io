@@ -1,7 +1,7 @@
 /* compile.js - "Compile WO": satu dokumen cetak / PDF berisi
  *   lembar 1  : Rekap Work Order (judul bisa diubah) - No WO | Shift | Mandor shift itu | Pekerjaan (tanpa kode) | total HK rencana shift itu;
  *               WO dengan 2 shift = satu sel No WO, shift-nya bertumpuk atas-bawah;
- *   lembar 2  : Rencana Kerja per Tanggal (A4 mendatar) - gabungan Summary Rencana semua WO terpilih, lihat planRows();
+ *   lembar 2  : Rencana Kerja per Tanggal (A4 mendatar) - timeline ke samping: baris = WO, kolom = tanggal (planRows, planPage);
  *   lembar 3..: lembar WO terpilih (salinan statis form WO, tanpa BPPB/BPPS).
  * Dipakai oleh: wo.js (tombol Compile WO). Dokumen dibuka di tab baru tanpa memuat aplikasi (hanya wo.css). */
 import { num, clean } from './util.js?v=22';
@@ -62,42 +62,50 @@ export function planRows(docs) {
   const k = x => x || '9';
   return out.sort((a, b) => (a.date || '9').localeCompare(b.date || '9') || k(a.sh).localeCompare(k(b.sh)) || a.w - b.w || a.i - b.i);
 }
+// Lembar 2 berbentuk timeline ke samping: baris = WO (lajur per shift), kolom = tanggal, sel = kartu per paddock
+// (kode paddock, luas & HK, unit + HM/KM, material + qty). Total per lajur (kanan), per hari (bawah), dan total unit & material.
+const SHC = { '1': ['Shift 1', '#1f6feb', 'rgba(31,111,235,.07)'], '2': ['Shift 2', '#e8590c', 'rgba(232,89,12,.07)'], '3': ['Shift 3', '#8250df', 'rgba(130,80,223,.07)'], '': ['Tanpa shift', '#6e7781', 'rgba(110,119,129,.07)'] };
+const HR3 = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 function planPage(docs) {
-  const L = planRows(docs), td = (t, c, at) => '<td' + (c ? ' class="' + c + '"' : '') + (at || '') + '>' + esc(t) + '</td>', sp = n => n > 1 ? ' rowspan="' + n + '"' : '';
-  const UT = new Map(), MT = new Map(), uTxt = u => u.n + (u.impl ? ' + ' + u.impl : '') + (u.j > 1 ? ' \u00d7' + fx(u.j) : '');
-  // baris-baris satu blok: kolom kepala (rowspan) + unit | HM/KM | material | qty satu baris per item
-  const lines = (U, M) => { const n = Math.max(U.length, M.length, 1), o = []; for (let i = 0; i < n; i++) { const u = U[i] || (i ? ['', ''] : ['\u2013', '']), m = M[i] || (i ? ['', ''] : ['\u2013', '']), c = i ? ' cdt-s' : ''; o.push(td(u[0], 'cdt-l' + c) + td(u[1], 'cdt-c' + c) + td(m[0], 'cdt-l' + c) + td(m[1], 'cdt-c' + c)) } return o; };
-  let body = '', tl = 0, th = 0;
-  const days = [...new Set(L.map(e => e.date))];
-  days.forEach(d => {
-    const E = L.filter(e => e.date === d);let dl = 0, dh = 0, rows = [];
-    // entri berurutan dengan WO & shift sama: sel No WO / Pekerjaan & Shift digabung
-    for (let a = 0; a < E.length;) {
-      let b = a; while (b + 1 < E.length && E[b + 1].w === E[a].w && E[b + 1].sh === E[a].sh) b++;
-      const run = E.slice(a, b + 1), blk = run.map(e => lines(e.U.map(u => [uTxt(u), has(u.est) ? numT(u.est) + ' ' + u.u : '']), e.M.map(m => [m.n, has(m.q) ? numT(m.q) + (m.sat ? ' ' + m.sat : '') : ''])));
-      const R = blk.reduce((x, y) => x + y.length, 0), acts = [...new Set(run.map(e => e.act).filter(Boolean))].join(', ');
-      run.forEach((e, j) => {
-        dl += e.luas; dh += e.hk;
-        e.U.forEach(u => { const key = u.n.toLowerCase(), g = UT.get(key) || { n: u.n, j: 0, v: new Map() }; UT.set(key, g); g.j += u.j || 0; if (isNum(u.est)) g.v.set(u.u, (g.v.get(u.u) || 0) + num(u.est)) });
-        e.M.forEach(m => { if (!isNum(m.q)) return; const key = m.n.toLowerCase() + '|' + m.sat, g = MT.get(key) || { n: m.n, sat: m.sat, v: 0 }; MT.set(key, g); g.v += num(m.q) });
-        blk[j].forEach((ln, i) => rows.push('<tr' + (i ? '' : ' class="cdt-e"') + '>' +
-          (!j && !i ? '<td class="cdt-wo"' + sp(R) + '><b>' + esc(e.no) + '</b>' + (acts ? ' / ' + esc(acts) : '') + '</td>' + td(e.sh ? 'Shift ' + e.sh : '-', 'cdt-c', sp(R)) : '') +
-          (i ? '' : td(pk(e.pad), 'cdt-c', sp(blk[j].length) + ' title="' + esc(e.pad) + '"') + td(fx(e.luas), 'cdt-c', sp(blk[j].length)) + td(fx(e.hk), 'cdt-c', sp(blk[j].length))) + ln + '</tr>'));
-      });
-      a = b + 1;
-    }
-    tl += dl; th += dh;
-    body += '<tbody class="cdt-g"><tr class="cdt-d"><td colspan="9">' + esc(d ? dLong(d) : 'Tanpa tanggal') + '<span>' + E.length + ' pekerjaan</span></td></tr>' + rows.join('') +
-      '<tr class="cdt-st"><td colspan="3">Subtotal ' + esc(d ? dTxt(d) : '') + '</td>' + td(fx(dl), 'cdt-c') + td(fx(dh), 'cdt-c') + '<td colspan="4"></td></tr></tbody>';
+  const L = planRows(docs), head = '<section class="cp cdt"><h2>Rencana Kerja per Tanggal</h2><p class="cdt-sub">' + esc(subtitle(docs)) + '</p>';
+  if (!L.length) return head + '<p class="cdt-none">Belum ada rencana (baris Operation dengan Open).</p></section>';
+  const ut = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d); }, iso = t => new Date(t).toISOString().slice(0, 10);
+  const dt = [...new Set(L.map(e => e.date).filter(Boolean))].sort(), span = dt.length ? (ut(dt[dt.length - 1]) - ut(dt[0])) / 864e5 + 1 : 0;
+  // rentang <= 31 hari: semua hari berurutan; lebih panjang (mis. salah ketik tahun): hanya hari yang ada rencananya
+  const days = span && span <= 31 ? Array.from({ length: span }, (_, i) => iso(ut(dt[0]) + i * 864e5)) : dt.slice();
+  if (L.some(e => !e.date)) days.push('');
+  const n = days.length, UT = new Map(), MT = new Map(), DL = days.map(() => 0), DH = days.map(() => 0);
+  const uTxt = u => u.n + (u.impl ? ' + ' + u.impl : '') + (u.j > 1 ? ' \u00d7' + fx(u.j) : '');
+  const card = e => {
+    e.U.forEach(u => { const k = u.n.toLowerCase(), g = UT.get(k) || { n: u.n, j: 0, v: new Map() }; UT.set(k, g); g.j += u.j || 0; if (isNum(u.est)) g.v.set(u.u, (g.v.get(u.u) || 0) + num(u.est)) });
+    e.M.forEach(m => { if (!isNum(m.q)) return; const k = m.n.toLowerCase() + '|' + m.sat, g = MT.get(k) || { n: m.n, sat: m.sat, v: 0 }; MT.set(k, g); g.v += num(m.q) });
+    return '<div class="cdt-k"><div class="cdt-kh"><b title="' + esc(e.pad) + '">' + esc(pk(e.pad) || '\u2013') + '</b><span>' + fx(e.luas) + ' Ha \u00b7 ' + fx(e.hk) + ' HK</span></div>' +
+      e.U.map(u => '<div class="cdt-ku">' + esc(uTxt(u)) + (has(u.est) ? ' <i>' + esc(numT(u.est) + ' ' + u.u) + '</i>' : '') + '</div>').join('') +
+      e.M.map(m => '<div class="cdt-km">' + esc(m.n) + (has(m.q) ? ' <i>' + esc(numT(m.q) + (m.sat ? ' ' + m.sat : '')) + '</i>' : '') + '</div>').join('') + '</div>';
+  };
+  let body = '';
+  docs.forEach((X, w) => {
+    const E = L.filter(e => e.w === w); if (!E.length) return;
+    const shs = [...new Set(E.map(e => e.sh))].sort((a, b) => (a || '9').localeCompare(b || '9'));
+    const acts = [...new Set(E.map(e => e.act).filter(Boolean))].join(', ');
+    shs.forEach((sh, si) => {
+      const c = SHC[sh] || ['Shift ' + sh, '#6e7781', 'rgba(110,119,129,.07)'], es = E.filter(e => e.sh === sh);
+      let ll = 0, lh = 0;
+      const cells = days.map((d, i) => { const x = es.filter(e => e.date === d); x.forEach(e => { ll += e.luas; lh += e.hk; DL[i] += e.luas; DH[i] += e.hk }); return '<td style="background:' + c[2] + ';--c:' + c[1] + '">' + x.map(card).join('') + '</td>' }).join('');
+      body += '<tr class="' + (si === shs.length - 1 ? 'cdt-wl' : '') + '">' + (si ? '' : '<th class="cdt-wo" rowspan="' + shs.length + '"><b>' + esc(X.no || '(tanpa nomor)') + '</b>' + (acts ? '<span>' + esc(acts) + '</span>' : '') + '</th>') +
+        '<th class="cdt-sh" style="background:' + c[1] + '" title="' + esc(c[0]) + '">' + esc(sh ? 'S' + sh : '\u2013') + '</th>' + cells + '<td class="cdt-tot">' + fx(ll) + ' Ha<br>' + fx(lh) + ' HK</td></tr>';
+    });
   });
-  const UP = [...UT.values()].map(g => [g.n + (g.j > 1 ? ' \u00d7' + fx(g.j) : ''), [...g.v].map(([u, x]) => fx(x) + ' ' + u).join(' \u00b7 ')]),
-    MP = [...MT.values()].map(g => [g.n, fx(g.v) + (g.sat ? ' ' + g.sat : '')]), F = lines(UP, MP);
-  const foot = L.length ? '<tfoot>' + F.map((ln, i) => '<tr>' + (i ? '' : '<td colspan="3" class="cdt-tt"' + sp(F.length) + '>Total</td>' + td(fx(tl), 'cdt-c', sp(F.length)) + td(fx(th), 'cdt-c', sp(F.length))) + ln + '</tr>').join('') + '</tfoot>' : '';
-  return '<section class="cp cdt"><h2>Rencana Kerja per Tanggal</h2><p class="cdt-sub">' + esc(subtitle(docs)) + '</p>' +
-    '<table class="cdt-t"><colgroup>' + [23, 5.5, 7, 6, 5, 16, 9.5, 17, 11].map(w => '<col style="width:' + w + '%">').join('') + '</colgroup>' +
-    '<thead><tr><th>No WO / Pekerjaan</th><th>Shift</th><th>Paddock</th><th>Luas (Ha)</th><th>HK</th><th>Unit</th><th>HM/KM</th><th>Material</th><th>Qty</th></tr></thead>' +
-    (L.length ? body : '<tbody><tr><td colspan="9" class="cdt-c">Belum ada rencana (baris Operation dengan Open).</td></tr></tbody>') + foot + '</table>' +
-    '<p class="cdt-ft">Dari baris Operation yang punya Open (rencana). Paddock ditulis kode pendek (mis. B-004 = JAGF-1-B-004).</p></section>';
+  const hd = days.map(d => { if (!d) return '<th>Tanpa<br>tanggal</th>'; const [y, m, dd] = d.split('-').map(Number), wd = new Date(ut(d)).getUTCDay(); return '<th' + (wd === 0 || wd === 6 ? ' class="cdt-wk"' : '') + ' title="' + esc(dLong(d)) + '"><span>' + HR3[wd] + '</span>' + dd + ' ' + MON[m - 1] + '</th>' }).join('');
+  const tl = DL.reduce((a, b) => a + b, 0), th = DH.reduce((a, b) => a + b, 0);
+  const chips = (t, a) => a.length ? '<div class="cdt-sum"><b>' + t + '</b>' + a.map(x => '<span>' + esc(x) + '</span>').join('') + '</div>' : '';
+  return head + '<table class="cdt-t' + (n > 15 ? ' cdt-d3' : n > 9 ? ' cdt-d2' : '') + '"><colgroup><col style="width:' + (n > 15 ? 9 : 11.5) + '%"><col style="width:2.6%">' + days.map(() => '<col>').join('') + '<col style="width:' + (n > 15 ? 4.6 : 5.6) + '%"></colgroup>' +
+    '<thead><tr><th>No WO / Pekerjaan</th><th></th>' + hd + '<th>Total</th></tr></thead><tbody>' + body + '</tbody>' +
+    '<tfoot><tr><td colspan="2">Total per hari</td>' + days.map((d, i) => '<td>' + (DL[i] || DH[i] ? fx(DL[i]) + ' Ha<br>' + fx(DH[i]) + ' HK' : '') + '</td>').join('') + '<td>' + fx(tl) + ' Ha<br>' + fx(th) + ' HK</td></tr></tfoot></table>' +
+    chips('Total unit', [...UT.values()].map(g => g.n + (g.j > 1 ? ' \u00d7' + fx(g.j) : '') + ' \u00b7 ' + [...g.v].map(([u, x]) => fx(x) + ' ' + u).join(' \u00b7 '))) +
+    chips('Total material', [...MT.values()].map(g => g.n + ' \u00b7 ' + fx(g.v) + (g.sat ? ' ' + g.sat : ''))) +
+    '<p class="cdt-ft">Dari baris Operation yang punya Open (rencana). Kartu: kode paddock (mis. B-004 = JAGF-1-B-004) \u00b7 luas & HK, unit + HM/KM, material + qty. S1 = Shift 1, S2 = Shift 2.' +
+    (span > 31 ? ' Rentang tanggal lebih dari 31 hari: hanya hari yang ada rencananya yang ditampilkan.' : '') + '</p></section>';
 }
 
 const CSS = `
@@ -121,22 +129,35 @@ body.cmp{background:#e9ecf1;margin:0;padding:60px 0 30px;color:#111}
 .crk tfoot td{font-weight:700;text-align:center}.crk tfoot td.cnum{text-align:right}
 .cnote{margin:10px 0 0;font-size:12.5px;white-space:pre-wrap;outline:none;min-height:1.4em}
 .cnote:empty::before{content:attr(data-ph);color:#9aa0aa}
-.cdt{width:1160px;padding:34px 38px 30px;font-family:Arial,Helvetica,sans-serif}
-.cdt h2{margin:0 0 4px;font-size:20px;text-align:center}.cdt-sub{margin:0 0 14px;text-align:center;font-size:12.5px;color:#333}
-.cdt-t{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11.5px}
-.cdt-t th{background:#1f3a73;color:#fff;border:1px solid #1f3a73;padding:6px 5px;font-size:11.5px;text-align:center}
-.cdt-t td{border:1px solid #777;height:auto;padding:4px 6px;vertical-align:middle;background:none;line-height:1.3;overflow-wrap:anywhere}
-.cdt-t td.cdt-c{text-align:center}.cdt-t td.cdt-l{text-align:left}.cdt-t td.cdt-s{border-top:1px dotted #999}
-.cdt-t td.cdt-wo{text-align:left}.cdt-t td.cdt-wo b{white-space:nowrap}
-.cdt-t tr.cdt-d td{background:#e6ecf7;border-left:4px solid #1f3a73;font-weight:700;font-size:12px;padding:6px 8px;text-align:left}
-.cdt-t tr.cdt-d td span{float:right;font-weight:400;color:#475066;font-size:11px}
-.cdt-t tr.cdt-st td{background:#f4f6fa;font-weight:700;text-align:center}.cdt-t tr.cdt-st td:first-child{text-align:right;padding-right:10px}
-.cdt-t tfoot td{background:#e9edf5;font-weight:700}.cdt-t tfoot td.cdt-tt{text-align:right;padding-right:10px}
-.cdt-ft{margin:8px 0 0;font-size:10.5px;color:#555}
+.cdt{width:1160px;padding:30px 30px 26px;font-family:Arial,Helvetica,sans-serif}
+.cdt h2{margin:0 0 4px;font-size:20px;text-align:center}.cdt-sub{margin:0 0 12px;text-align:center;font-size:12.5px;color:#333}.cdt-none{text-align:center;color:#5b6270}
+.cdt-t{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px}
+.cdt-t th,.cdt-t td{border:1px solid #c3cad4;height:auto;background-clip:padding-box}
+.cdt-t thead th{background:#1f3a73;color:#fff;border-color:#1f3a73;padding:4px 2px;font-size:10.5px;font-weight:700;text-align:center;line-height:1.2}
+.cdt-t thead th span{display:block;font-size:9px;font-weight:400;opacity:.85}.cdt-t thead th.cdt-wk{background:#8b2e2e;border-color:#8b2e2e}
+.cdt-t th.cdt-wo{background:#f4f6fa;color:#111;text-align:left;vertical-align:top;padding:6px 7px;font-size:10.5px;border-bottom:2px solid #1f3a73}
+.cdt-t th.cdt-wo b{display:block;white-space:nowrap}.cdt-t th.cdt-wo span{display:block;margin-top:2px;font-weight:400;color:#333;font-size:10px;line-height:1.3}
+.cdt-t th.cdt-sh{color:#fff;font-size:10.5px;font-weight:700;text-align:center;vertical-align:middle;padding:0}
+.cdt-t tr.cdt-wl td,.cdt-t tr.cdt-wl th.cdt-sh{border-bottom:2px solid #1f3a73}
+.cdt-t td{vertical-align:top;padding:4px}
+.cdt-k{background:#fff;border:1px solid #d0d7de;border-left:3px solid var(--c,#1f6feb);border-radius:5px;padding:3px 5px;margin-bottom:4px;line-height:1.3;box-shadow:0 1px 2px rgba(15,23,42,.07);overflow-wrap:anywhere}
+.cdt-k:last-child{margin-bottom:0}
+.cdt-kh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 6px;align-items:baseline}.cdt-kh b{font-size:11px}.cdt-kh span{color:#333;font-size:9.5px}
+.cdt-ku,.cdt-km{font-size:9.5px;border-top:1px dotted #d6dbe3;margin-top:2px;padding-top:2px}.cdt-ku{color:#1f3a73}.cdt-km{color:#17653e}.cdt-ku+.cdt-ku,.cdt-km+.cdt-km{border-top:0;margin-top:0;padding-top:0}
+.cdt-ku i,.cdt-km i{font-style:normal;font-weight:700;white-space:nowrap}
+.cdt-t td.cdt-tot{vertical-align:middle;text-align:center;font-weight:700;font-size:10px;background:#f4f6fa;line-height:1.35}
+.cdt-t tfoot td{background:#e9edf5;font-weight:700;text-align:center;vertical-align:middle;padding:4px 2px;font-size:10px;line-height:1.35}
+.cdt-t tfoot td:first-child{text-align:right;padding-right:8px}
+.cdt-d2{font-size:9px}.cdt-d2 .cdt-kh b{font-size:10px}.cdt-d2 .cdt-kh span,.cdt-d2 .cdt-ku,.cdt-d2 .cdt-km{font-size:8.5px}.cdt-d2 .cdt-k{padding:2px 4px}
+.cdt-d3 .cdt-kh b{font-size:9px}.cdt-d3 .cdt-kh span,.cdt-d3 .cdt-ku,.cdt-d3 .cdt-km{font-size:7.5px}.cdt-d3 .cdt-k{padding:2px 3px;border-left-width:2px}.cdt-d3 td{padding:2px}
+.cdt-d3 thead th,.cdt-d3 tfoot td,.cdt-d3 td.cdt-tot{font-size:8.5px}
+.cdt-sum{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin:8px 0 0;font-size:10.5px}
+.cdt-sum b{margin-right:2px}.cdt-sum span{border:1px solid #c3cad4;border-radius:10px;padding:2px 8px;background:#f7f8fb}
+.cdt-ft{margin:8px 0 0;font-size:10px;color:#555}
 .cwop{background:none;box-shadow:none;padding:0}
 .cwop .wrap{max-width:none;overflow:visible;margin:0}.cwop .paper{margin:0}
 @page cdt{size:A4 landscape;margin:9mm}
-@media print{.cdt{page:cdt;padding:0}.cdt-t thead{display:table-header-group}.cdt-t tr{break-inside:avoid}.cdt-t td.cdt-wo{break-inside:auto}
+@media print{.cdt{page:cdt;padding:0}.cdt-t thead{display:table-header-group}.cdt-t tbody tr{break-inside:avoid}.cdt-k{box-shadow:none}
  body.cmp{background:#fff;padding:0}.ctool{display:none}.cp{width:auto;margin:0;box-shadow:none}.csum{min-height:0;padding:0}
  .cp+.cp{break-before:page;page-break-before:always}.cedit{border:0}.cedit:empty::before,.cnote:empty::before{content:none}.cnote:empty{display:none}}
 `;
