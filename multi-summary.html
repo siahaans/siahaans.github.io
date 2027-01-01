@@ -55,7 +55,7 @@ main{padding:18px 16px 30px}
 <div class="ms-bar"><b>Multiple Summary</b><div class="ms-seg" id="msView" role="group" aria-label="Tampilan"><button type="button" data-v="hk">HK</button><button type="button" data-v="unit">Unit</button><button type="button" data-v="material">Material</button></div><span id="msInfo"></span><a href="work-order.html">Daftar WO</a><button type="button" id="msPrint">Cetak / PDF</button></div>
 <main id="msMain"></main>
 <script type="module">
-import {msumHTML,VIEWS} from './msum.js?v=3';
+import {msumHTML,VIEWS} from './msum.js?v=4';
 const M=document.getElementById('msMain');let d=null;
 try{d=JSON.parse(sessionStorage.getItem('msumData')||'null')}catch(e){}
 if(!d||!Array.isArray(d.docs)||!d.docs.length){
