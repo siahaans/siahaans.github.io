@@ -1284,7 +1284,7 @@ function syncList(maxAge){
    break;
   }
   listDocs.sort((a,b)=>tsMs(b.x.updatedAt)-tsMs(a.x.updatedAt));
-  listOk=true;synAt=Date.now();
+  listOk=true;synAt=Date.now();ls('woSyncAt',String(synAt));   // dibaca Beranda (beranda.js): "diperbarui pukul ..."
   if(n)await persistList();
   return n;
  })().finally(()=>{synP=null});
