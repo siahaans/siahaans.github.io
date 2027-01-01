@@ -766,24 +766,30 @@ td:has(> input.oh)::after{content:'Overhead';position:absolute;right:8px;top:50%
 .bk-wpp li.none{color:var(--mute);cursor:default}
 .bk-wpp li:not(.none):hover{background:color-mix(in srgb,#4da3ff 10%,var(--paper))}
 /* --- Summary Rencana (pengganti Man Power Support, di dalam kotak WO) --- */
-#sr td{vertical-align:top;padding:2px 4px;line-height:14px;font-size:10px}
-#sr td.n{vertical-align:middle;padding:2px 0}
-#sr td.sr-c{text-align:center}
-#sr td.sr-l{white-space:pre-line;text-align:left;overflow-wrap:anywhere}
-#sr td.sr-none{text-align:center;color:var(--mute);padding:6px}
-#sr td{vertical-align:middle}#sr td.sr-s{border-top-style:dotted}   /* sub-baris unit/material dalam satu entri */
-#sr tfoot td{font-weight:700;background:color-mix(in srgb,var(--head) 6%,var(--paper))}
-#sr tfoot td.sr-t{text-align:right;padding-right:8px}
-/* --- Summary Realisasi: di luar kotak WO (kanan), tidak dicetak; layar sempit -> di bawah form --- */
-.rz{position:absolute;left:100%;margin-left:14px;width:330px;background:var(--paper);color:var(--ink);border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);border-radius:8px;padding:10px 12px;font:12px/1.4 Arial,Helvetica,sans-serif}
-.rz-hd{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}.rz-hd b{font-size:13px}.rz-hd span{font-size:10.5px;color:var(--mute)}
-.rz-g{margin:8px 0 3px;padding-top:6px;border-top:1px solid color-mix(in srgb,var(--ink) 12%,transparent);font-size:11px;font-weight:700;color:var(--head)}
-.rz-it{padding:3px 0 5px}.rz-it b{font-size:12px}.rz-it span{color:var(--mute)}.rz-it div{font-size:11.5px}
-.rz-u,.rz-m{padding-left:10px;color:var(--mute)}.rz-u::before{content:"Unit: "}.rz-m::before{content:"Material: "}
-.rz-t{margin-top:8px;padding-top:6px;border-top:1px solid color-mix(in srgb,var(--ink) 18%,transparent)}.rz-t>div:first-child{font-weight:700}
-.rz-none{margin:4px 0 0;color:var(--mute)}
+#sr td,.rz-tb td{padding:2px 4px;line-height:14px;font-size:10px;vertical-align:middle}
+#sr td.n,.rz-tb td.n{padding:2px 0}
+:is(#sr,.rz-tb) td.sr-c{text-align:center}
+:is(#sr,.rz-tb) td.sr-l{white-space:pre-line;text-align:left;overflow-wrap:anywhere}
+:is(#sr,.rz-tb) td.sr-none{text-align:center;color:var(--mute);padding:6px}
+:is(#sr,.rz-tb) td.sr-s{border-top-style:dotted}   /* sub-baris unit/material dalam satu entri */
+:is(#sr,.rz-tb) tfoot td{font-weight:700;background:color-mix(in srgb,var(--head) 6%,var(--paper))}
+:is(#sr,.rz-tb) tfoot td.sr-t{text-align:right;padding-right:8px}
+@media screen{#sr tr{height:var(--rzh)}#sr tr.rz-st>td:nth-last-child(-n+4){vertical-align:top}}   /* disamakan dengan baris Summary Realisasi di sebelahnya (JS: rzFit) */
+/* Summary Realisasi: tabel di luar kotak WO, sejajar baris Summary Rencana (tidak dicetak) */
+.rz{position:absolute;left:100%;margin-left:12px;color:var(--ink)}
+.rz.rz-below{position:static;margin:12px 0 0}
+.rz-tb{background:var(--paper);box-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 20px -14px rgba(31,58,115,.4)}
+.rz-tb th .rz-np{font-weight:400;opacity:.8;margin-left:6px;font-size:8.5px}
+.rz-tb td.rz-mu{color:var(--mute)}
+.rz-tb td.rz-na{color:var(--mute);font-style:italic;text-align:center}
+.rz-tb td.rz-x,.rz-sw{background:color-mix(in srgb,#f59f00 26%,var(--paper));box-shadow:inset 3px 0 0 #e67700}
+.rz-tb td.rz-x{font-weight:700;cursor:help}
+.rz-tb td.rz-lh{padding:3px 6px;font-size:10px;font-weight:700;background:color-mix(in srgb,#f59f00 14%,var(--paper));box-shadow:inset 3px 0 0 #e67700}
+.rz-lo{margin-top:10px}
+.rz-lg{display:flex;gap:7px;align-items:flex-start;margin:7px 0 0;color:var(--mute);font-size:10px;line-height:1.35}
+.rz-sw{flex:none;width:16px;height:11px;margin-top:1px;border:1px solid color-mix(in srgb,#e67700 60%,transparent)}
 .wrap[hidden]~.rz{display:none}
-@media(max-width:1520px){.rz{position:static;width:auto;margin:12px 0 0}}
+@media screen{html.rz-on #formv,html.rz-on:has(#formv:not([hidden])) #nav{position:relative;left:calc(-1*var(--rzs,0px))}}   /* kertas digeser ke kiri supaya tabel muat */
 @media print{.rz{display:none!important}}
 /* --- Lampiran Timeline Rencana Kerja: di bawah form (layar) & halaman terakhir Cetak / PDF (A4 mendatar) --- */
 @page lamp{size:A4 landscape;margin:8mm}

@@ -136,63 +136,142 @@ function srRows(){
  const st=startEl.value,k=x=>x||'9';
  return collect().rows.map((r,i)=>({r,i,date:r.date||st||''})).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:k(a.r.shift)<k(b.r.shift)?-1:k(a.r.shift)>k(b.r.shift)?1:a.i-b.i);
 }
+const srTd=(tr,t,c,sp)=>{const x=document.createElement('td');if(c)x.className=c;x.textContent=t||'';if(sp)Object.assign(x,sp);tr.appendChild(x);return x};
+// satu entri = beberapa baris tabel: tiap unit & tiap material satu baris (nama & angka selalu sejajar), kolom lain digabung (rowSpan).
+// Isi sel: teks, atau {t,c,ti} (teks, kelas tambahan, tooltip). min = jumlah baris minimal (untuk menyamakan dengan tabel pasangannya).
+function srBlock(head,U,M,min){
+ const k=Math.max(U.length,M.length,1,min||0),out=[],put=(tr,x,c)=>{const o=x&&typeof x==='object'?x:{t:x},e=srTd(tr,o.t,c+(o.c?' '+o.c:''));if(o.ti)e.title=o.ti};
+ for(let i=0;i<k;i++){
+  const tr=document.createElement('tr'),c=i?' sr-s':'',u=U[i]||(i?['','']:['\u2013','']),m=M[i]||(i?['','']:['\u2013','']);
+  if(!i)head(tr,{rowSpan:k});
+  put(tr,u[0],'sr-l'+c);put(tr,u[1],'sr-c'+c);put(tr,m[0],'sr-l'+c);put(tr,m[1],'sr-c'+c);out.push(tr);
+ }
+ return out;
+}
+const srU=r=>(r.units||[]).filter(u=>!u.x&&(hasV(u.code)||hasV(u.impl)||hasV(u.est))),srM=r=>(r.mats||[]).filter(m=>!m.x&&(hasV(m.mat)||hasV(m.keb)));
+const uName=(c,i,j)=>(c||'\u2013')+(i?' + '+i:'')+((nf(j)||0)>1?' \u00d7'+numT(j):'');
 function srDraw(){
- const L=srRows(),td=(tr,t,c,sp)=>{const x=document.createElement('td');if(c)x.className=c;x.textContent=t||'';if(sp)Object.assign(x,sp);tr.appendChild(x);return x};
- let tl=0,th=0,n=0;const rows=[],UT=new Map(),MT=new Map();
- // satu entri = beberapa baris tabel: tiap unit & tiap material satu baris (nama & angka selalu sejajar), kolom lain digabung (rowSpan)
- const block=(head,U,M)=>{
-  const k=Math.max(U.length,M.length,1),out=[];
-  for(let i=0;i<k;i++){
-   const tr=document.createElement('tr'),c=i?' sr-s':'',u=U[i]||(i?['','']:['\u2013','']),m=M[i]||(i?['','']:['\u2013','']);
-   if(!i)head(tr,{rowSpan:k});
-   td(tr,u[0],'sr-l'+c);td(tr,u[1],'sr-c'+c);td(tr,m[0],'sr-l'+c);td(tr,m[1],'sr-c'+c);out.push(tr);
-  }
-  return out;
- };
+ const L=srRows(),td=srTd;
+ let tl=0,th=0,n=0;const rows=[],SB=[],UT=new Map(),MT=new Map();
  L.forEach(({r,date})=>{
-  const us=(r.units||[]).filter(u=>!u.x&&(hasV(u.code)||hasV(u.impl)||hasV(u.est))),ms=(r.mats||[]).filter(m=>!m.x&&(hasV(m.mat)||hasV(m.keb)));
   if(!(nf(r.open)>0))return;                           // hanya baris yang punya Open (rencana luas); tanpa Open = pekerjaan di luar rencana
+  const us=srU(r),ms=srM(r);
   n++;tl+=nf(r.open)||0;th+=nf(r.hk)||0;const no=n;
-  const U=us.map(u=>[(u.code||'\u2013')+(u.impl?' + '+u.impl:'')+((nf(u.jlh)||0)>1?' \u00d7'+numT(u.jlh):''),hasV(u.est)?numT(u.est)+' '+(u.estu||'HM'):'']);
+  const U=us.map(u=>[uName(u.code,u.impl,u.jlh),hasV(u.est)?numT(u.est)+' '+(u.estu||'HM'):'']);
   const M=ms.map(m=>[m.mat||'\u2013',hasV(m.keb)?numT(m.keb)+(m.sat?' '+m.sat:''):'']);
-  rows.push(...block((tr,sp)=>{td(tr,String(no),'n',sp);td(tr,dShort(date),'sr-c',sp);td(tr,r.shift,'sr-c',sp);td(tr,actShort(r.desc),'sr-l',sp);td(tr,r.paddock,'sr-c',sp);td(tr,numT(r.open),'sr-c',sp);td(tr,numT(r.hk),'sr-c',sp)},U,M));
+  const b=srBlock((tr,sp)=>{td(tr,String(no),'n',sp);td(tr,dShort(date),'sr-c',sp);td(tr,r.shift,'sr-c',sp);td(tr,actShort(r.desc),'sr-l',sp);td(tr,r.paddock,'sr-c',sp);td(tr,numT(r.open),'sr-c',sp);td(tr,numT(r.hk),'sr-c',sp)},U,M);
+  rows.push(...b);SB.push({r,date,no,us,ms,rows:b});
   us.forEach(u=>uTot(UT,u.code,u.jlh,[[u.est,u.estu||'HM']]));ms.forEach(m=>mTot(MT,m.mat,m.sat,m.keb));
  });
  if(!rows.length){const tr=document.createElement('tr');td(tr,'Belum ada rencana di baris Operation.','sr-none').colSpan=11;rows.push(tr)}
  srBody.replaceChildren(...rows);
  const UP=[...UT.values()].map(g=>[g.n+(g.j>1?' \u00d7'+nTxt(g.j):''),[...g.v].map(([u,x])=>nTxt(x)+' '+u).join(' \u00b7 ')]),MP=[...MT.values()].map(g=>[g.n,nTxt(g.v)+(g.sat?' '+g.sat:'')]);
- srFoot.replaceChildren(...(n?block((tr,sp)=>{td(tr,'Total','sr-t',{rowSpan:sp.rowSpan,colSpan:5});td(tr,nTxt(tl),'sr-c',sp);td(tr,nTxt(th),'sr-c',sp)},UP,MP):[]));
+ const F=n?srBlock((tr,sp)=>{td(tr,'Total','sr-t',{rowSpan:sp.rowSpan,colSpan:5});td(tr,nTxt(tl),'sr-c',sp);td(tr,nTxt(th),'sr-c',sp)},UP,MP):[];
+ srFoot.replaceChildren(...F);
  tkDraw(L);
- rzDraw(L);
+ rzDraw(L,SB,F);
 }
-// Summary Realisasi: dikelompokkan per tanggal & shift, hanya baris yang sudah punya realisasi
-function rzDraw(L){
- const h=(t,c,x,p)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;if(p)p.appendChild(e);return e};
- const it=[],UT=new Map(),MT=new Map();let tl=0,th=0;
- L.forEach(({r,date})=>{
-  const us=(r.units||[]).filter(u=>hasV(u.rhm)||hasV(u.rjlh)||hasV(u.rout)),ms=(r.mats||[]).filter(m=>hasV(m.real));
-  if(!(hasV(r.close)||hasV(r.uom)||us.length||ms.length))return;
-  tl+=nf(r.close)||0;th+=nf(r.uom)||0;it.push({r,date,us,ms});
-  us.forEach(u=>uTot(UT,u.rcode||u.code,u.rjlh,[[u.rhm,u.rhmu||'HM'],[u.rout,u.ruom||'Ha']]));ms.forEach(m=>mTot(MT,m.rmat||m.mat,m.rsat||m.sat,m.real));
- });
- rzEl.textContent='';
- if(!it.length&&cur.mode!=='real'){rzEl.hidden=true;return}
- const hd=h('div','rz-hd',null,rzEl);h('b',null,'Summary Realisasi',hd);h('span',null,'tidak ikut tercetak',hd);
- if(!it.length)h('p','rz-none','Belum ada realisasi.',rzEl);
- let g='';
- it.forEach(({r,date,us,ms})=>{
-  const gk=dShort(date)+(r.shift?' \u00b7 Shift '+r.shift:'');if(gk!==g){g=gk;h('div','rz-g',gk||'Tanpa tanggal',rzEl)}
-  const b=h('div','rz-it',null,rzEl);h('b',null,actShort(r.desc)||'(tanpa aktivitas)',b);if(r.paddock)h('span',null,' \u00b7 '+r.paddock,b);
-  const kv=[hasV(r.close)?'Luas '+numT(r.close)+' Ha':'',hasV(r.uom)?'HK '+numT(r.uom):''].filter(Boolean).join(' \u00b7 ');if(kv)h('div',null,kv,b);
-  us.forEach(u=>h('div','rz-u',[(u.rcode||u.code||'\u2013')+(u.rimpl?' + '+u.rimpl:'')+((nf(u.rjlh)||0)>1?' \u00d7'+numT(u.rjlh):''),hasV(u.rhm)?numT(u.rhm)+' '+(u.rhmu||'HM'):'',hasV(u.rout)?numT(u.rout)+' '+(u.ruom||'Ha'):''].filter(Boolean).join(' \u00b7 '),b));
-  ms.forEach(m=>h('div','rz-m',(m.rmat||m.mat||'\u2013')+' \u00b7 '+numT(m.real)+((m.rsat||m.sat)?' '+(m.rsat||m.sat):''),b));
- });
- if(it.length){const t=h('div','rz-t',null,rzEl);h('div',null,'Total: luas '+nTxt(tl)+' Ha \u00b7 HK '+nTxt(th),t);
-  uTxt(UT).split('\n').filter(Boolean).forEach(x=>h('div','rz-u',x,t));mTxt(MT).split('\n').filter(Boolean).forEach(x=>h('div','rz-m',x,t))}
- rzEl.hidden=false;rzPos();
+
+/* Summary Realisasi: di luar kotak WO (tidak dicetak), di kanan Summary Rencana; tiap entri sejajar dengan baris rencananya
+ * (tanggal & shift sama, baris unit/material ke-i = realisasi unit/material rencana ke-i). Bila layar tidak cukup lebar, tabel pindah ke bawah form.
+ * Baris tanpa Open yang punya realisasi dengan tanggal, shift & Op Code sama dengan entri rencana (hasil Cek Timesheet: Paddock Aktual berbeda)
+ * ikut di entri itu; sisanya tampil di bagian "Di luar rencana". Sel bertanda = paddock lain, unit/material pengganti atau di luar rencana. */
+const rzU=u=>hasV(u.rhm)||hasV(u.rjlh)||hasV(u.rout)||hasV(u.rcode)||hasV(u.rimpl);
+const rzHas=r=>hasV(r.close)||hasV(r.uom)||(r.units||[]).some(rzU)||(r.mats||[]).some(m=>hasV(m.real));
+const rzOut=u=>hasV(u.rout)&&(u.ruom||'Ha')!=='Ha';   // output Ha sudah tampak di Luas; output m / rit ditampilkan di HM/KM
+const rzHm=u=>[hasV(u.rhm)?numT(u.rhm)+' '+(u.rhmu||'HM'):'',rzOut(u)?numT(u.rout)+' '+u.ruom:''].filter(Boolean).join(' \u00b7 ');
+const rzQty=m=>numT(m.real)+((m.rsat||m.sat)?' '+(m.rsat||m.sat):'');
+const RZW=440,RZMIN=320,RZG=12;let rzSide=false,rzPairs=[];
+function rzMode(){                 // lebar & geser kiri kertas supaya tabel muat di kanan; null = tidak muat (tampil di bawah form)
+ const vw=document.documentElement.clientWidth,pw=rzEl.parentNode.offsetWidth||820,l=(vw-pw)/2,free=vw-10-l-pw-RZG;
+ if(free>=RZW)return{w:RZW,s:0};
+ const s=Math.max(0,Math.min(RZW-free,l-10)),w=Math.floor(free+s);
+ return w>=RZMIN?{w,s}:null;
 }
-function rzPos(){if(!rzEl.hidden)rzEl.style.top=($('sr').getBoundingClientRect().top-rzEl.parentNode.getBoundingClientRect().top)+'px'}
-addEventListener('resize',()=>{if(!rzEl.hidden)rzPos()});
+function rzDraw(L,SB,F){
+ rzPairs=[];rzEl.textContent='';
+ if(!L.some(({r})=>rzHas(r))&&cur.mode!=='real'){rzEl.hidden=true;rzFit();return}
+ const side=rzSide=!!rzMode(),td=srTd,X=(t,ti)=>({t:t||'\u2013',c:'rz-x',ti}),mu=t=>({t,c:'rz-mu'});
+ const el=(t,c,x,p)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;if(p)p.appendChild(e);return e};
+ const kOf=(d,r)=>d+'|'+(r.shift||'')+'|'+nk(r.code),at=new Map(),pads=new Map(),loose=[];
+ SB.forEach(b=>{const k=kOf(b.date,b.r);at.set(k,b);b.x=[];(pads.get(k)||pads.set(k,[]).get(k)).push(b.r.paddock)});
+ L.forEach(({r,date})=>{if(nf(r.open)>0||!rzHas(r))return;const b=at.get(kOf(date,r));if(b)b.x.push(r);else loose.push({r,date})});
+ // total seluruh realisasi (termasuk di luar rencana)
+ let tl=0,th=0;const UT=new Map(),MT=new Map();
+ L.forEach(({r})=>{if(!rzHas(r))return;tl+=nf(r.close)||0;th+=nf(r.uom)||0;
+  (r.units||[]).filter(rzU).forEach(u=>uTot(UT,u.rcode||u.code,u.rjlh||u.jlh,[[u.rhm,u.rhmu||'HM'],...(rzOut(u)?[[u.rout,u.ruom]]:[])]));
+  (r.mats||[]).filter(m=>hasV(m.real)).forEach(m=>mTot(MT,m.rmat||m.mat,m.rsat||m.sat,m.real))});
+ // sel unit / material realisasi, dibandingkan dengan rencana entri b (b null = tidak ada rencana pembanding)
+ const uCell=(u,b,pl)=>{const c=u.rcode||u.code,t=uName(c,u.rimpl||u.impl,u.rjlh||u.jlh);if(!b)return t;
+  if(!b.us.some(p=>nk(p.code)===nk(c)))return X(t,pl?'Unit diganti. Rencana: '+uName(u.code,u.impl):'Unit di luar rencana');
+  if(pl&&hasV(u.rimpl)&&nk(u.rimpl)!==nk(u.impl))return X(t,'Implement diganti. Rencana: '+(u.impl||'tanpa implement'));
+  return t};
+ const mCell=(m,b,pl)=>{const nm=m.rmat||m.mat;if(!b)return nm||'\u2013';
+  return b.ms.some(p=>nk(p.mat)===nk(nm))?nm||'\u2013':X(nm,pl?'Material diganti. Rencana: '+(m.mat||'\u2013'):'Material di luar rencana')};
+ const real=(r,b,pad,min)=>{       // baris realisasi dari satu baris Operation
+  const ru=(r.units||[]).filter(rzU),rm=(r.mats||[]).filter(m=>hasV(m.real)),own=b&&b.r===r;
+  const U=own?[...b.us.map(u=>rzU(u)?[uCell(u,b,1),rzHm(u)]:[mu('\u2013'),'']),...ru.filter(u=>!b.us.includes(u)).map(u=>[uCell(u,b,0),rzHm(u)])]:ru.map(u=>[uCell(u,b,0),rzHm(u)]);
+  const M=own?[...b.ms.map(m=>hasV(m.real)?[mCell(m,b,1),rzQty(m)]:[mu('\u2013'),'']),...rm.filter(m=>!b.ms.includes(m)).map(m=>[mCell(m,b,0),rzQty(m)])]:rm.map(m=>[mCell(m,b,0),rzQty(m)]);
+  const put=(tr,x,c,sp)=>{const o=typeof x==='object'?x:{t:x},e=td(tr,o.t,c+(o.c?' '+o.c:''),sp);if(o.ti)e.title=o.ti};
+  return srBlock((tr,sp)=>{put(tr,pad,'sr-c',sp);td(tr,numT(r.close),'sr-c',sp);td(tr,numT(r.uom),'sr-c',sp)},U,M,min);
+ };
+ const NC=side?7:8,tb=el('table','rz-tb',null,rzEl),cg=el('colgroup',null,null,tb);
+ (side?[19,8,6,20,15,20,12]:[4,14,8,6,21,14,21,12]).forEach(w=>el('col',null,null,cg).style.width=w+'%');
+ const hd=el('thead',null,null,tb),h1=el('tr',null,null,hd),t1=el('th',null,'Summary Realisasi',h1),h2=el('tr',null,null,hd);
+ t1.colSpan=NC;el('span','rz-np','tidak ikut tercetak',t1);
+ (side?[]:['No']).concat(['Paddock','Luas (Ha)','HK','Unit','HM/KM','Material','Qty']).forEach(x=>el('th',null,x,h2));
+ rzPairs.push([[$('sr').tHead.rows[0]],[h1]],[[$('sr').tHead.rows[1]],[h2]]);
+ const bd=el('tbody',null,null,tb),body=[];
+ SB.forEach(b=>{
+  const k=b.rows.length,rs=[];
+  if(rzHas(b.r))rs.push(...real(b.r,b,mu(b.r.paddock),k));
+  else for(let i=0;i<k;i++){const tr=document.createElement('tr');if(!i){td(tr,b.r.paddock,'sr-c rz-mu',{rowSpan:k});td(tr,'belum ada realisasi','rz-na',{rowSpan:k,colSpan:6})}rs.push(tr)}
+  const P=pads.get(kOf(b.date,b.r));
+  b.x.forEach(r=>rs.push(...real(r,b,P.some(p=>nk(p)===nk(r.paddock))?X(r.paddock,'Pekerjaan tambahan di luar rencana (Open kosong)'):X(r.paddock,'Paddock berbeda dari rencana ('+P.filter(Boolean).join(', ')+')'))));
+  if(!side)rs[0].insertBefore(Object.assign(document.createElement('td'),{className:'n',textContent:b.no,rowSpan:rs.length}),rs[0].firstChild);
+  body.push(...rs);rzPairs.push([b.rows,rs]);
+ });
+ if(!SB.length){const tr=document.createElement('tr');td(tr,'\u2013','sr-none').colSpan=NC;body.push(tr);rzPairs.push([[...srBody.rows],[tr]])}
+ bd.replaceChildren(...body);
+ if(F.length){
+  const UP=[...UT.values()].map(g=>[g.n+(g.j>1?' \u00d7'+nTxt(g.j):''),[...g.v].map(([u,x])=>nTxt(x)+' '+u).join(' \u00b7 ')]),MP=[...MT.values()].map(g=>[g.n,nTxt(g.v)+(g.sat?' '+g.sat:'')]);
+  const f=srBlock((tr,sp)=>{td(tr,'Total','sr-t',{rowSpan:sp.rowSpan,colSpan:side?1:2});td(tr,nTxt(tl),'sr-c',sp);td(tr,nTxt(th),'sr-c',sp)},UP,MP,F.length);
+  el('tfoot',null,null,tb).append(...f);rzPairs.push([F,f]);
+ }
+ if(loose.length){                  // tanggal/shift/aktivitas tanpa entri rencana: tidak bisa disejajarkan
+  const t2=el('table','rz-tb rz-lo',null,rzEl),c2=el('colgroup',null,null,t2);[...cg.children].forEach(c=>c2.appendChild(c.cloneNode()));
+  const th2=el('th',null,'Di luar rencana',el('tr',null,null,el('thead',null,null,t2)));th2.colSpan=NC;el('span','rz-np','tanggal, shift & aktivitas ini tidak ada di rencana (sudah termasuk di Total)',th2);
+  const b2=el('tbody',null,null,t2);
+  loose.forEach(({r,date})=>{const h=el('tr',null,null,b2);td(h,[dShort(date),r.shift?'Shift '+r.shift:'',actShort(r.desc)||'(tanpa aktivitas)'].filter(Boolean).join(' \u00b7 '),'rz-lh').colSpan=NC;
+   const rs=real(r,null,X(r.paddock,'Pekerjaan di luar rencana'));if(!side)rs[0].insertBefore(Object.assign(document.createElement('td'),{className:'n',rowSpan:rs.length}),rs[0].firstChild);b2.append(...rs)});
+ }
+ const lg=el('p','rz-lg',null,rzEl);el('i','rz-sw',null,lg);el('span',null,'Berbeda dari rencana: paddock lain, unit/material pengganti, atau di luar rencana. Arahkan kursor ke sel untuk melihat rencananya.',lg);
+ rzEl.classList.toggle('rz-below',!side);rzEl.hidden=false;rzFit();
+}
+// samakan tinggi baris Summary Rencana & Realisasi (pasangan per entri), geser kertas ke kiri bila perlu, dan taruh tabel sejajar #sr
+function rzFit(){
+ const R=document.documentElement;
+ document.querySelectorAll('#sr tr').forEach(t=>{t.style.removeProperty('--rzh');t.classList.remove('rz-st')});rzEl.querySelectorAll('tr').forEach(t=>t.style.height='');
+ const on=!rzEl.hidden&&rzEl.offsetParent!==null,m=on?rzMode():null;      // offsetParent null = form/tab WO sedang tidak tampil
+ if(on&&!!m!==rzSide){srLater();return}
+ R.classList.toggle('rz-on',!!(on&&m));
+ if(!on||!m){rzEl.style.width=rzEl.style.top='';return}
+ R.style.setProperty('--rzs',m.s+'px');rzEl.style.width=m.w+'px';
+ const H=t=>t.getBoundingClientRect().height,P=rzPairs.map(([a,b])=>[a,b,a.map(H),b.map(H)]);
+ P.forEach(([a,b,ha,hb])=>{
+  const k=a.length;
+  for(let i=0;i<k-1;i++){const h=Math.max(ha[i],hb[i]);a[i].style.setProperty('--rzh',h+'px');b[i].style.height=h+'px'}
+  const rest=hb.slice(k-1),B=rest.reduce((x,y)=>x+y,0),h=Math.max(ha[k-1],B);   // baris realisasi yang lebih banyak -> baris rencana terakhir dipertinggi
+  a[k-1].style.setProperty('--rzh',h+'px');a[k-1].classList.toggle('rz-st',h>ha[k-1]+1);   // rz-st: unit/material di atas, sejajar pasangannya
+  rest.forEach((x,j)=>{b[k-1+j].style.height=(j===rest.length-1?x+h-B:x)+'px'});
+ });
+ rzEl.style.top='0px';
+ const w=rzEl.getBoundingClientRect().top,r0=rzEl.querySelector('tr').getBoundingClientRect().top-w;
+ rzEl.style.top=($('sr').tHead.rows[0].getBoundingClientRect().top-w-r0)+'px';
+}
+let rzT=0;const rzLater=()=>{if(!rzT)rzT=requestAnimationFrame(()=>{rzT=0;rzFit()})};
+addEventListener('resize',rzLater);
+new ResizeObserver(rzLater).observe(paper);
 
 /* ---------- material: banyak material per baris, diisi lewat pop-up ---------- */
 // data per baris: [{mat,sat,dosis,keb,real, rmat,rsat, x}] disimpan di rows[i].mats; kolom lama vnik/vnama/vest/vhk tetap diisi (teks bertumpuk) untuk modul lain
@@ -942,7 +1021,7 @@ function mkForm(c){
   b.hidden=!(has()||ed);b.classList.toggle('set',has()&&isSet());b.lastElementChild.textContent=lbl;
   const tb=$(c.btn);tb.hidden=!(has()||ed);tb.title=lbl;
   const tf=document.querySelector('#uk tbody tr:last-child');
-  if(tf){const base=b.parentNode.getBoundingClientRect().top,r=tf.getBoundingClientRect();b.style.top=(r.top-base+4)+'px'}
+  if(tf){const base=b.parentNode.getBoundingClientRect().top,r=tf.getBoundingClientRect();b.style.top=Math.min(r.top-base+4,r.bottom-base-b.offsetHeight-3)+'px'}   // tidak turun menutupi Summary Realisasi
  };
  const stat=()=>{
   const s=isSet(),st=el.querySelector('.bpst');
