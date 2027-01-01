@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Work Order</title>
-<link rel="stylesheet" href="wo.css?v=56">
+<link rel="stylesheet" href="wo.css?v=57">
 </head>
 <body>
 <p id="ld" style="text-align:center;padding:30px">Memuat...</p>
@@ -120,7 +120,7 @@
  <div class="wf-lamp">
   <table class="dt" hidden><tr><td>Tanggal Open WO</td><td><input type="date" id="dOpen" data-s></td></tr><tr><td>Tanggal Closing WO</td><td><input type="date" id="dClose" data-s></td></tr></table>
   <div>Lampiran</div>
-  <div class="chk"><input type="checkbox" data-s><span>Peta Rencana Kerja</span></div>
+  <div class="chk"><input type="checkbox" id="cPeta" data-s><span>Peta Rencana Kerja</span><button type="button" id="bPeta" class="wf-peta" hidden>Lihat peta</button></div>
   <div class="chk" hidden><input type="checkbox" data-s><input class="ln" type="text" data-s></div>
  </div>
  <table class="sig">
@@ -180,7 +180,7 @@
 <datalist id="dlUnit"></datalist><datalist id="dlImpl"></datalist>
 <datalist id="dlMat"></datalist>
 <div id="toast" hidden></div>
-<script type="module" src="wo.js?v=59"></script>
+<script type="module" src="wo.js?v=60"></script>
 <script>
 /* Nama file PDF saat cetak: "nomor WO - Pekerjaan/Desc" (browser memakai judul halaman sebagai nama file) */
 (function(){

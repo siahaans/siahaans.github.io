@@ -41,6 +41,8 @@ input[type=text]:focus,input[type=date]:focus{background:#fff8c6;color:#000}
 .sig th{padding:2px 3px}
 .foot{grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr)}
 .wf-lamp{align-self:end;padding-bottom:4px}   /* Lampiran sejajar bagian bawah kotak tanda tangan */
+.wf-peta{padding:1px 9px;border:0;border-radius:999px;font-size:10px;font-weight:600}
+@media print{.wf-peta{display:none!important}}
 
 /* --- tambahan: baris dinamis, shift, autocomplete paddock --- */
 input[readonly].luas,input.uk2{background:var(--auto)}
