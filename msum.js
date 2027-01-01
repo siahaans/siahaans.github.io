@@ -41,7 +41,7 @@ export function planRows(docs) {
 const SHC = { '1': ['Shift 1', '#1f6feb', 'rgba(31,111,235,.07)'], '2': ['Shift 2', '#e8590c', 'rgba(232,89,12,.07)'], '3': ['Shift 3', '#8250df', 'rgba(130,80,223,.07)'], '': ['Tanpa shift', '#6e7781', 'rgba(110,119,129,.07)'] };
 const HR3 = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 export const VIEWS = { hk: 'HK', unit: 'Unit', material: 'Material' };
-const uName = u => u.n + (u.impl ? ' + ' + u.impl : '') + (u.j > 1 ? ' \u00d7' + fx(u.j) : ''), uVal = u => has(u.est) ? numT(u.est) + ' ' + u.u : '';
+const uName = u => u.n + (u.j > 1 ? ' \u00d7' + fx(u.j) : ''), uImpl = u => u.impl ? ' + ' + u.impl : '', uVal = u => has(u.est) ? numT(u.est) + ' ' + u.u : '';
 const mVal = m => has(m.q) ? numT(m.q) + (m.sat ? ' ' + m.sat : '') : '';
 const line = (n, v) => '<span>' + esc(n) + (v ? ' <i>' + esc(v) + '</i>' : '') + '</span>';
 // total sekumpulan entri menurut tampilan
@@ -62,9 +62,9 @@ export function msumHTML(docs, view = 'hk') {
   const days = span && span <= 31 ? Array.from({ length: span }, (_, i) => iso(ut(dt[0]) + i * 864e5)) : dt.slice();
   if (L.some(e => !e.date)) days.push('');
   const n = days.length;
-  // kartu: kode paddock + isi sesuai tampilan; rincian lengkap (nama, luas, HK, unit, material) di tooltip
+  // kartu: kode paddock + isi sesuai tampilan (unit tanpa implement); rincian lengkap (nama, luas, HK, unit + implement, material) di tooltip
   const card = e => {
-    const tip = [e.pad, fx(e.luas) + ' Ha \u00b7 ' + fx(e.hk) + ' HK', ...e.U.map(u => 'Unit: ' + uName(u) + (uVal(u) ? ' ' + uVal(u) : '')), ...e.M.map(m => 'Material: ' + m.n + (mVal(m) ? ' ' + mVal(m) : ''))].join('\n');
+    const tip = [e.pad, fx(e.luas) + ' Ha \u00b7 ' + fx(e.hk) + ' HK', ...e.U.map(u => 'Unit: ' + uName(u) + uImpl(u) + (uVal(u) ? ' ' + uVal(u) : '')), ...e.M.map(m => 'Material: ' + m.n + (mVal(m) ? ' ' + mVal(m) : ''))].join('\n');
     const it = view === 'unit' ? e.U.map(u => line(uName(u), uVal(u))) : e.M.map(m => line(m.n, mVal(m)));
     return '<span class="cdt-k' + (view === 'hk' ? '' : ' cdt-kl') + '" title="' + esc(tip) + '"><b>' + esc(pk(e.pad) || '\u2013') + '</b>' +
       (view === 'hk' ? fx(e.hk) + ' HK' : '<span class="cdt-il">' + (it.join('') || '<span class="cdt-no">\u2013</span>') + '</span>') + '</span>';
