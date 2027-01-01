@@ -156,7 +156,8 @@ document.getElementById('uk').addEventListener('input',calcUK);
 
 /* ---------- Summary Rencana (di dalam kotak WO, ikut tercetak & Export Excel) + Summary Realisasi (di luar kotak, tidak dicetak) ----------
  * Menggantikan tabel Man Power Support. Terisi otomatis dari baris Operation + Unit & Material, urut tanggal lalu shift
- * (tanggal baris; kosong = Forecast Start). Aktivitas = Desc tanpa awalan "PC -" dan kode di belakang. */
+ * (tanggal baris; kosong = Forecast Start). Hanya baris dengan Open > 0; baris tanpa Open = di luar rencana (tetap masuk Summary Realisasi).
+ * Aktivitas = Desc tanpa awalan "PC -" dan kode di belakang. */
 const srBody=document.querySelector('#sr tbody'),srFoot=document.querySelector('#sr tfoot'),rzEl=$('rz');
 const hasV=x=>String(x==null?'':x).trim()!=='';
 const actShort=d=>clean(d).replace(/^[A-Z]{1,4}\s*-\s*/,'');
@@ -171,7 +172,7 @@ function srDraw(){
  let tl=0,th=0,n=0;const rows=[];
  L.forEach(({r,date})=>{
   const us=(r.units||[]).filter(u=>!u.x&&(hasV(u.code)||hasV(u.impl)||hasV(u.est))),ms=(r.mats||[]).filter(m=>!m.x&&(hasV(m.mat)||hasV(m.keb)));
-  if(!(hasV(r.desc)||hasV(r.paddock)||nf(r.open)||nf(r.hk)||us.length||ms.length))return;
+  if(!(nf(r.open)>0))return;                           // hanya baris yang punya Open (rencana luas); tanpa Open = pekerjaan di luar rencana
   const tr=document.createElement('tr');n++;tl+=nf(r.open)||0;th+=nf(r.hk)||0;
   td(tr,String(n),'n');td(tr,dShort(date),'sr-c');td(tr,r.shift,'sr-c');td(tr,actShort(r.desc),'sr-l');td(tr,r.paddock,'sr-c');td(tr,numT(r.open),'sr-c');td(tr,numT(r.hk),'sr-c');
   td(tr,us.map(u=>[(u.code||'\u2013')+(u.impl?' + '+u.impl:'')+((nf(u.jlh)||0)>1?' \u00d7'+numT(u.jlh):''),hasV(u.est)?numT(u.est)+' '+(u.estu||'HM'):''].filter(Boolean).join(' \u00b7 ')).join('\n')||'\u2013','sr-l');
