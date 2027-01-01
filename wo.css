@@ -776,8 +776,20 @@ td:has(> input.oh)::after{content:'Overhead';position:absolute;right:8px;top:50%
 :is(#sr,.rz-tb) tfoot td.sr-t{text-align:right;padding-right:8px}
 @media screen{#sr tr{height:var(--rzh)}#sr tr.rz-st>td:nth-last-child(-n+4){vertical-align:top}}   /* disamakan dengan baris Summary Realisasi di sebelahnya (JS: rzFit) */
 /* Summary Realisasi: tabel di luar kotak WO, sejajar baris Summary Rencana (tidak dicetak) */
-.rz{position:absolute;left:100%;margin-left:12px;color:var(--ink)}
-.rz.rz-below{position:static;margin:12px 0 0}
+.rz{position:absolute;left:100%;color:var(--ink)}
+.rz-in{margin-left:26px}
+.rz:not(.rz-below):not(.rz-open) .rz-in{display:none}
+.rz-open .rz-in{animation:rz-slide .3s ease-out}
+@keyframes rz-slide{from{opacity:0;transform:translateX(-22px)}}
+.rz.rz-below{position:static;margin:12px 0 0}.rz-below .rz-in{margin-left:0}.rz-below .rz-pk{display:none}
+/* kantong: tab tegak menempel di tepi kanan kertas, sejajar judul Summary Rencana */
+.rz-pk{position:absolute;left:0;top:0;width:23px;padding:9px 0 11px;display:flex;flex-direction:column;align-items:center;gap:7px;border:1px solid var(--head);border-left:0;border-radius:0 9px 9px 0;background:var(--head);color:#fff;font-size:10.5px;font-weight:700;letter-spacing:.03em;box-shadow:2px 3px 10px -4px rgba(31,58,115,.55)}
+.rz-pk:hover{filter:brightness(1.15)}
+.rz-pk:focus-visible{outline:2px solid #f59f00;outline-offset:2px}
+.rz-pk span{writing-mode:vertical-rl}
+.rz-pk .ic{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s}
+.rz-open .rz-pk .ic{transform:rotate(180deg)}
+.rz-pkn{min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#f59f00;color:#2b1d00;font-size:9.5px;line-height:16px;text-align:center}
 .rz-tb{background:var(--paper);box-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 20px -14px rgba(31,58,115,.4)}
 .rz-tb th .rz-np{font-weight:400;opacity:.8;margin-left:6px;font-size:8.5px}
 .rz-tb td.rz-mu{color:var(--mute)}
@@ -789,7 +801,8 @@ td:has(> input.oh)::after{content:'Overhead';position:absolute;right:8px;top:50%
 .rz-lg{display:flex;gap:7px;align-items:flex-start;margin:7px 0 0;color:var(--mute);font-size:10px;line-height:1.35}
 .rz-sw{flex:none;width:16px;height:11px;margin-top:1px;border:1px solid color-mix(in srgb,#e67700 60%,transparent)}
 .wrap[hidden]~.rz{display:none}
-@media screen{html.rz-on #formv,html.rz-on:has(#formv:not([hidden])) #nav{position:relative;left:calc(-1*var(--rzs,0px))}}   /* kertas digeser ke kiri supaya tabel muat */
+@media screen{body[data-v=formv] :is(#nav,#formv){position:relative;left:calc(-1*var(--rzs,0px));transition:left .3s ease}}   /* tabel dibuka: kertas & menu meluncur ke kiri bila perlu supaya tabel muat */
+@media (prefers-reduced-motion:reduce){body[data-v=formv] :is(#nav,#formv){transition:none}.rz-open .rz-in{animation:none}.rz-pk .ic{transition:none}}
 @media print{.rz{display:none!important}}
 /* --- Lampiran Timeline Rencana Kerja: di bawah form (layar) & halaman terakhir Cetak / PDF (A4 mendatar) --- */
 @page lamp{size:A4 landscape;margin:8mm}
