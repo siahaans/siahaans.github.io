@@ -771,6 +771,7 @@ td:has(> input.oh)::after{content:'Overhead';position:absolute;right:8px;top:50%
 #sr td.sr-c{text-align:center}
 #sr td.sr-l{white-space:pre-line;text-align:left;overflow-wrap:anywhere}
 #sr td.sr-none{text-align:center;color:var(--mute);padding:6px}
+#sr td{vertical-align:middle}#sr td.sr-s{border-top-style:dotted}   /* sub-baris unit/material dalam satu entri */
 #sr tfoot td{font-weight:700;background:color-mix(in srgb,var(--head) 6%,var(--paper))}
 #sr tfoot td.sr-t{text-align:right;padding-right:8px}
 /* --- Summary Realisasi: di luar kotak WO (kanan), tidak dicetak; layar sempit -> di bawah form --- */
