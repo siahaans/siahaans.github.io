@@ -792,11 +792,16 @@ td:has(> input.oh)::after{content:'Overhead';position:absolute;right:8px;top:50%
 .tk-sheet{background:#fff;color:#111;border:1px solid var(--line);padding:10px 12px;font-family:Arial,Helvetica,sans-serif}
 .tk-hd{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding-bottom:6px;margin-bottom:8px;border-bottom:1px solid #222}
 .tk-hd b{font-size:14px}.tk-hd span{font-size:11.5px;color:#333}
-.tk-t{margin-bottom:8px}
-.tk-t th{font-size:10px;padding:3px 2px}
-.tk-t tbody th{background:#eef1f6;color:#111;border:1px solid #222}
-.tk-t td{border:1px solid #222;vertical-align:top;padding:3px 4px;height:32px;font-size:10.5px;line-height:14px;white-space:pre-line;overflow-wrap:normal;color:#111;background:#fff}
-.tk-t th.tk-sun{background:#8a1c1c}.tk-t td.tk-sun{background:#fcf1f1}
+.tk-t{margin-bottom:10px;border-collapse:collapse}
+.tk-t th,.tk-t td{border:1px solid #c3cad4}
+.tk-t thead th{background:#1f3a73;color:#fff;text-align:center;padding:4px 2px;border-color:#1f3a73}
+.tk-t thead th.tk-wk{background:#8b2e2e;border-color:#8b2e2e}
+.tk-t .tk-dn{font-size:9.5px;font-weight:400;opacity:.85}.tk-t .tk-dd{font-size:11px;font-weight:700}
+.tk-t th.tk-cn{font-size:10px;vertical-align:middle}
+.tk-t th.tk-lh{color:#fff;font-size:12px;font-weight:700;text-align:center;vertical-align:middle;border-color:rgba(0,0,0,.15)}
+.tk-t td{vertical-align:top;padding:5px;height:44px}
+.tk-c{background:#fff;border:1px solid #d0d7de;border-left:4px solid #1f6feb;border-radius:6px;padding:4px 6px;margin-bottom:5px;font-size:11px;font-weight:700;line-height:14px;color:#111;box-shadow:0 1px 2px rgba(15,23,42,.08);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tk-c:last-child{margin-bottom:0}
 .tk-none{margin:6px 0;color:#5b6270;font-size:12px}
 .tk-ft{font-size:9.5px;color:#555}
 @media print{
@@ -805,5 +810,5 @@ td:has(> input.oh)::after{content:'Overhead';position:absolute;right:8px;top:50%
  .tk-cap{display:none!important}
  .tk-sheet{border:0;padding:0}
  .tk-t{break-inside:avoid}
- .tk-hd b{font-size:12pt}.tk-hd span{font-size:9pt}.tk-t th{font-size:8pt}.tk-t td{font-size:8.5pt;line-height:11pt}.tk-ft{font-size:7.5pt}
+ .tk-hd b{font-size:12pt}.tk-hd span{font-size:9pt}.tk-t .tk-dd{font-size:8.5pt}.tk-t .tk-dn{font-size:7.5pt}.tk-t th.tk-lh{font-size:9pt}.tk-c{font-size:8.5pt;line-height:11pt;box-shadow:none}.tk-ft{font-size:7.5pt}
 }
