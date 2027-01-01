@@ -2,7 +2,8 @@
  *
  * Dipakai oleh: wo.js (centang Lampiran "Peta Rencana Kerja" / tombol "Lihat peta"). Dimuat lewat mod('peta').
  * Data: peta-paddock.json, diekstrak dari GPA_Paddock_Interactive_Map_21122026.html (LAYERS_DATA). Diunduh sekali saat
- * pop-up pertama dibuka (file statis GitHub Pages, 0 read Firestore). Koordinat = bilangan bulat 1e-5 derajat dari titik o,
+ * pop-up pertama dibuka (file statis GitHub Pages, 0 read Firestore). Peta buta: tidak ada nama paddock di peta, hanya warna;
+ * nama tetap ada di daftar samping dan keterangan kursor (kecuali saat memilih). Koordinat = bilangan bulat 1e-5 derajat dari titik o,
  * tiap cincin/garis = [x0, y0, dx1, dy1, ...] (selisih), sehingga bisa langsung jadi path SVG relatif.
  *  - pad[nama].t 'V' : batas area tanam (lapisan Variety_Planted Area) - penamaan sama dengan master paddock WO.
  *                      Di data sumber satu nama kadang punya potongan berjauhan: g = kelompok yang luasnya cocok dengan master
@@ -54,7 +55,7 @@ const CSS = `
 .pt-zm{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;gap:4px}
 .pt-zm button{width:32px;height:32px;font-size:17px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .pt-tip{position:absolute;max-width:calc(100% - 12px);pointer-events:none;background:#fff;color:#111;border:1px solid #c9ced6;border-radius:6px;padding:6px 8px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
-.pt-tip b{display:block;font-size:12.5px}.pt-tip em{display:block;font-style:normal;font-weight:700;color:#c2410c;margin-top:3px}
+.pt-tip b{display:block;font-size:12.5px}.pt-tip em{display:block;font-style:normal;font-weight:700;color:#c2410c;margin-top:3px}.pt-tip.hint{padding:4px 8px}.pt-tip.hint em{margin:0}
 .pt-msg{position:absolute;inset:0;display:grid;place-items:center;color:#5b6270;font-size:14px;pointer-events:none}
 .pt-sd{border-left:1px solid var(--tb-bd,#d6dae1);display:flex;flex-direction:column;min-height:0}
 .pt-top{padding:10px 12px 10px;border-bottom:1px solid var(--tb-bd,#d6dae1)}
@@ -132,10 +133,6 @@ function setVB(vb) {
   let [x, y, w, hh] = vb;                             // jaga rasio layar supaya tidak gepeng
   if (w / hh > ar) { const n = w / ar; y -= (n - hh) / 2; hh = n; } else { const n = hh * ar; x -= (n - w) / 2; w = n; }
   st.vb = [x, y, w, hh]; st.svg.setAttribute('viewBox', st.vb.join(' '));
-  const px = w / (r.width || 1);                      // satuan data per piksel
-  st.lab.setAttribute('font-size', 12 * px); st.lab.setAttribute('stroke-width', 3 * px);
-  st.oth.setAttribute('font-size', 10.5 * px); st.oth.setAttribute('stroke-width', 2.5 * px);
-  st.oth.style.display = px < 1.3 ? '' : 'none';       // nama paddock lain baru tampil bila cukup dekat
 }
 function fit(b) { const pw = Math.max((b[2] - b[0]), 800), ph = Math.max((b[3] - b[1]), 800), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2; setVB([cx - pw * 0.8, cy - ph * 0.8, pw * 1.6, ph * 1.6]); }
 function zoomAt(f, cx, cy) {
@@ -175,15 +172,16 @@ function wire(map) {
 // paddock di bawah kursor (pointer capture membuat e.target = peta, jadi dicari lewat elementFromPoint)
 const padAt = e => { const t = document.elementFromPoint(e.clientX, e.clientY); return t && t.closest && t.closest('.pt-map [data-k]'); };
 const canPick = () => S && S.edit && S.m !== 'wo';
+// peta buta: saat memilih (Pilih sendiri / Gabungan) keterangan kursor hanya petunjuk, tanpa nama & luas paddock
 function hover(e) {
   const t = S && padAt(e); if (!t) { tip(null); return; }
-  const k = t.dataset.k, p = D.pad[k], w = S.wo.find(x => x.k === k);
-  const lines = [w ? w.name : k];
-  if (w && w.info) lines.push(...w.info); else lines.push(...padInfo(p));
+  const k = t.dataset.k;
+  if (canPick()) { tip(e, [], S.m === 'gabung' && S.woSet.has(k) ? 'Paddock dari WO' : S.p.has(k) ? 'Klik untuk batal tandai' : 'Klik untuk menandai'); return; }
+  const p = D.pad[k], w = S.wo.find(x => x.k === k);
+  if (!shown().has(k)) { tip(null); return; }         // di luar mode pilih: keterangan hanya untuk paddock yang ditandai
+  const lines = [w ? w.name : k].concat(w && w.info ? w.info : padInfo(p));
   if (p.t === 'H') lines.push('Dari paddock desain: ' + p.n.join(', ')); else if (p.var) lines.push('Varietas: ' + p.var);
-  let hint = '';
-  if (canPick()) hint = S.m === 'gabung' && S.woSet.has(k) ? 'Paddock dari WO' : S.p.has(k) ? 'Klik untuk batal tandai' : 'Klik untuk menandai';
-  tip(e, lines, hint);
+  tip(e, lines);
 }
 function pick(e) {
   if (!canPick()) return; const t = padAt(e); if (!t) return; const k = t.dataset.k;
@@ -194,7 +192,8 @@ function pick(e) {
 function tip(ev, t, hint) {
   const tp = dlg.querySelector('.pt-tip');
   if (!ev) { tp.hidden = true; return; }
-  tp.innerHTML = ''; h('b', null, t[0], tp); t.slice(1).forEach(x => h('div', null, x, tp)); if (hint) h('em', null, hint, tp);
+  tp.innerHTML = ''; if (t.length) { h('b', null, t[0], tp); t.slice(1).forEach(x => h('div', null, x, tp)); } if (hint) h('em', null, hint, tp);
+  tp.classList.toggle('hint', !t.length);
   const r = st.map.getBoundingClientRect(); tp.hidden = false;
   let x = ev.clientX - r.left + 14, y = ev.clientY - r.top + 14;
   if (x + tp.offsetWidth > r.width - 6) x = ev.clientX - r.left - tp.offsetWidth - 14;
@@ -208,7 +207,7 @@ function build() {
   const svg = el('svg', { 'aria-label': 'Peta paddock' }); m.insertBefore(svg, m.firstChild);
   const g = el('g', { transform: 'translate(0 ' + H + ') scale(' + kx + ' -1)' }, svg);   // data: y ke utara -> SVG: y ke bawah
   const lay = (rs, a, close, p) => rs.length && el('path', Object.assign({ d: path(rs, close), 'vector-effect': 'non-scaling-stroke', 'fill-rule': 'evenodd' }, a), p || g);
-  const B = D.bg || {}, pt = ([x, y]) => [x * kx, H - y], box = {}, oth = [];
+  const B = D.bg || {}, pt = ([x, y]) => [x * kx, H - y], box = {};
   const bgp = el('g', { class: 'pt-bgp', fill: '#dfe8d3', stroke: '#a9b99a', 'stroke-width': .6 }, g);   // satu path per paddock: bisa diklik
   lay(B.desain || [], { fill: 'none', stroke: '#b9bfb4', 'stroke-width': .5, 'pointer-events': 'none' }, true);
   lay(B.air || [], { fill: '#bcd7ec', stroke: '#7fb0d6', 'stroke-width': .8, 'pointer-events': 'none' }, true);
@@ -216,18 +215,15 @@ function build() {
   lay(B.farm || [], { fill: 'none', stroke: '#c8a46a', 'stroke-width': 1.2, 'pointer-events': 'none' });
   lay(B.jalan || [], { fill: 'none', stroke: '#9a6b2f', 'stroke-width': 2, 'pointer-events': 'none' });
   lay(B.pads || [], { fill: '#e0a040', stroke: '#b57a1c', 'stroke-width': .6, 'pointer-events': 'none' }, true);
-  const hot = el('g', {}, g);
-  const og = el('g', { class: 'pt-oth', 'pointer-events': 'none', 'text-anchor': 'middle', fill: '#5d6b55', stroke: '#eef0ea', 'paint-order': 'stroke', 'font-family': 'Arial,Helvetica,sans-serif' }, svg);
-  const lab = el('g', { 'pointer-events': 'none', 'text-anchor': 'middle', 'font-weight': 700, 'paint-order': 'stroke', stroke: '#fff', 'font-family': 'Arial,Helvetica,sans-serif' }, svg);
+  const hot = el('g', {}, g);                         // peta buta: tidak ada nama paddock di peta, hanya warna
   const dl = dlg.querySelector('#pt-dl');
   Object.keys(D.pad).sort().forEach(k => {
     const p = D.pad[k], b = bbox(p.g), a = pt([b[0], b[3]]), c = pt([b[2], b[1]]);
     box[k] = [a[0], a[1], c[0], c[1]];
     if (p.t === 'V') { lay(p.g, { 'data-k': k }, true, bgp); if (p.f) lay(p.f, { 'pointer-events': 'none' }, true, bgp); }
-    const t = el('text', { x: (a[0] + c[0]) / 2, y: (a[1] + c[1]) / 2, dy: '.35em' }, og); t.textContent = k.replace(/^JAGF-/, ''); oth.push([k, t]);
     h('option', null, null, dl).value = k;
   });
-  st = { map: m, svg, hot, lab, oth: og, othT: oth, box, vb: [0, 0, 1, 1], full: Math.max(D.w * kx, D.h), home: [0, 0, D.w * kx, D.h] };
+  st = { map: m, svg, hot, box, vb: [0, 0, 1, 1], full: Math.max(D.w * kx, D.h), home: [0, 0, D.w * kx, D.h] };
   m.querySelector('.pt-zm').hidden = false;
 }
 
@@ -245,14 +241,11 @@ function paint(refit) {
   dlg.querySelectorAll('.pt-mode button').forEach(b => { b.setAttribute('aria-checked', String(b.dataset.m === S.m)); b.disabled = !S.edit; });
   help(MODES.find(m => m[0] === S.m)[2] + (S.edit ? (S.m === 'wo' ? '' : ' Tekan Simpan di form supaya pilihan ini tersimpan.') : ' Mode lihat: pilihan tidak bisa diubah.'));
   dlg.querySelector('.pt-find').hidden = !canPick();
-  st.hot.textContent = ''; st.lab.textContent = '';
-  st.othT.forEach(([k, t]) => { t.style.display = on.has(k) ? 'none' : ''; });
+  st.hot.textContent = '';
   on.forEach((c, k) => {
     const p = D.pad[k], sh = el('path', { d: path(p.g, true), fill: c, 'fill-opacity': p.t === 'H' ? .3 : .55, stroke: c, 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', 'fill-rule': 'evenodd', 'data-k': k, style: 'cursor:pointer' }, st.hot);
     if (p.t === 'H') sh.setAttribute('stroke-dasharray', '6 3');
     if (p.f) el('path', { d: path(p.f, true), fill: 'none', stroke: c, 'stroke-width': 1.5, 'stroke-dasharray': '4 3', 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, st.hot);
-    const b = st.box[k], w = S.wo.find(x => x.k === k);
-    el('text', { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, dy: '.35em', fill: c === C_WO ? '#10224a' : '#7a2608' }, st.lab).textContent = w ? w.name : k;
   });
   // daftar samping
   const ls = dlg.querySelector('.pt-ls'); ls.textContent = '';
