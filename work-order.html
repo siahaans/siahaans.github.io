@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Work Order</title>
-<link rel="stylesheet" href="wo.css?v=55">
+<link rel="stylesheet" href="wo.css?v=56">
 </head>
 <body>
 <p id="ld" style="text-align:center;padding:30px">Memuat...</p>
@@ -116,11 +116,12 @@
 </table>
 
 <div class="foot">
- <div>
-  <table class="dt"><tr><td>Tanggal Open WO</td><td><input type="date" id="dOpen" data-s></td></tr><tr><td>Tanggal Closing WO</td><td><input type="date" id="dClose" data-s></td></tr></table>
-  <div style="margin-top:6px">Lampiran</div>
+ <!-- Tanggal Open/Closing & lampiran lain disembunyikan, TIDAK dihapus: posisinya di array s harus tetap (tanggal diisi otomatis saat simpan/close, dipakai Laporan & Excel Data) -->
+ <div class="wf-lamp">
+  <table class="dt" hidden><tr><td>Tanggal Open WO</td><td><input type="date" id="dOpen" data-s></td></tr><tr><td>Tanggal Closing WO</td><td><input type="date" id="dClose" data-s></td></tr></table>
+  <div>Lampiran</div>
   <div class="chk"><input type="checkbox" data-s><span>Peta Rencana Kerja</span></div>
-  <div class="chk"><input type="checkbox" data-s><input class="ln" type="text" data-s></div>
+  <div class="chk" hidden><input type="checkbox" data-s><input class="ln" type="text" data-s></div>
  </div>
  <table class="sig">
   <tr><th>Diketahui oleh,</th><th>Disetujui oleh,</th><th>Diperiksa oleh,</th><th>Dibuat oleh,</th></tr>
@@ -179,7 +180,7 @@
 <datalist id="dlUnit"></datalist><datalist id="dlImpl"></datalist>
 <datalist id="dlMat"></datalist>
 <div id="toast" hidden></div>
-<script type="module" src="wo.js?v=58"></script>
+<script type="module" src="wo.js?v=59"></script>
 <script>
 /* Nama file PDF saat cetak: "nomor WO - Pekerjaan/Desc" (browser memakai judul halaman sebagai nama file) */
 (function(){

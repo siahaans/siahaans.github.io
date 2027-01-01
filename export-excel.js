@@ -157,7 +157,7 @@ class Workbook {
 /* ================= membaca tabel di halaman ================= */
 const TOTAL = 160;                      // total lebar kolom (satuan Excel)
 const HDR = [0, 7, 8, 27, 33, 37, 47, 48, 63, 67, 100];       // batas kolom blok header (%)
-const FOOT = [0, 18, 32, 49, 51, 67, 84, 100];                 // batas kolom blok footer (%)
+const FOOT = [0, 49, 51, 64, 76, 88, 100];                     // batas kolom blok footer (%): lampiran 0-49, 4 kotak tanda tangan (sb di buildWorkOrderSheet)
 const HEAD = { sz: 9, b: true, color: 'FFFFFF', fill: '1F3A73', h: 'center', v: 'center', border: 'all', wrap: true };
 const CELL = { sz: 9, h: 'center', v: 'center', border: 'all', wrap: true };
 
@@ -264,29 +264,22 @@ function buildWorkOrderSheet(wb, root) {
   addTable(mp, bm);
   ws.height(r, 10); r++;
 
-  /* --- footer: tanggal, lampiran, tanda tangan --- */
-  const dt = [...root.querySelectorAll('.dt tr')].map(tr => [tr.children[0].textContent.trim(), fmtDate(tr.querySelector('input').value)]);
-  const chk = [...root.querySelectorAll('.foot .chk')].map(d => ({ on: d.querySelector('input[type=checkbox]').checked, t: d.querySelector('span') ? d.querySelector('span').textContent : (d.querySelector('input.ln') || {}).value || '' }));
+  /* --- footer: lampiran (yang tampil di form saja) sejajar bagian bawah tanda tangan --- */
+  const chk = [...root.querySelectorAll('.foot .chk:not([hidden])')].map(d => ({ on: d.querySelector('input[type=checkbox]').checked, t: d.querySelector('span').textContent }));
   const sig = [...root.querySelectorAll('.sig tr')];
   const sigH = [...sig[0].querySelectorAll('th')].map(t => t.textContent.trim()), sigN = [...sig[sig.length - 1].querySelectorAll('td')].map(i => i.textContent.trim());
   const lab = (row, t, b = false) => { const [a, z] = rng(0, 49); ws.merge(row, a, row, z, t, { sz: 9, b, v: 'center' }); };
-  const pair = (row, k, v) => {
-    let [a, z] = rng(0, 18); ws.merge(row, a, row, z, k, { sz: 9, h: 'left', v: 'center', border: 'all' });
-    [a, z] = rng(18, 32); ws.merge(row, a, row, z, v, { sz: 9, h: 'center', v: 'center', border: 'all' });
-  };
   const sb = [51, 64, 76, 88, 100];
   const A = r, B1 = r + 1, B3 = r + 3, C = r + 4;
-  pair(A, dt[0][0], dt[0][1]); pair(B1, dt[1][0], dt[1][1]);
-  lab(r + 2, 'Lampiran');
-  lab(B3, (chk[0].on ? '\u2611 ' : '\u2610 ') + chk[0].t);
-  lab(C, (chk[1].on ? '\u2611 ' : '\u2610 ') + chk[1].t);
+  lab(C - chk.length, 'Lampiran');
+  chk.forEach((c, i) => lab(C - chk.length + 1 + i, (c.on ? '\u2611 ' : '\u2610 ') + c.t));
   for (let i = 0; i < 4; i++) {
     const [a, z] = rng(sb[i], sb[i + 1]);
     ws.merge(A, a, A, z, sigH[i], { sz: 9, b: true, h: 'center', v: 'center', border: 'all' });
     ws.merge(B1, a, B3, z, '', { sz: 9, border: 'all' });
-    ws.merge(C, a, C, z, sigN[i] || '', { sz: 9, h: 'center', v: 'center', border: 'all' });
+    ws.merge(C, a, C, z, sigN[i] || '', { sz: 9, h: 'center', v: 'center', border: 'all', wrap: true });
   }
-  [A, B1, B1 + 1, B3, C].forEach(x => ws.height(x, x >= B1 && x <= B3 ? 20 : 17));
+  [A, B1, B1 + 1, B3, C].forEach(x => ws.height(x, x >= B1 && x <= B3 ? 20 : x === C && sigN.some(t => t.length > 16) ? 28 : 17));   // nama jabatan panjang: 2 baris
   return ws;
 }
 

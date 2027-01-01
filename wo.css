@@ -40,6 +40,7 @@ input[type=text]:focus,input[type=date]:focus{background:#fff8c6;color:#000}
 .sig td.r{padding:2px 3px;font-size:9px;line-height:1.2;height:auto;min-height:18px}
 .sig th{padding:2px 3px}
 .foot{grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr)}
+.wf-lamp{align-self:end;padding-bottom:4px}   /* Lampiran sejajar bagian bawah kotak tanda tangan */
 
 /* --- tambahan: baris dinamis, shift, autocomplete paddock --- */
 input[readonly].luas,input.uk2{background:var(--auto)}
