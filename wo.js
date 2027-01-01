@@ -8,7 +8,7 @@ import {loadUnits,unitsOf,getUnit} from "./unit.js";
 
 const $=id=>document.getElementById(id);
 let db;
-const mods={},MV={bkm:15,'nomor-wo':3,overhead:1,timesheet:2,sandbox:7,compile:1,laporan:9,'export-excel':26,peta:6,summary:23,timeline:2,costing:23,audit:25};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
+const mods={},MV={bkm:15,'nomor-wo':3,overhead:1,timesheet:2,sandbox:7,compile:1,laporan:9,'export-excel':26,peta:6,timeline:2,costing:23,audit:25};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / costing / export-excel / peta dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
 let me=null,cur={id:null,status:'open',mode:'plan'},master=null,ops=null,padFail=false,opsFail=false,luasRO=true,sel=-1;
 const MAXR=100;
 const isR=(...r)=>r.includes(me.role)||me.role==='admin';
@@ -1948,23 +1948,16 @@ async function csDraw(){
   onSave:async ns=>{await setDoc(doc(db,'config','costing'),{...ns,updatedAt:Date.now(),updatedBy:(me&&(me.nama||me.uid))||''});csSet=ns;csDraw()}
  });
 }
-const sumOpt={tol:5,only:false};
-async function sumDraw(){
- const{renderSummary,buildSummary}=await mod('summary');
- renderSummary($('smp'),buildSummary({start:startEl.value,rows:collect().rows,today:todayStr(),tol:sumOpt.tol}),{title:tlTitle()},sumOpt,o=>{Object.assign(sumOpt,o);sumDraw()});
-}
-let curTab='wo';
+let curTab='wo';   // tab: Work Order (timeline & summary rencana/realisasi sudah ada di dalamnya) dan Costing
 async function tab(t){
  curTab=t;petaSheet();tkDraw();
- $('tlv').hidden=t!=='tl';$('smv').hidden=t!=='sm';$('csv').hidden=t!=='cs';paper.parentElement.hidden=t!=='wo';
- [['wo','tWo'],['tl','tTl'],['sm','tSm'],['cs','tCs']].forEach(([k,id])=>$(id).classList.toggle('on',k===t));
+ $('csv').hidden=t!=='cs';paper.parentElement.hidden=t!=='wo';
+ [['wo','tWo'],['cs','tCs']].forEach(([k,id])=>$(id).classList.toggle('on',k===t));
  try{
-  if(t==='tl'){const[{renderTimeline},m]=await Promise.all([mod('timeline'),tlModel()]);if(curTab===t)renderTimeline($('tlp'),m,{title:tlTitle()})}
-  if(t==='sm')await sumDraw();
   if(t==='cs')await csDraw();
  }catch(e){toast('Gagal memuat tab: '+(e.message||e))}
 }
-$('tWo').onclick=()=>tab('wo');$('tTl').onclick=()=>tab('tl');$('tSm').onclick=()=>tab('sm');$('tCs').onclick=()=>tab('cs');
+$('tWo').onclick=()=>tab('wo');$('tCs').onclick=()=>tab('cs');
 $('bXls').onclick=async()=>{
  try{const[{exportWorkbook},tl]=await Promise.all([mod('export-excel'),tlModel()]);exportWorkbook({root:paper,timeline:tl,tlInfo:{title:tlTitle()},filename:tlTitle()||'Work Order'})}
  catch(e){alert('Gagal export Excel: '+(e.message||e))}
