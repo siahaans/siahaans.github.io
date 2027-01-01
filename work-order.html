@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Work Order</title>
-<link rel="stylesheet" href="wo.css?v=60">
+<link rel="stylesheet" href="wo.css?v=61">
 </head>
 <body>
 <p id="ld" style="text-align:center;padding:30px">Memuat...</p>
@@ -122,6 +122,7 @@
   <div>Lampiran</div>
   <div class="chk"><input type="checkbox" id="cPeta" data-s><span>Peta Rencana Kerja</span><button type="button" id="bPeta" class="wf-peta" hidden>Lihat peta</button></div>
   <div class="chk" hidden><input type="checkbox" data-s><input class="ln" type="text" data-s></div>
+  <div class="chk"><input type="checkbox" id="cTlrk" data-s><span>Timeline Rencana Kerja</span></div>   <!-- data-s terakhir (s[12]): jangan pindahkan ke atas -->
  </div>
  <table class="sig">
   <tr><th>Diketahui oleh,</th><th>Disetujui oleh,</th><th>Diperiksa oleh,</th><th>Dibuat oleh,</th></tr>
@@ -137,6 +138,7 @@
 <div id="bpprint" hidden></div>
 <div id="bsprint" hidden></div>
 <div id="ptprint" hidden></div>
+<div id="tkprint" hidden></div>
 <div id="tlv" class="tlwrap" hidden><div class="tlbox"><div id="tlp"></div></div></div>
 <div id="smv" class="tlwrap" hidden><div class="tlbox"><div id="smp"></div></div></div>
 <div id="csv" class="tlwrap" hidden><div class="tlbox"><div id="csp"></div></div></div>
@@ -182,7 +184,7 @@
 <datalist id="dlUnit"></datalist><datalist id="dlImpl"></datalist>
 <datalist id="dlMat"></datalist>
 <div id="toast" hidden></div>
-<script type="module" src="wo.js?v=69"></script>
+<script type="module" src="wo.js?v=70"></script>
 <script>
 /* Nama file PDF saat cetak: "nomor WO - Pekerjaan/Desc" (browser memakai judul halaman sebagai nama file) */
 (function(){

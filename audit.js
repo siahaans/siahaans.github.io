@@ -1,6 +1,6 @@
 /* audit.js - menerjemahkan perubahan WO menjadi keterangan yang bisa dibaca di Log Aktivitas.
  * Dimuat hanya saat dipakai (Simpan / Close / Hapus). Tidak menyentuh Firestore. */
-const HL=['No WO','PT','Department','Front','Mandor Shift 1','Forecast Start','Forecast End','Tanggal Open','Tanggal Closing','Lampiran: Peta Rencana Kerja','Lampiran lain (centang)','Lampiran lain (teks)'];
+const HL=['No WO','PT','Department','Front','Mandor Shift 1','Forecast Start','Forecast End','Tanggal Open','Tanggal Closing','Lampiran: Peta Rencana Kerja','Lampiran lain (centang)','Lampiran lain (teks)','Lampiran: Timeline Rencana Kerja'];
 const RL={code:'Op Code',desc:'Desc',paddock:'Paddock',luas:'Luas',hk:'Jumlah HK',uom:'Jlh Realisasi',open:'Open',close:'Close',shift:'Shift',date:'Tanggal',note:'Catatan',
  mnik:'MP kiri NIK',mnama:'MP kiri Nama',mjab:'MP kiri Jabatan',mhk:'MP kiri Est HK',pnik:'MP kanan NIK',pnama:'MP kanan Nama',pjab:'MP kanan Jabatan',phk:'MP kanan Est HK'};
 const ML={mat:'Material',dosis:'Dosis',keb:'Kebutuhan',real:'Real',sat:'Satuan',rmat:'Material Aktual',rsat:'Satuan Aktual',x:'Luar Rencana'};

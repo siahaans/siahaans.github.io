@@ -8,7 +8,7 @@ import {loadUnits,unitsOf,getUnit} from "./unit.js";
 
 const $=id=>document.getElementById(id);
 let db;
-const mods={},MV={bkm:15,'nomor-wo':3,overhead:1,timesheet:2,sandbox:7,compile:1,laporan:9,'export-excel':26,peta:6,summary:23,timeline:2,costing:23,audit:24};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
+const mods={},MV={bkm:15,'nomor-wo':3,overhead:1,timesheet:2,sandbox:7,compile:1,laporan:9,'export-excel':26,peta:6,summary:23,timeline:2,costing:23,audit:25};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
 let me=null,cur={id:null,status:'open',mode:'plan'},master=null,ops=null,padFail=false,opsFail=false,luasRO=true,sel=-1;
 const MAXR=100;
 const isR=(...r)=>r.includes(me.role)||me.role==='admin';
@@ -162,6 +162,7 @@ function srDraw(){
  srBody.replaceChildren(...rows);
  const UP=[...UT.values()].map(g=>[g.n+(g.j>1?' \u00d7'+nTxt(g.j):''),[...g.v].map(([u,x])=>nTxt(x)+' '+u).join(' \u00b7 ')]),MP=[...MT.values()].map(g=>[g.n,nTxt(g.v)+(g.sat?' '+g.sat:'')]);
  srFoot.replaceChildren(...(n?block((tr,sp)=>{td(tr,'Total','sr-t',{rowSpan:sp.rowSpan,colSpan:5});td(tr,nTxt(tl),'sr-c',sp);td(tr,nTxt(th),'sr-c',sp)},UP,MP):[]));
+ tkDraw(L);
  rzDraw(L);
 }
 // Summary Realisasi: dikelompokkan per tanggal & shift, hanya baris yang sudah punya realisasi
@@ -1098,6 +1099,35 @@ function petaSheet(){
 }
 function petaOpen(){mod('peta').then(m=>{petaMod=m;return m.openPeta(petaArgs())}).catch(e=>toast('Gagal membuka peta: '+(e.message||e)))}
 addEventListener('beforeprint',()=>{const b=$('ptprint');b.hidden=!(petaMod&&$('cPeta').checked&&curTab==='wo'&&petaMod.sheet(b,petaArgs()))});   // isi terbaru (paddock bisa berubah)
+/* Lampiran "Timeline Rencana Kerja": tanggal x shift, isi nama paddock saja (baris yang punya Open, sama dengan Summary Rencana).
+ * Tampil di bawah form bila dicentang & jadi halaman terakhir Cetak / PDF (A4 mendatar, 7 hari per tabel). */
+const HARI=['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
+function tkDraw(L){
+ const box=$('tkprint');if(!$('cTlrk').checked||curTab!=='wo'){box.hidden=true;return}
+ L=(L||srRows()).filter(({r,date})=>nf(r.open)>0&&hasV(r.paddock)&&dParts(date));
+ const h=(t,c,x,p)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;if(p)p.appendChild(e);return e};
+ box.textContent='';h('div','tk-cap','Lampiran ini ikut tercetak sebagai halaman terakhir Cetak / PDF (A4 mendatar).',box);
+ const sh=h('div','tk-sheet',null,box),hd=h('div','tk-hd',null,sh),ut=iso=>{const p=dParts(iso);return Date.UTC(p.y,p.m,p.d)};
+ h('b',null,'Lampiran: Timeline Rencana Kerja',hd);
+ const C=new Map(),SH=new Set(['1','2']);
+ L.forEach(({r,date})=>{const k=date+'|'+(r.shift||''),a=C.get(k)||[],p=String(r.paddock).trim();if(!a.includes(p))a.push(p);C.set(k,a);SH.add(r.shift||'')});
+ const days=[];if(L.length){const t0=Math.min(...L.map(x=>ut(x.date))),t1=Math.max(...L.map(x=>ut(x.date)));for(let t=t0;t<=t1;t+=864e5)days.push(new Date(t).toISOString().slice(0,10))}
+ h('span',null,[S()[0].value.trim(),S()[2].value,days.length?dLong(days[0])+(days.length>1?' \u2013 '+dLong(days[days.length-1]):''):''].filter(Boolean).join(' \u00b7 '),hd);
+ if(!days.length){h('p','tk-none','Belum ada rencana (baris dengan Open, paddock, dan tanggal).',sh);box.hidden=false;return}
+ const shifts=[...SH].sort((a,b)=>(a||'9')<(b||'9')?-1:1);
+ const DW=91/7;                                       // lebar kolom hari tetap; tabel terakhir yang < 7 hari tidak melebar
+ for(let i=0;i<days.length;i+=7){
+  const ds=days.slice(i,i+7),t=h('table','tk-t',null,sh),cg=h('colgroup',null,null,t);t.style.width=(9+DW*ds.length)/(9+DW*7)*100+'%';
+  h('col',null,null,cg).style.width=9/(9+DW*ds.length)*100+'%';ds.forEach(()=>{h('col',null,null,cg).style.width=DW/(9+DW*ds.length)*100+'%'});
+  const hr=h('tr',null,null,h('thead',null,null,t));h('th',null,'Shift',hr);
+  ds.forEach(d=>{const p=dParts(d),w=new Date(ut(d)).getUTCDay();h('th',w===0?'tk-sun':'',HARI[w]+', '+p.d+' '+MON[p.m],hr)});
+  const tb=h('tbody',null,null,t);
+  shifts.forEach(s=>{const tr=h('tr',null,null,tb);h('th',null,s?'Shift '+s:'Tanpa shift',tr);ds.forEach(d=>{const w=new Date(ut(d)).getUTCDay();h('td',w===0?'tk-sun':'',(C.get(d+'|'+s)||[]).join('\n').replace(/-/g,'\u2011'),tr)})});
+ }
+ const n=new Date();h('div','tk-ft','Nama paddock dari baris Operation yang punya Open (rencana). Dicetak '+n.getDate()+' '+MON[n.getMonth()]+' '+n.getFullYear(),sh);
+ box.hidden=false;
+}
+$('cTlrk').addEventListener('change',()=>tkDraw());
 $('cPeta').addEventListener('change',()=>{petaSync();if($('cPeta').checked)petaOpen()});
 $('bPeta').onclick=petaOpen;
 // tandai paddock yang merupakan Lokasi Overhead (juga di mode lihat)
@@ -1827,7 +1857,7 @@ async function sumDraw(){
 }
 let curTab='wo';
 async function tab(t){
- curTab=t;petaSheet();
+ curTab=t;petaSheet();tkDraw();
  $('tlv').hidden=t!=='tl';$('smv').hidden=t!=='sm';$('csv').hidden=t!=='cs';paper.parentElement.hidden=t!=='wo';
  [['wo','tWo'],['tl','tTl'],['sm','tSm'],['cs','tCs']].forEach(([k,id])=>$(id).classList.toggle('on',k===t));
  try{
