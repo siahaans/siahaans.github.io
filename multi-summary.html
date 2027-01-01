@@ -55,14 +55,14 @@ main{padding:18px 16px 30px}
 </style>
 </head>
 <body>
-<div class="ms-bar"><b>Multiple Summary</b><div class="ms-seg" id="msView" role="group" aria-label="Tampilan"><button type="button" data-v="hk">HK</button><button type="button" data-v="unit">Unit</button><button type="button" data-v="material">Material</button></div><span id="msInfo"></span><a href="work-order.html">Daftar WO</a><button type="button" id="msPrint">Cetak / PDF</button></div>
+<div class="ms-bar"><b>Multiple Summary</b><div class="ms-seg" id="msView" role="group" aria-label="Tampilan"><button type="button" data-v="hk">HK</button><button type="button" data-v="unit">Unit</button><button type="button" data-v="material">Material</button></div><span id="msInfo"></span><a href="work-order.html">Daftar WO</a><button type="button" id="msFoto" title="Simpan lembar ini sebagai gambar PNG resolusi tinggi">Cetak Foto</button><button type="button" id="msPrint">Cetak / PDF</button></div>
 <main id="msMain"></main>
 <script type="module">
-import {msumHTML,VIEWS} from './msum.js?v=4';
+import {msumHTML,VIEWS,sectionPNG} from './msum.js?v=5';
 const M=document.getElementById('msMain');let d=null;
 try{d=JSON.parse(sessionStorage.getItem('msumData')||'null')}catch(e){}
 if(!d||!Array.isArray(d.docs)||!d.docs.length){
- document.getElementById('msPrint').hidden=true;document.getElementById('msView').hidden=true;
+ document.getElementById('msPrint').hidden=true;document.getElementById('msView').hidden=true;document.getElementById('msFoto').hidden=true;
  M.innerHTML='<div class="ms-none"><h2>Belum ada WO yang dipilih</h2>Buka dari <b>Daftar WO</b> \u203a <b>Compile WO</b> \u203a <b>See Multiple Summary</b>, centang WO-nya, lalu klik <b>Lihat Summary</b>.</div>';
 }else{
  // tombol tampilan HK / Unit / Material; pilihan disimpan di alamat (#unit, #material) supaya tetap saat dimuat ulang
@@ -74,6 +74,18 @@ if(!d||!Array.isArray(d.docs)||!d.docs.length){
  document.title='Multiple Summary \u00b7 '+d.docs.length+' WO';
 }
 document.getElementById('msPrint').onclick=()=>window.print();
+// Cetak Foto: unduh PNG HD dari lembar yang sedang tampil (tampilan HK / Unit / Material)
+const F=document.getElementById('msFoto');
+F.onclick=async()=>{
+ const sec=M.querySelector('.cdt');if(!sec)return;
+ F.disabled=true;F.textContent='Menyiapkan...';
+ try{
+  const b=await sectionPNG(sec,document.querySelector('style').textContent),a=document.createElement('a'),v=location.hash.slice(1)||'hk',t=new Date();
+  a.href=URL.createObjectURL(b);a.download='Multiple-Summary-'+(VIEWS[v]||'HK')+'-'+t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')+'.png';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+ }catch(e){alert('Foto gagal dibuat: '+(e.message||e))}
+ F.disabled=false;F.textContent='Cetak Foto';
+};
 </script>
 </body>
 </html>
