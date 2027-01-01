@@ -1,6 +1,6 @@
 /* msum.js - "See Multiple Summary" (laman multi-summary.html): rencana beberapa WO sekaligus dalam timeline ke samping.
- *   baris = WO terpilih (lajur per shift), kolom = tanggal, sel = kartu ramping per paddock (kode pendek + HK; rincian di tooltip);
- *   total luas & HK per lajur (kanan) dan per hari (bawah).
+ *   baris = WO terpilih (lajur per shift), kolom = tanggal, sel = kartu per paddock; tombol tampilan HK / Unit / Material
+ *   (isi kartu & total per lajur / per hari mengikuti tampilan; rincian lengkap di tooltip).
  * Data: docs = xlDoc() terpilih dari Daftar WO (mats sudah dinormalkan), dikirim lewat sessionStorage 'msumData' (0 read Firestore). */
 import { num, clean } from './util.js?v=22';
 import { subtitle } from './compile.js?v=4';
@@ -35,23 +35,40 @@ export function planRows(docs) {
   const k = x => x || '9';
   return out.sort((a, b) => (a.date || '9').localeCompare(b.date || '9') || k(a.sh).localeCompare(k(b.sh)) || a.w - b.w || a.i - b.i);
 }
-// Timeline ke samping: baris = WO (lajur per shift), kolom = tanggal, sel = kartu per paddock (kode + HK).
-// Total luas & HK per lajur (kanan) dan per hari (bawah).
+// Timeline ke samping: baris = WO (lajur per shift), kolom = tanggal, sel = kartu per paddock.
+// Tampilan (view): hk = kode + HK, total luas & HK; unit = kode + unit & HM/KM, total per unit; material = kode + material & qty, total per material.
+// Total per lajur (kanan) dan per hari (bawah) mengikuti tampilan.
 const SHC = { '1': ['Shift 1', '#1f6feb', 'rgba(31,111,235,.07)'], '2': ['Shift 2', '#e8590c', 'rgba(232,89,12,.07)'], '3': ['Shift 3', '#8250df', 'rgba(130,80,223,.07)'], '': ['Tanpa shift', '#6e7781', 'rgba(110,119,129,.07)'] };
 const HR3 = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-export function msumHTML(docs) {
-  const L = planRows(docs), head = '<section class="cdt"><h2>Rencana Kerja per Tanggal</h2><p class="cdt-sub">' + esc(subtitle(docs)) + '</p>';
+export const VIEWS = { hk: 'HK', unit: 'Unit', material: 'Material' };
+const uName = u => u.n + (u.impl ? ' + ' + u.impl : '') + (u.j > 1 ? ' \u00d7' + fx(u.j) : ''), uVal = u => has(u.est) ? numT(u.est) + ' ' + u.u : '';
+const mVal = m => has(m.q) ? numT(m.q) + (m.sat ? ' ' + m.sat : '') : '';
+const line = (n, v) => '<span>' + esc(n) + (v ? ' <i>' + esc(v) + '</i>' : '') + '</span>';
+// total sekumpulan entri menurut tampilan
+function agg(es, view) {
+  if (view === 'hk') { const l = es.reduce((a, e) => a + e.luas, 0), h = es.reduce((a, e) => a + e.hk, 0); return es.length ? fx(l) + ' Ha<br>' + fx(h) + ' HK' : ''; }
+  const G = new Map();
+  if (view === 'unit') es.forEach(e => e.U.forEach(u => { const k = u.n.toLowerCase(), g = G.get(k) || { n: u.n, j: 0, v: new Map() }; G.set(k, g); g.j += u.j || 0; if (isNum(u.est)) g.v.set(u.u, (g.v.get(u.u) || 0) + num(u.est)) }));
+  else es.forEach(e => e.M.forEach(m => { if (!isNum(m.q)) return; const k = m.n.toLowerCase() + '|' + m.sat, g = G.get(k) || { n: m.n, sat: m.sat, v: 0 }; G.set(k, g); g.v += num(m.q) }));
+  return [...G.values()].map(g => line(view === 'unit' ? g.n + (g.j > 1 ? ' \u00d7' + fx(g.j) : '') : g.n, view === 'unit' ? [...g.v].map(([u, x]) => fx(x) + ' ' + u).join(' \u00b7 ') : fx(g.v) + (g.sat ? ' ' + g.sat : ''))).join('');
+}
+export function msumHTML(docs, view = 'hk') {
+  if (!VIEWS[view]) view = 'hk';
+  const L = planRows(docs), head = '<section class="cdt"><h2>Rencana Kerja per Tanggal <span class="cdt-vw">\u00b7 ' + VIEWS[view] + '</span></h2><p class="cdt-sub">' + esc(subtitle(docs)) + '</p>';
   if (!L.length) return head + '<p class="cdt-none">Belum ada rencana (baris Operation dengan Open).</p></section>';
   const ut = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d); }, iso = t => new Date(t).toISOString().slice(0, 10);
   const dt = [...new Set(L.map(e => e.date).filter(Boolean))].sort(), span = dt.length ? (ut(dt[dt.length - 1]) - ut(dt[0])) / 864e5 + 1 : 0;
   // rentang <= 31 hari: semua hari berurutan; lebih panjang (mis. salah ketik tahun): hanya hari yang ada rencananya
   const days = span && span <= 31 ? Array.from({ length: span }, (_, i) => iso(ut(dt[0]) + i * 864e5)) : dt.slice();
   if (L.some(e => !e.date)) days.push('');
-  const n = days.length, DL = days.map(() => 0), DH = days.map(() => 0);
-  const uTxt = u => u.n + (u.impl ? ' + ' + u.impl : '') + (u.j > 1 ? ' \u00d7' + fx(u.j) : '') + (has(u.est) ? ' ' + numT(u.est) + ' ' + u.u : '');
-  // kartu ramping: kode paddock + HK; rinciannya (nama lengkap, luas, unit, material) di tooltip
-  const card = e => '<span class="cdt-k" title="' + esc([e.pad, fx(e.luas) + ' Ha \u00b7 ' + fx(e.hk) + ' HK', ...e.U.map(u => 'Unit: ' + uTxt(u)), ...e.M.map(m => 'Material: ' + m.n + (has(m.q) ? ' ' + numT(m.q) + (m.sat ? ' ' + m.sat : '') : ''))].join('\n')) + '">' +
-    '<b>' + esc(pk(e.pad) || '\u2013') + '</b>' + fx(e.hk) + ' HK</span>';
+  const n = days.length;
+  // kartu: kode paddock + isi sesuai tampilan; rincian lengkap (nama, luas, HK, unit, material) di tooltip
+  const card = e => {
+    const tip = [e.pad, fx(e.luas) + ' Ha \u00b7 ' + fx(e.hk) + ' HK', ...e.U.map(u => 'Unit: ' + uName(u) + (uVal(u) ? ' ' + uVal(u) : '')), ...e.M.map(m => 'Material: ' + m.n + (mVal(m) ? ' ' + mVal(m) : ''))].join('\n');
+    const it = view === 'unit' ? e.U.map(u => line(uName(u), uVal(u))) : e.M.map(m => line(m.n, mVal(m)));
+    return '<span class="cdt-k' + (view === 'hk' ? '' : ' cdt-kl') + '" title="' + esc(tip) + '"><b>' + esc(pk(e.pad) || '\u2013') + '</b>' +
+      (view === 'hk' ? fx(e.hk) + ' HK' : '<span class="cdt-il">' + (it.join('') || '<span class="cdt-no">\u2013</span>') + '</span>') + '</span>';
+  };
   let body = '';
   docs.forEach((X, w) => {
     const E = L.filter(e => e.w === w); if (!E.length) return;
@@ -59,17 +76,17 @@ export function msumHTML(docs) {
     const acts = [...new Set(E.map(e => e.act).filter(Boolean))].join(', ');
     shs.forEach((sh, si) => {
       const c = SHC[sh] || ['Shift ' + sh, '#6e7781', 'rgba(110,119,129,.07)'], es = E.filter(e => e.sh === sh);
-      let ll = 0, lh = 0;
-      const cells = days.map((d, i) => { const x = es.filter(e => e.date === d); x.forEach(e => { ll += e.luas; lh += e.hk; DL[i] += e.luas; DH[i] += e.hk }); return '<td style="background:' + c[2] + ';--c:' + c[1] + '">' + x.map(card).join('') + '</td>' }).join('');
+      const cells = days.map(d => '<td style="background:' + c[2] + ';--c:' + c[1] + '">' + es.filter(e => e.date === d).map(card).join('') + '</td>').join('');
       body += '<tr class="' + (si === shs.length - 1 ? 'cdt-wl' : '') + '">' + (si ? '' : '<th class="cdt-wo" rowspan="' + shs.length + '"><b>' + esc(X.no || '(tanpa nomor)') + '</b>' + (acts ? '<span>' + esc(acts) + '</span>' : '') + '</th>') +
-        '<th class="cdt-sh" style="background:' + c[1] + '" title="' + esc(c[0]) + '">' + esc(sh ? 'S' + sh : '\u2013') + '</th>' + cells + '<td class="cdt-tot">' + fx(ll) + ' Ha<br>' + fx(lh) + ' HK</td></tr>';
+        '<th class="cdt-sh" style="background:' + c[1] + '" title="' + esc(c[0]) + '">' + esc(sh ? 'S' + sh : '\u2013') + '</th>' + cells + '<td class="cdt-tot">' + agg(es, view) + '</td></tr>';
     });
   });
   const hd = days.map(d => { if (!d) return '<th>Tanpa<br>tanggal</th>'; const [y, m, dd] = d.split('-').map(Number), wd = new Date(ut(d)).getUTCDay(); return '<th' + (wd === 0 || wd === 6 ? ' class="cdt-wk"' : '') + ' title="' + esc(dLong(d)) + '"><span>' + HR3[wd] + '</span>' + dd + ' ' + MON[m - 1] + '</th>' }).join('');
-  const tl = DL.reduce((a, b) => a + b, 0), th = DH.reduce((a, b) => a + b, 0);
-  return head + '<table class="cdt-t' + (n > 15 ? ' cdt-d3' : n > 9 ? ' cdt-d2' : '') + '"><colgroup><col style="width:' + (n > 15 ? 9 : 11.5) + '%"><col style="width:2.6%">' + days.map(() => '<col>').join('') + '<col style="width:' + (n > 15 ? 4.6 : 5.6) + '%"></colgroup>' +
+  const tw = view === 'hk' ? (n > 15 ? 4.6 : 5.6) : (n > 15 ? 9 : 11);
+  const note = { hk: 'kode paddock (mis. B-004 = JAGF-1-B-004) dan HK', unit: 'kode paddock dan unit + HM/KM rencana', material: 'kode paddock dan material + qty rencana' }[view];
+  return head + '<table class="cdt-t cdt-v-' + view + (n > 15 ? ' cdt-d3' : n > 9 ? ' cdt-d2' : '') + '"><colgroup><col style="width:' + (n > 15 ? 9 : 11.5) + '%"><col style="width:2.6%">' + days.map(() => '<col>').join('') + '<col style="width:' + tw + '%"></colgroup>' +
     '<thead><tr><th>No WO / Pekerjaan</th><th></th>' + hd + '<th>Total</th></tr></thead><tbody>' + body + '</tbody>' +
-    '<tfoot><tr><td colspan="2">Total per hari</td>' + days.map((d, i) => '<td>' + (DL[i] || DH[i] ? fx(DL[i]) + ' Ha<br>' + fx(DH[i]) + ' HK' : '') + '</td>').join('') + '<td>' + fx(tl) + ' Ha<br>' + fx(th) + ' HK</td></tr></tfoot></table>' +
-    '<p class="cdt-ft">Dari baris Operation yang punya Open (rencana). Kartu: kode paddock (mis. B-004 = JAGF-1-B-004) dan HK; arahkan kursor ke kartu untuk rinciannya (luas, unit, material). S1 = Shift 1, S2 = Shift 2.' +
+    '<tfoot><tr><td colspan="2">Total per hari</td>' + days.map(d => '<td>' + agg(L.filter(e => e.date === d), view) + '</td>').join('') + '<td>' + agg(L, view) + '</td></tr></tfoot></table>' +
+    '<p class="cdt-ft">Dari baris Operation yang punya Open (rencana). Kartu: ' + note + '; arahkan kursor ke kartu untuk rincian lengkapnya. S1 = Shift 1, S2 = Shift 2.' +
     (span > 31 ? ' Rentang tanggal lebih dari 31 hari: hanya hari yang ada rencananya yang ditampilkan.' : '') + '</p></section>';
 }
