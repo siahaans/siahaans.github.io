@@ -8,7 +8,7 @@ import {loadUnits,unitsOf,getUnit} from "./unit.js";
 
 const $=id=>document.getElementById(id);
 let db;
-const mods={},MV={bkm:15,'nomor-wo':3,overhead:1,timesheet:2,sandbox:7,compile:1,laporan:9,'export-excel':25,peta:5,summary:22,costing:22,audit:24};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
+const mods={},MV={bkm:15,'nomor-wo':3,overhead:1,timesheet:2,sandbox:7,compile:1,laporan:9,'export-excel':25,peta:6,summary:22,costing:22,audit:24};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
 let me=null,cur={id:null,status:'open',mode:'plan'},master=null,ops=null,padFail=false,opsFail=false,luasRO=true,sel=-1;
 const MAXR=100;
 const isR=(...r)=>r.includes(me.role)||me.role==='admin';
@@ -1065,9 +1065,17 @@ FORMS.push({key:'peta',side(){},lock(){},
  was:()=>petaWas,saved:v=>{petaWas=v},
  load:d=>{petaSel=d?{m:d.m||'wo',p:Array.isArray(d.p)?d.p.slice():[]}:null;petaWas=!!d}});
 const petaForm=FORMS[FORMS.length-1];
-function petaSync(){$('bPeta').hidden=!$('cPeta').checked}
-function petaOpen(){mod('peta').then(m=>m.openPeta({no:S()[0].value.trim(),rows:collect().rows,isOh:n=>{const it=master&&getPaddock(master,n);return!!(it&&it.oh)},
- sel:petaSel,edit:cur.mode!=='view',onSel:v=>{petaSel=v}})).catch(e=>toast('Gagal membuka peta: '+(e.message||e)))}
+/* Lampiran tampil di bawah form (tanpa klik "Lihat peta") & jadi halaman terakhir Cetak / PDF (#ptprint, A4 mendatar). */
+let petaMod=null;
+const petaArgs=()=>({no:S()[0].value.trim(),dept:S()[2].value,start:startEl.value,end:endEl.value,rows:collect().rows,isOh:n=>{const it=master&&getPaddock(master,n);return!!(it&&it.oh)},
+ sel:petaSel,edit:cur.mode!=='view',onSel:v=>{petaSel=v},onDone:petaSheet,onOpen:petaOpen});
+function petaSync(){$('bPeta').hidden=!$('cPeta').checked;petaSheet()}
+function petaSheet(){
+ const b=$('ptprint');if(!$('cPeta').checked||curTab!=='wo'){b.hidden=true;return}
+ mod('peta').then(async m=>{petaMod=m;await m.ready();if($('cPeta').checked&&curTab==='wo'&&m.sheet(b,petaArgs()))b.hidden=false}).catch(()=>{b.hidden=true});
+}
+function petaOpen(){mod('peta').then(m=>{petaMod=m;return m.openPeta(petaArgs())}).catch(e=>toast('Gagal membuka peta: '+(e.message||e)))}
+addEventListener('beforeprint',()=>{const b=$('ptprint');b.hidden=!(petaMod&&$('cPeta').checked&&curTab==='wo'&&petaMod.sheet(b,petaArgs()))});   // isi terbaru (paddock bisa berubah)
 $('cPeta').addEventListener('change',()=>{petaSync();if($('cPeta').checked)petaOpen()});
 $('bPeta').onclick=petaOpen;
 // tandai paddock yang merupakan Lokasi Overhead (juga di mode lihat)
@@ -1797,7 +1805,7 @@ async function sumDraw(){
 }
 let curTab='wo';
 async function tab(t){
- curTab=t;
+ curTab=t;petaSheet();
  $('tlv').hidden=t!=='tl';$('smv').hidden=t!=='sm';$('csv').hidden=t!=='cs';paper.parentElement.hidden=t!=='wo';
  [['wo','tWo'],['tl','tTl'],['sm','tSm'],['cs','tCs']].forEach(([k,id])=>$(id).classList.toggle('on',k===t));
  try{
