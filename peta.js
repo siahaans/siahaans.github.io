@@ -13,7 +13,8 @@
  *
  * Paddock yang ditandai (disimpan wo.js di dokumen WO sebagai peta = {m, p}):
  *  - m 'wo'     : Dari WO       - otomatis dari kolom Paddock di baris operasi.
- *  - m 'pilih'  : Pilih sendiri - hanya paddock p yang dipilih (klik di peta / cari nama).
+ *  - m 'pilih'  : Pilih sendiri - hanya paddock p yang dipilih (klik di peta / cari nama). Urutan p = urutan ditandai;
+ *                  di daftar ditampilkan sebagai "Paddock 1, 2, ..." (tanpa kode & luas, peta buta).
  *  - m 'gabung' : Gabungan      - paddock WO + paddock p.
  */
 import { num, pk } from './util.js?v=22';
@@ -82,9 +83,10 @@ const CSS = `
 .pt-it.h i{background:repeating-linear-gradient(45deg,#1f3a73 0 2px,#8da2cc 2px 4px)}
 .pt-it.me.h i{background:repeating-linear-gradient(45deg,#c2410c 0 2px,#f0b48f 2px 4px)}
 .pt-it.x{cursor:default}.pt-it.x i{background:none;border:1.5px dashed #9aa0aa}
-.pt-it b{display:block;font-size:12.5px}.pt-it small{display:block;color:var(--mute,#5b6270);font-size:11.5px}
+.pt-it b{display:block;font-size:12.5px}.pt-it.me{align-items:center}.pt-it.me i{margin-top:0}.pt-it small{display:block;color:var(--mute,#5b6270);font-size:11.5px}
 .pt-rm{flex:none;width:26px;height:26px;margin-top:5px;border:0;border-radius:6px;background:none;cursor:pointer;font-size:16px;color:var(--mute,#5b6270)!important}
 .pt-rm:hover{background:#fde8e1;color:#b42318!important}
+.pt-it.me~.pt-rm{margin-top:2px}
 .pt-lg{padding:8px 12px 10px;border-top:1px solid var(--tb-bd,#d6dae1);display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:11.5px;color:var(--mute,#5b6270)}
 .pt-lg span{display:flex;align-items:center;gap:6px}.pt-lg i{flex:none;width:14px;height:10px;border-radius:2px}
 .pt-src{padding:0 12px 10px;font-size:10.5px;color:var(--mute,#5b6270)}
@@ -125,7 +127,7 @@ function ui() {
   return dlg;
 }
 function help(msg, warn) { const p = dlg.querySelector('.pt-help'); p.textContent = msg; p.classList.toggle('w', !!warn); }
-function changed() { if (S.onSel) S.onSel({ m: S.m, p: [...S.p].sort() }); }
+function changed() { if (S.onSel) S.onSel({ m: S.m, p: [...S.p] }); }   // urutan = urutan ditandai (dasar nomor "Paddock n")
 
 /* ---------- tampilan: viewBox digeser/diperbesar; tebal garis & ukuran teks tetap (non-scaling / dihitung ulang) ---------- */
 function setVB(vb) {
@@ -177,9 +179,10 @@ function hover(e) {
   const t = S && padAt(e); if (!t) { tip(null); return; }
   const k = t.dataset.k;
   if (canPick()) { tip(e, [], S.m === 'gabung' && S.woSet.has(k) ? 'Paddock dari WO' : S.p.has(k) ? 'Klik untuk batal tandai' : 'Klik untuk menandai'); return; }
-  const p = D.pad[k], w = S.wo.find(x => x.k === k);
+  const p = D.pad[k], w = shown().get(k) === C_WO && S.wo.find(x => x.k === k);
   if (!shown().has(k)) { tip(null); return; }         // di luar mode pilih: keterangan hanya untuk paddock yang ditandai
-  const lines = [w ? w.name : k].concat(w && w.info ? w.info : padInfo(p));
+  if (!w) { tip(e, ['Paddock ' + (mineList().indexOf(k) + 1)]); return; }   // pilihan sendiri: tanpa kode/luas
+  const lines = [w.name].concat(w.info || padInfo(p));
   if (p.t === 'H') lines.push('Dari paddock desain: ' + p.n.join(', ')); else if (p.var) lines.push('Varietas: ' + p.var);
   tip(e, lines);
 }
@@ -234,6 +237,7 @@ function shown() {                                    // nama paddock yang sedan
   if (S.m !== 'wo') S.p.forEach(k => { if (!o.has(k) && D.pad[k]) o.set(k, C_ME); });
   return o;
 }
+const mineList = () => [...S.p].filter(k => !(S.m === 'gabung' && S.woSet.has(k)));   // pilihan sendiri, urut sesuai ditandai
 const padInfo = p => ['Luas di peta ' + NF.format(p.a) + ' Ha' + (p.t === 'H' ? ' (perkiraan)' : '')].concat(p.f ? ['+ ' + p.f.length + ' potongan bernama sama di tempat lain (' + NF.format(p.fa) + ' Ha), garis putus-putus'] : []);
 function paint(refit) {
   const on = shown();
@@ -253,7 +257,7 @@ function paint(refit) {
     const p = D.pad[k], row = h('div', 'pt-row', null, ls), it = h('button', 'pt-it' + (me ? ' me' : '') + (p ? (p.t === 'H' ? ' h' : '') : ' x'), null, row); it.type = 'button';
     h('i', null, null, it); const tx = h('span', null, null, it); h('b', null, name, tx); info.forEach(x => h('small', null, x, tx));
     if (p) it.onclick = () => { ls.querySelectorAll('.pt-it').forEach(x => x.classList.toggle('on', x === it)); goto(k); };
-    if (rm) { const x = h('button', 'pt-rm', '\u00d7', row); x.type = 'button'; x.title = 'Batal tandai ' + k; x.setAttribute('aria-label', x.title); x.onclick = () => { S.p.delete(k); changed(); paint(false); }; }
+    if (rm) { const x = h('button', 'pt-rm', '\u00d7', row); x.type = 'button'; x.title = 'Batal tandai ' + name; x.setAttribute('aria-label', x.title); x.onclick = () => { S.p.delete(k); changed(); paint(false); }; }
   };
   if (S.m !== 'pilih') {
     h('div', 'pt-sec', 'Dari WO (' + S.wo.length + ')', ls);
@@ -261,10 +265,10 @@ function paint(refit) {
     S.wo.forEach(w => item(w.k, w.name, w.info, false, false));
   }
   if (S.m !== 'wo') {
-    const mine = [...S.p].filter(k => !(S.m === 'gabung' && S.woSet.has(k))).sort();
+    const mine = mineList();                           // peta buta: pilihan sendiri ditampilkan sebagai nomor urut, tanpa kode & luas
     h('div', 'pt-sec', 'Dipilih sendiri (' + mine.length + ')', ls);
     if (!mine.length) h('div', 'pt-none', S.edit ? 'Belum ada. Klik paddock di peta atau cari namanya di atas.' : 'Belum ada paddock yang dipilih.', ls);
-    mine.forEach(k => { const p = D.pad[k]; item(k, k, p ? padInfo(p) : ['Tidak ada di peta'], true, S.edit); });
+    mine.forEach((k, i) => item(k, 'Paddock ' + (i + 1), D.pad[k] ? [] : ['Tidak ada di peta'], true, S.edit));
   }
   const msg = dlg.querySelector('.pt-msg'); msg.hidden = !!on.size;
   msg.textContent = S.m === 'pilih' ? 'Klik paddock di peta untuk menandai.' : S.wo.length ? 'Paddock WO ini belum ada di peta.' : 'Belum ada paddock di WO ini.';
