@@ -240,7 +240,7 @@ $('bXls').onclick=async()=>{
  if(!shown.length){toast('Tidak ada paddock untuk di-export.');return}
  const b=$('bXls');b.disabled=true;
  try{
-  const {exportTable}=await import('./export-excel.js?v=25'),N='#,##0.00',num=v=>typeof v==='number'?v:'';
+  const {exportTable}=await import('./export-excel.js?v=26'),N='#,##0.00',num=v=>typeof v==='number'?v:'';
   const P=[{t:'PID',w:16},{t:'Farm',w:7},{t:'Blok',w:7},{t:'Subsidiary',w:26},{t:'Project',w:9},{t:'Net Area (Ha)',w:12,nf:N},{t:'Dirt Road Area (Ha)',w:12,nf:N},{t:'Area Useless (Ha)',w:12,nf:N},
    {t:'Tertanam (Ha)',w:12,nf:N},{t:'Sisa (Ha)',w:11,nf:N},{t:'Status',w:15},{t:'Keterangan',w:34},{t:'Varietas',w:22},{t:'Jumlah Baris Tanam',w:10}];
   const T=[{t:'PID',w:16},{t:'Farm',w:7},{t:'Blok',w:7},{t:'Varietas',w:14},{t:'Status Tanaman',w:24},{t:'Luas Tanam (Ha)',w:13,nf:N}];

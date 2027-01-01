@@ -11,7 +11,7 @@
  *  Material       = Total Kebutuhan / Realisasi x Harga material
  *  Realisasi dibandingkan dengan "target s.d. hari ini" (rencana baris yang sudah jatuh tempo atau sudah direalisasi).
  */
-import { SHIFTS, fmt, dayInfo } from './timeline.js';
+import { SHIFTS, fmt, dayInfo } from './timeline.js?v=2';
 import { num, has, okIso, pk, clean, matsOf, matAct, satAct } from './util.js?v=22';
 
 export const rp = n => (n < 0 ? '-' : '') + 'Rp ' + Math.round(Math.abs(n || 0)).toLocaleString('id-ID');

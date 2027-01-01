@@ -69,9 +69,7 @@ export function buildTimeline(o) {
       haPlan, haReal, hasReal, pct: haPlan > 0 ? haReal / haPlan * 100 : null,
       hkPlan: num(r.hk), hkReal: num(r.uom), hasHkReal: has(r.uom),
       unit: has(r.ukode) || num(r.unik) > 0 ? { kode: String(r.ukode || '').trim(), qty: num(r.unik), qtyReal: num(r.unama), hm: num(r.uest), hmReal: num(r.uhk) } : null,
-      mat: has(r.vnama) || num(r.vest) > 0 ? { name: String(r.vnama || '').trim(), dosis: String(r.vnik || '').trim(), need: num(r.vest), real: num(r.vhk) } : null,
-      mpHk: num(r.mhk) + num(r.phk),
-      mpNames: [r.mnama, r.pnama].filter(has).map(s => String(s).trim())
+      mat: has(r.vnama) || num(r.vest) > 0 ? { name: String(r.vnama || '').trim(), dosis: String(r.vnik || '').trim(), need: num(r.vest), real: num(r.vhk) } : null
     };
     c.status = c.hasReal ? ((haPlan > 0 ? haReal >= haPlan - 1e-9 : haReal > 0) ? 'done' : 'part') : (date && today && date < today ? 'late' : 'plan');
     (date ? cards : unplaced).push(c);
@@ -101,10 +99,10 @@ export function buildTimeline(o) {
 
   // total per hari
   const byDay = {};
-  days.forEach(d => { byDay[d.iso] = { haPlan: 0, haReal: 0, hkPlan: 0, hkReal: 0, mpHk: 0, n: 0, units: new Map(), mats: new Map() }; });
+  days.forEach(d => { byDay[d.iso] = { haPlan: 0, haReal: 0, hkPlan: 0, hkReal: 0, n: 0, units: new Map(), mats: new Map() }; });
   used.forEach(c => {
     const t = byDay[c.iso];
-    t.n++; t.haPlan += c.haPlan; t.haReal += c.haReal; t.hkPlan += c.hkPlan; t.hkReal += c.hkReal; t.mpHk += c.mpHk;
+    t.n++; t.haPlan += c.haPlan; t.haReal += c.haReal; t.hkPlan += c.hkPlan; t.hkReal += c.hkReal;
     if (c.unit) {
       const k = c.unit.kode || '(unit)', u = t.units.get(k) || { kode: k, qty: 0, qtyReal: 0, hm: 0, hmReal: 0 };
       u.qty += c.unit.qty; u.qtyReal += c.unit.qtyReal; u.hm += c.unit.hm; u.hmReal += c.unit.hmReal; t.units.set(k, u);
@@ -116,9 +114,9 @@ export function buildTimeline(o) {
   });
   Object.keys(byDay).forEach(k => { byDay[k].units = [...byDay[k].units.values()]; byDay[k].mats = [...byDay[k].mats.values()]; });
 
-  const totals = { haPlan: 0, haReal: 0, hkPlan: 0, hkReal: 0, mpHk: 0, n: used.length, workDays: 0 };
+  const totals = { haPlan: 0, haReal: 0, hkPlan: 0, hkReal: 0, n: used.length, workDays: 0 };
   days.forEach(d => {
-    const t = byDay[d.iso]; totals.haPlan += t.haPlan; totals.haReal += t.haReal; totals.hkPlan += t.hkPlan; totals.hkReal += t.hkReal; totals.mpHk += t.mpHk;
+    const t = byDay[d.iso]; totals.haPlan += t.haPlan; totals.haReal += t.haReal; totals.hkPlan += t.hkPlan; totals.hkReal += t.hkReal;
     if (t.n) totals.workDays++;
   });
   totals.pct = totals.haPlan > 0 ? totals.haReal / totals.haPlan * 100 : null;
@@ -133,7 +131,6 @@ export function cardLines(c) {
   if (c.hkPlan || c.hasHkReal) L.push(['HK', fmt(c.hkPlan) + (c.hasHkReal ? ' \u2192 real ' + fmt(c.hkReal) : '')]);
   if (c.unit) L.push(['Unit', (c.unit.kode || '(unit)') + (c.unit.qty ? ' \u00d7' + fmt(c.unit.qty) : '') + (c.unit.hm ? ' \u00b7 ' + fmt(c.unit.hm) + ' HM/Rit' : '') + (c.unit.hmReal ? ' \u2192 real ' + fmt(c.unit.hmReal) : '')]);
   if (c.mat) L.push(['Material', (c.mat.name || '(material)') + (c.mat.dosis ? ' \u00b7 dosis ' + c.mat.dosis : '') + (c.mat.need ? ' \u00b7 butuh ' + fmt(c.mat.need) : '') + (c.mat.real ? ' \u2192 real ' + fmt(c.mat.real) : '')]);
-  if (c.mpHk) L.push(['Man Power', 'HK ' + fmt(c.mpHk) + (c.mpNames.length ? ' (' + c.mpNames.join(', ') + ')' : '')]);
   return L;
 }
 export function pillText(c) {
@@ -186,7 +183,6 @@ export function renderTimeline(el, m, info) {
   box('Luas Rencana', fmt(t.haPlan) + ' Ha', m.cards.length + ' aktivitas');
   box('Luas Realisasi', fmt(t.haReal) + ' Ha', t.pct != null ? Math.round(t.pct) + '% dari rencana' : '', t.pct == null ? '' : t.pct >= 100 ? 'good' : 'mid');
   box('HK Support', fmt(t.hkPlan), t.hkReal ? 'realisasi ' + fmt(t.hkReal) : '');
-  box('HK Man Power', fmt(t.mpHk), 'dari tabel Man Power Support');
 
   // legenda kode warna
   const lg = h('div', 'tl-legend', null, root);
