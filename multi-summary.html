@@ -27,19 +27,14 @@ main{padding:18px 16px 30px}
 .cdt-t th.cdt-sh{color:#fff;font-size:10.5px;font-weight:700;text-align:center;vertical-align:middle;padding:0}
 .cdt-t tr.cdt-wl td,.cdt-t tr.cdt-wl th.cdt-sh{border-bottom:2px solid #1f3a73}
 .cdt-t td{vertical-align:top;padding:4px}
-.cdt-k{background:#fff;border:1px solid #d0d7de;border-left:3px solid var(--c,#1f6feb);border-radius:5px;padding:3px 5px;margin-bottom:4px;line-height:1.3;box-shadow:0 1px 2px rgba(15,23,42,.07);overflow-wrap:anywhere}
-.cdt-k:last-child{margin-bottom:0}
-.cdt-kh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 6px;align-items:baseline}.cdt-kh b{font-size:11px}.cdt-kh span{color:#333;font-size:9.5px}
-.cdt-ku,.cdt-km{font-size:9.5px;border-top:1px dotted #d6dbe3;margin-top:2px;padding-top:2px}.cdt-ku{color:#1f3a73}.cdt-km{color:#17653e}.cdt-ku+.cdt-ku,.cdt-km+.cdt-km{border-top:0;margin-top:0;padding-top:0}
-.cdt-ku i,.cdt-km i{font-style:normal;font-weight:700;white-space:nowrap}
+.cdt-k{display:inline-flex;align-items:baseline;gap:5px;margin:0 4px 4px 0;padding:2px 7px 2px 5px;background:#fff;border:1px solid #d0d7de;border-left:3px solid var(--c,#1f6feb);border-radius:5px;font-size:10px;color:#333;white-space:nowrap;box-shadow:0 1px 2px rgba(15,23,42,.07);cursor:default}
+.cdt-k b{font-size:11px;color:#111}
+.cdt-d2 .cdt-k{font-size:9px;padding:1px 5px 1px 4px;gap:4px}.cdt-d2 .cdt-k b{font-size:10px}
+.cdt-d3 .cdt-k{font-size:8px;padding:1px 4px 1px 3px;gap:3px;border-left-width:2px;margin:0 2px 3px 0}.cdt-d3 .cdt-k b{font-size:9px}.cdt-d3 td{padding:2px}
 .cdt-t td.cdt-tot{vertical-align:middle;text-align:center;font-weight:700;font-size:10px;background:#f4f6fa;line-height:1.35}
 .cdt-t tfoot td{background:#e9edf5;font-weight:700;text-align:center;vertical-align:middle;padding:4px 2px;font-size:10px;line-height:1.35}
 .cdt-t tfoot td:first-child{text-align:right;padding-right:8px}
-.cdt-d2{font-size:9px}.cdt-d2 .cdt-kh b{font-size:10px}.cdt-d2 .cdt-kh span,.cdt-d2 .cdt-ku,.cdt-d2 .cdt-km{font-size:8.5px}.cdt-d2 .cdt-k{padding:2px 4px}
-.cdt-d3 .cdt-kh b{font-size:9px}.cdt-d3 .cdt-kh span,.cdt-d3 .cdt-ku,.cdt-d3 .cdt-km{font-size:7.5px}.cdt-d3 .cdt-k{padding:2px 3px;border-left-width:2px}.cdt-d3 td{padding:2px}
 .cdt-d3 thead th,.cdt-d3 tfoot td,.cdt-d3 td.cdt-tot{font-size:8.5px}
-.cdt-sum{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin:8px 0 0;font-size:10.5px}
-.cdt-sum b{margin-right:2px}.cdt-sum span{border:1px solid #c3cad4;border-radius:10px;padding:2px 8px;background:#f7f8fb}
 .cdt-ft{margin:8px 0 0;font-size:10px;color:#555}
 @page{size:A4 landscape;margin:9mm}
 @media print{body{background:#fff}.ms-bar{display:none}main{padding:0}.cdt{max-width:none;padding:0;box-shadow:none}
@@ -50,7 +45,7 @@ main{padding:18px 16px 30px}
 <div class="ms-bar"><b>Multiple Summary</b><span id="msInfo"></span><a href="work-order.html">Daftar WO</a><button type="button" id="msPrint">Cetak / PDF</button></div>
 <main id="msMain"></main>
 <script type="module">
-import {msumHTML} from './msum.js?v=1';
+import {msumHTML} from './msum.js?v=2';
 const M=document.getElementById('msMain');let d=null;
 try{d=JSON.parse(sessionStorage.getItem('msumData')||'null')}catch(e){}
 if(!d||!Array.isArray(d.docs)||!d.docs.length){
