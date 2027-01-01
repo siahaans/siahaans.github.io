@@ -54,8 +54,8 @@ export function diffWO(A,B){
  const PM={wo:'Dari WO',pilih:'Pilih sendiri',gabung:'Gabungan'},pa=A.peta||{},pb=B.peta||{};
  if((pa.m||'wo')!==(pb.m||'wo'))add('Peta: paddock ditandai',PM[pa.m||'wo'],PM[pb.m||'wo']);
  const xa=pa.p||[],xb=pb.p||[],plus=xb.filter(x=>!xa.includes(x)),min=xa.filter(x=>!xb.includes(x));
- if(plus.length)out.push('Peta: tandai '+q(plus.join(', ')));
- if(min.length)out.push('Peta: batal tandai '+q(min.join(', ')));
+ if(plus.length)out.push('Peta: tandai '+plus.length+' petak');        // p = titik acuan petak, tidak bermakna bila ditulis
+ if(min.length)out.push('Peta: batal tandai '+min.length+' petak');
  return out;
 }
 
