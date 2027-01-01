@@ -14,7 +14,7 @@
  *   exportData({docs: [{id, no, pt, dept, front, m1, m2, start, end, close, closed, by, at, rows}], filename})
  *   exportTable({sheets: [{name, cols: [{t, w, nf}], rows: [[...]]}], filename})   - tabel datar (mis. Master Paddock)
  */
-import { SHIFTS, STATUS, cardLines, pillText, fmt, dayInfo } from './timeline.js';
+import { SHIFTS, STATUS, cardLines, pillText, fmt, dayInfo } from './timeline.js?v=2';
 import { has, okIso, pk, matsOf, matAct, satAct } from './util.js?v=22';
 
 /* ================= ZIP (tanpa kompresi) ================= */
@@ -198,8 +198,8 @@ function lineCount(text, units, sz) {
 
 function buildWorkOrderSheet(wb, root) {
   const ws = wb.add('Work Order', { landscape: false });
-  const op = root.querySelector('#op'), uk = root.querySelector('#uk'), mp = root.querySelector('#mp');
-  const bo = colBounds(op), bu = colBounds(uk), bm = colBounds(mp);
+  const op = root.querySelector('#op'), uk = root.querySelector('#uk'), sr = root.querySelector('#sr');   // sr = Summary Rencana (pengganti Man Power Support)
+  const bo = colBounds(op), bu = colBounds(uk), bm = colBounds(sr);
   const B = [...new Set([...bo, ...bu, ...bm, ...HDR, ...FOOT])].sort((a, b) => a - b);   // gabungan batas kolom semua blok
   const idx = p => B.indexOf(p);
   ws.cols = B.slice(0, -1).map((p, i) => (B[i + 1] - p) / 100 * TOTAL);
@@ -261,7 +261,7 @@ function buildWorkOrderSheet(wb, root) {
   addTable(op, bo);
   ws.height(r, 7); r++;
   addTable(uk, bu);
-  addTable(mp, bm);
+  addTable(sr, bm);
   ws.height(r, 10); r++;
 
   /* --- footer: lampiran (yang tampil di form saja) sejajar bagian bawah tanda tangan --- */
@@ -295,7 +295,7 @@ function buildTimelineSheet(wb, m, info) {
   ws.merge(r, 1, r, last, 'Timeline Work Order' + (info.title ? ' \u2013 ' + info.title : ''), { sz: 13, b: true, v: 'center' }); ws.height(r, 22); r++;
   ws.merge(r, 1, r, last,
     'Periode ' + dayInfo(m.start).long + ' \u2013 ' + dayInfo(m.end).long + '   |   Luas rencana ' + fmt(t.haPlan) + ' Ha, realisasi ' + fmt(t.haReal) + ' Ha' + (t.pct != null ? ' (' + Math.round(t.pct) + '%)' : '') +
-    '   |   HK Support ' + fmt(t.hkPlan) + (t.hkReal ? ' (real ' + fmt(t.hkReal) + ')' : '') + '   |   HK Man Power ' + fmt(t.mpHk), { sz: 9, v: 'center' }); ws.height(r, 16); r += 2;
+    '   |   HK Support ' + fmt(t.hkPlan) + (t.hkReal ? ' (real ' + fmt(t.hkReal) + ')' : '') , { sz: 9, v: 'center' }); ws.height(r, 16); r += 2;
 
   // legenda kode warna
   const legend = (title, items) => {
@@ -357,7 +357,6 @@ function buildTimelineSheet(wb, m, info) {
   };
   srow('Luas (Ha)', t2 => !t2.n ? '\u2013' : fmt(t2.haPlan) + ' rencana' + (t2.haReal ? '\n' + fmt(t2.haReal) + ' realisasi' + (t2.haPlan > 0 ? ' (' + Math.round(t2.haReal / t2.haPlan * 100) + '%)' : '') : ''));
   srow('HK Support', t2 => !t2.n || (!t2.hkPlan && !t2.hkReal) ? '\u2013' : fmt(t2.hkPlan) + (t2.hkReal ? ' \u2192 real ' + fmt(t2.hkReal) : ''));
-  srow('HK Man Power', t2 => t2.mpHk ? fmt(t2.mpHk) : '\u2013');
   srow('Unit', t2 => t2.units.length ? t2.units.map(u => u.kode + (u.qty ? ' \u00d7' + fmt(u.qty) : '') + (u.hm ? ' \u00b7 ' + fmt(u.hm) + ' HM/Rit' : '')).join('\n') : '\u2013');
   srow('Material', t2 => t2.mats.length ? t2.mats.map(x => x.name + (x.need ? ' \u00b7 ' + fmt(x.need) : '') + (x.real ? ' \u2192 real ' + fmt(x.real) : '')).join('\n') : '\u2013');
   return ws;

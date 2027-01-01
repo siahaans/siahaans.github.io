@@ -11,7 +11,7 @@
  *  - HK, Unit/Opr, Material : rencana vs total aktual satu shift (banyak material per baris dibaca dari rows[i].mats).
  *  - "Sesuai" = selisih dalam toleransi (%).
  */
-import { SHIFTS, fmt, dayInfo } from './timeline.js';
+import { SHIFTS, fmt, dayInfo } from './timeline.js?v=2';
 import { num, has, okIso, pk, matsOf, matAct, satAct } from './util.js?v=22';
 
 const matName = m => (String(m.mat || '').trim() || '(material)') + (m.sat ? ' (' + m.sat + ')' : '');

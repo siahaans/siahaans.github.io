@@ -8,7 +8,7 @@ import {loadUnits,unitsOf,getUnit} from "./unit.js";
 
 const $=id=>document.getElementById(id);
 let db;
-const mods={},MV={bkm:15,'nomor-wo':3,overhead:1,timesheet:2,sandbox:7,compile:1,laporan:9,'export-excel':25,peta:6,summary:22,costing:22,audit:24};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
+const mods={},MV={bkm:15,'nomor-wo':3,overhead:1,timesheet:2,sandbox:7,compile:1,laporan:9,'export-excel':26,peta:6,summary:23,timeline:2,costing:23,audit:24};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
 let me=null,cur={id:null,status:'open',mode:'plan'},master=null,ops=null,padFail=false,opsFail=false,luasRO=true,sel=-1;
 const MAXR=100;
 const isR=(...r)=>r.includes(me.role)||me.role==='admin';
@@ -19,13 +19,12 @@ const msg=e=>alert('Gagal: '+(e.code||e.message)+(e.code==='permission-denied'?'
 /* ---------- referensi DOM ---------- */
 const paper=document.querySelector('#formv .paper');
 const opEl=$('op'),opBody=opEl.querySelector('tbody'),ctlRow=opBody.querySelector('.ctl');
-const ukBody=document.querySelector('#uk tbody'),mpBody=document.querySelector('#mp tbody');
+const ukBody=document.querySelector('#uk tbody');
 const startEl=$('fStart'),endEl=$('fEnd');
 const S=()=>[...paper.querySelectorAll('[data-s]')];            // input tetap (header, man power, footer)
 const opRows=()=>[...opBody.querySelectorAll('tr.r')];          // baris Operation
 const ntCol=$('ntcol');
 const ukRows=()=>[...ukBody.children];                          // baris Unit Kerja (selalu sama banyak)
-const mpRows=()=>[...mpBody.children];                          // baris Man Power Support (selalu sama banyak)
 
 /* ---------- autocorrect PT & Department: ketikan disesuaikan ke pilihan baku ---------- */
 paper.querySelectorAll('[data-fix]').forEach(el=>{
@@ -61,8 +60,6 @@ const OPROW='<tr class="r"><td class="n"></td>'+
 const UKROW='<tr><td class="n"><span class="nn"></span><button type="button" class="tsck" title="Cek timesheet: cari baris timesheet dengan tanggal, shift, dan unit yang sama">Cek</button></td><td class="uc ucn"></td><td class="uc ucj"></td><td class="uc ucr"></td><td class="uc uce"></td><td class="uc ucv"></td>'+
  '<td class="n"></td><td>'+T+'class="uk2" readonly tabindex="-1"></td><td class="mc md"></td><td class="mc mn"></td><td class="mc mk"></td><td class="mc mr"></td></tr>';
 
-const MPROW='<tr><td class="n"></td><td>'+T+'data-k="mnik"></td><td>'+T+'data-k="mnama"></td><td>'+T+'data-k="mjab"></td><td>'+T+'data-k="mhk"></td>'+
- '<td class="n"></td><td>'+T+'data-k="pnik"></td><td>'+T+'data-k="pnama"></td><td>'+T+'data-k="pjab"></td><td>'+T+'data-k="phk"></td></tr>';
 
 function mkRow(r){
  r=r||{};
@@ -70,9 +67,7 @@ function mkRow(r){
  const o=ctlRow.previousElementSibling;
  ukBody.insertAdjacentHTML('beforeend',UKROW);
  const u=ukBody.lastElementChild;
- mpBody.insertAdjacentHTML('beforeend',MPROW);
- const m=mpBody.lastElementChild;
- [o,u,m].forEach(t=>t.querySelectorAll('[data-k]').forEach(e=>{const x=r[e.dataset.k];e.value=x==null?'':x}));
+ [o,u].forEach(t=>t.querySelectorAll('[data-k]').forEach(e=>{const x=r[e.dataset.k];e.value=x==null?'':x}));
  o.querySelector('.sh').value=r.shift||'';
  const di=o.querySelector('[data-k=desc]');di.title=di.value;
  o.dataset.note=r.note||'';   // catatan baris (ikut shift & tanggal baris ini)
@@ -85,13 +80,11 @@ function mkRow(r){
 function markSel(){
  opRows().forEach((tr,i)=>tr.firstElementChild.classList.toggle('sel',i===sel));
  ukRows().forEach((tr,i)=>{tr.children[0].classList.toggle('sel',i===sel);tr.children[6].classList.toggle('sel',i===sel)});
- mpRows().forEach((tr,i)=>{tr.children[0].classList.toggle('sel',i===sel);tr.children[5].classList.toggle('sel',i===sel)});
 }
 function renum(){
  ntSync();
  opRows().forEach((tr,i)=>{tr.firstElementChild.textContent=i+1});
  ukRows().forEach((tr,i)=>{tr.children[0].querySelector('.nn').textContent=i+1;tr.children[6].textContent=i+1});
- mpRows().forEach((tr,i)=>{tr.children[0].textContent=i+1;tr.children[5].textContent=i+1});
  markSel();
 }
 // keterangan (Operation) dan kode unit (Unit Kerja kanan) mengikuti shift + Forecast Start
@@ -102,6 +95,7 @@ function sync(){
   tr.querySelector('.ket').value=shiftTxt(sh,dt,dLong);
   if(ur[i])ur[i].querySelector('.uk2').value=shiftTxt(sh,dt,dShort);
  });
+ srLater();
 }
 
 /* ---------- hitung total ---------- */
@@ -156,8 +150,66 @@ function ukFoot(){
   rows.push(tr);
  }
  tf.replaceChildren(...rows);
+ srLater();
 }
 document.getElementById('uk').addEventListener('input',calcUK);
+
+/* ---------- Summary Rencana (di dalam kotak WO, ikut tercetak & Export Excel) + Summary Realisasi (di luar kotak, tidak dicetak) ----------
+ * Menggantikan tabel Man Power Support. Terisi otomatis dari baris Operation + Unit & Material, urut tanggal lalu shift
+ * (tanggal baris; kosong = Forecast Start). Aktivitas = Desc tanpa awalan "PC -" dan kode di belakang. */
+const srBody=document.querySelector('#sr tbody'),srFoot=document.querySelector('#sr tfoot'),rzEl=$('rz');
+const hasV=x=>String(x==null?'':x).trim()!=='';
+const actShort=d=>clean(d).replace(/^[A-Z]{1,4}\s*-\s*/,'');
+const numT=x=>{const n=nf(x);return n==null?String(x==null?'':x).trim():nTxt(n)};
+let srT=0;const srLater=()=>{if(!srT)srT=requestAnimationFrame(()=>{srT=0;srDraw()})};
+function srRows(){
+ const st=startEl.value,k=x=>x||'9';
+ return collect().rows.map((r,i)=>({r,i,date:r.date||st||''})).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:k(a.r.shift)<k(b.r.shift)?-1:k(a.r.shift)>k(b.r.shift)?1:a.i-b.i);
+}
+function srDraw(){
+ const L=srRows(),td=(tr,t,c)=>{const x=document.createElement('td');if(c)x.className=c;x.textContent=t||'';tr.appendChild(x);return x};
+ let tl=0,th=0,n=0;const rows=[];
+ L.forEach(({r,date})=>{
+  const us=(r.units||[]).filter(u=>!u.x&&(hasV(u.code)||hasV(u.impl)||hasV(u.est))),ms=(r.mats||[]).filter(m=>!m.x&&(hasV(m.mat)||hasV(m.keb)));
+  if(!(hasV(r.desc)||hasV(r.paddock)||nf(r.open)||nf(r.hk)||us.length||ms.length))return;
+  const tr=document.createElement('tr');n++;tl+=nf(r.open)||0;th+=nf(r.hk)||0;
+  td(tr,String(n),'n');td(tr,dShort(date),'sr-c');td(tr,r.shift,'sr-c');td(tr,actShort(r.desc),'sr-l');td(tr,r.paddock,'sr-c');td(tr,numT(r.open),'sr-c');td(tr,numT(r.hk),'sr-c');
+  td(tr,us.map(u=>[(u.code||'\u2013')+(u.impl?' + '+u.impl:'')+((nf(u.jlh)||0)>1?' \u00d7'+numT(u.jlh):''),hasV(u.est)?numT(u.est)+' '+(u.estu||'HM'):''].filter(Boolean).join(' \u00b7 ')).join('\n')||'\u2013','sr-l');
+  td(tr,ms.map(m=>[m.mat||'\u2013',hasV(m.keb)?numT(m.keb)+(m.sat?' '+m.sat:''):''].filter(Boolean).join(' \u00b7 ')).join('\n')||'\u2013','sr-l');
+  rows.push(tr);
+ });
+ if(!rows.length){const tr=document.createElement('tr');td(tr,'Belum ada rencana di baris Operation.','sr-none').colSpan=9;rows.push(tr)}
+ srBody.replaceChildren(...rows);
+ const ft=document.createElement('tr');td(ft,'Total','sr-t').colSpan=5;td(ft,nTxt(tl),'sr-c');td(ft,nTxt(th),'sr-c');td(ft,'','');td(ft,'','');
+ srFoot.replaceChildren(...(n?[ft]:[]));
+ rzDraw(L);
+}
+// Summary Realisasi: dikelompokkan per tanggal & shift, hanya baris yang sudah punya realisasi
+function rzDraw(L){
+ const h=(t,c,x,p)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;if(p)p.appendChild(e);return e};
+ const it=[];let tl=0,th=0;
+ L.forEach(({r,date})=>{
+  const us=(r.units||[]).filter(u=>hasV(u.rhm)||hasV(u.rjlh)||hasV(u.rout)),ms=(r.mats||[]).filter(m=>hasV(m.real));
+  if(!(hasV(r.close)||hasV(r.uom)||us.length||ms.length))return;
+  tl+=nf(r.close)||0;th+=nf(r.uom)||0;it.push({r,date,us,ms});
+ });
+ rzEl.textContent='';
+ if(!it.length&&cur.mode!=='real'){rzEl.hidden=true;return}
+ const hd=h('div','rz-hd',null,rzEl);h('b',null,'Summary Realisasi',hd);h('span',null,'tidak ikut tercetak',hd);
+ if(!it.length)h('p','rz-none','Belum ada realisasi.',rzEl);
+ let g='';
+ it.forEach(({r,date,us,ms})=>{
+  const gk=dShort(date)+(r.shift?' \u00b7 Shift '+r.shift:'');if(gk!==g){g=gk;h('div','rz-g',gk||'Tanpa tanggal',rzEl)}
+  const b=h('div','rz-it',null,rzEl);h('b',null,actShort(r.desc)||'(tanpa aktivitas)',b);if(r.paddock)h('span',null,' \u00b7 '+r.paddock,b);
+  const kv=[hasV(r.close)?'Luas '+numT(r.close)+' Ha':'',hasV(r.uom)?'HK '+numT(r.uom):''].filter(Boolean).join(' \u00b7 ');if(kv)h('div',null,kv,b);
+  us.forEach(u=>h('div','rz-u',[(u.rcode||u.code||'\u2013')+(u.rimpl?' + '+u.rimpl:'')+((nf(u.rjlh)||0)>1?' \u00d7'+numT(u.rjlh):''),hasV(u.rhm)?numT(u.rhm)+' '+(u.rhmu||'HM'):'',hasV(u.rout)?numT(u.rout)+' '+(u.ruom||'Ha'):''].filter(Boolean).join(' \u00b7 '),b));
+  ms.forEach(m=>h('div','rz-m',(m.rmat||m.mat||'\u2013')+' \u00b7 '+numT(m.real)+((m.rsat||m.sat)?' '+(m.rsat||m.sat):''),b));
+ });
+ if(it.length)h('div','rz-t','Total: luas '+nTxt(tl)+' Ha \u00b7 HK '+nTxt(th),rzEl);
+ rzEl.hidden=false;rzPos();
+}
+function rzPos(){if(!rzEl.hidden)rzEl.style.top=($('sr').getBoundingClientRect().top-rzEl.parentNode.getBoundingClientRect().top)+'px'}
+addEventListener('resize',()=>{if(!rzEl.hidden)rzPos()});
 
 /* ---------- material: banyak material per baris, diisi lewat pop-up ---------- */
 // data per baris: [{mat,sat,dosis,keb,real, rmat,rsat, x}] disimpan di rows[i].mats; kolom lama vnik/vnama/vest/vhk tetap diisi (teks bertumpuk) untuk modul lain
@@ -780,16 +832,16 @@ $('bAdd').onclick=()=>{
 $('bDel').onclick=()=>{
  const n=opRows().length;
  if(n<=1){alert('Minimal 1 baris.');return}
- const i=sel>=0&&sel<n?sel:n-1,tr=opRows()[i],ur=ukRows()[i],mr=mpRows()[i];
- const has=[tr,ur,mr].some(t=>[...t.querySelectorAll('[data-k]')].some(e=>e.value))||tr.dataset.note||tr.querySelector('.sh').value||getUnits(ur).length||getMats(ur).length;
- if(has&&!confirm('Hapus baris '+(i+1)+' beserta isinya (Operation, Unit Kerja, dan Man Power Support)?'))return;
- tr.remove();ur.remove();mr.remove();sel=-1;renum();calc();
+ const i=sel>=0&&sel<n?sel:n-1,tr=opRows()[i],ur=ukRows()[i];
+ const has=[tr,ur].some(t=>[...t.querySelectorAll('[data-k]')].some(e=>e.value))||tr.dataset.note||tr.querySelector('.sh').value||getUnits(ur).length||getMats(ur).length;
+ if(has&&!confirm('Hapus baris '+(i+1)+' beserta isinya (Operation dan Unit Kerja)?'))return;
+ tr.remove();ur.remove();sel=-1;renum();calc();
 };
 paper.addEventListener('click',e=>{
  const td=e.target.closest('td.n');
  if(!td||!paper.classList.contains('on'))return;
  const tr=td.parentNode;
- let i=opRows().indexOf(tr);if(i<0)i=ukRows().indexOf(tr);if(i<0)i=mpRows().indexOf(tr);
+ let i=opRows().indexOf(tr);if(i<0)i=ukRows().indexOf(tr);
  if(i<0)return;
  sel=sel===i?-1:i;markSel();
 });
@@ -1001,12 +1053,12 @@ const bs=mkForm({key:'bpps',label:'BPPS',title:'BUKTI PERMINTAAN DAN PENGELUARAN
 
 /* ---------- simpan / muat data ---------- */
 function collect(){
- const ur=ukRows(),mr=mpRows();
+ const ur=ukRows();
  return{
   s:S().map(e=>e.type==='checkbox'?e.checked:e.value),
   rows:opRows().map((tr,i)=>{
    const o={};
-   [tr,ur[i],mr[i]].forEach(t=>t.querySelectorAll('[data-k]').forEach(e=>{o[e.dataset.k]=e.value}));
+   [tr,ur[i]].forEach(t=>t.querySelectorAll('[data-k]').forEach(e=>{o[e.dataset.k]=e.value}));
    o.shift=tr.querySelector('.sh').value;
    Object.assign(o,matsOut(getMats(ur[i])));
    Object.assign(o,unitsOut(getUnits(ur[i])));
@@ -1046,7 +1098,7 @@ function apply(d){
  S().forEach((e,i)=>{const x=s?s[i]:undefined;if(e.type==='checkbox')e.checked=!!x;else e.value=x==null?(e.defaultValue||''):x});
  petaSync();
  $('mandor2').value=(d&&d.mandor2)||'';
- opRows().forEach(tr=>tr.remove());ukBody.innerHTML='';mpBody.innerHTML='';sel=-1;
+ opRows().forEach(tr=>tr.remove());ukBody.innerHTML='';sel=-1;
  const rows=d&&d.rows&&d.rows.length?d.rows:[{},{},{},{},{}];
  rows.forEach(r=>mkRow(r));
  renum();sync();calc();sigSync();
