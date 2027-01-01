@@ -8,7 +8,7 @@ import {loadUnits,unitsOf,getUnit} from "./unit.js";
 
 const $=id=>document.getElementById(id);
 let db;
-const mods={},MV={bkm:15,'nomor-wo':3,overhead:1,timesheet:2,sandbox:7,compile:1,laporan:9,'export-excel':25,peta:1,summary:22,costing:22,audit:22};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
+const mods={},MV={bkm:15,'nomor-wo':3,overhead:1,timesheet:2,sandbox:7,compile:1,laporan:9,'export-excel':25,peta:2,summary:22,costing:22,audit:23};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / summary / costing / export-excel dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
 let me=null,cur={id:null,status:'open',mode:'plan'},master=null,ops=null,padFail=false,opsFail=false,luasRO=true,sel=-1;
 const MAXR=100;
 const isR=(...r)=>r.includes(me.role)||me.role==='admin';
@@ -1050,14 +1050,23 @@ function apply(d){
  const rows=d&&d.rows&&d.rows.length?d.rows:[{},{},{},{},{}];
  rows.forEach(r=>mkRow(r));
  renum();sync();calc();sigSync();
- bp.load(d&&d.bppb||null);bs.load(d&&d.bpps||null);
+ bp.load(d&&d.bppb||null);bs.load(d&&d.bpps||null);petaForm.load(d&&d.peta||null);
  if(ops)opRows().forEach(deptCheck);
  ohMark();
 }
 /* Lampiran "Peta Rencana Kerja": dicentang -> pop-up peta paddock WO (peta.js, data peta-paddock.json, 0 read Firestore).
- * Tombol "Lihat peta" muncul selama tercentang (juga di mode lihat), tidak ikut dicetak. */
+ * Tombol "Lihat peta" muncul selama tercentang (juga di mode lihat), tidak ikut dicetak.
+ * Paddock yang ditandai disimpan bersama WO (ikut Simpan, tanpa write tambahan) sebagai peta = {m, p}:
+ * m 'wo' = Dari WO (bawaan, tidak disimpan bila p kosong), 'pilih' = Pilih sendiri, 'gabung' = Gabungan; p = paddock pilihan sendiri. */
+let petaSel=null,petaWas=false;
+FORMS.push({key:'peta',side(){},lock(){},
+ out:()=>petaSel&&(petaSel.m!=='wo'||petaSel.p.length)?{m:petaSel.m,p:petaSel.p.slice()}:null,
+ was:()=>petaWas,saved:v=>{petaWas=v},
+ load:d=>{petaSel=d?{m:d.m||'wo',p:Array.isArray(d.p)?d.p.slice():[]}:null;petaWas=!!d}});
+const petaForm=FORMS[FORMS.length-1];
 function petaSync(){$('bPeta').hidden=!$('cPeta').checked}
-function petaOpen(){mod('peta').then(m=>m.openPeta({no:S()[0].value.trim(),rows:collect().rows,isOh:n=>{const it=master&&getPaddock(master,n);return!!(it&&it.oh)}})).catch(e=>toast('Gagal membuka peta: '+(e.message||e)))}
+function petaOpen(){mod('peta').then(m=>m.openPeta({no:S()[0].value.trim(),rows:collect().rows,isOh:n=>{const it=master&&getPaddock(master,n);return!!(it&&it.oh)},
+ sel:petaSel,edit:cur.mode!=='view',onSel:v=>{petaSel=v}})).catch(e=>toast('Gagal membuka peta: '+(e.message||e)))}
 $('cPeta').addEventListener('change',()=>{petaSync();if($('cPeta').checked)petaOpen()});
 $('bPeta').onclick=petaOpen;
 // tandai paddock yang merupakan Lokasi Overhead (juga di mode lihat)

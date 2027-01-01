@@ -11,7 +11,7 @@ const v=x=>x==null?'':typeof x==='boolean'?(x?'Ya':'Tidak'):String(x);
 const q=x=>{x=v(x).replace(/\s+/g,' ').trim();return x===''?'(kosong)':x.length>40?x.slice(0,38)+'…':x};
 const ch=(a,b)=>v(a)!==v(b);
 
-/* A, B = isi form sebelum & sesudah ({s, rows, mandor2, bppb, bpps}). Hasil: daftar kalimat pendek. */
+/* A, B = isi form sebelum & sesudah ({s, rows, mandor2, bppb, bpps, peta}). Hasil: daftar kalimat pendek. */
 export function diffWO(A,B){
  A=A||{};B=B||{};
  const out=[],add=(l,a,b)=>out.push(l+': '+q(a)+' → '+q(b));
@@ -50,6 +50,12 @@ export function diffWO(A,B){
   if(c)out.push(nm+': '+c+' isian baris berubah');
  };
  form('BPPB',A.bppb,B.bppb);form('BPPS',A.bpps,B.bpps);
+ // Peta Rencana Kerja: sumber paddock yang ditandai & paddock pilihan sendiri
+ const PM={wo:'Dari WO',pilih:'Pilih sendiri',gabung:'Gabungan'},pa=A.peta||{},pb=B.peta||{};
+ if((pa.m||'wo')!==(pb.m||'wo'))add('Peta: paddock ditandai',PM[pa.m||'wo'],PM[pb.m||'wo']);
+ const xa=pa.p||[],xb=pb.p||[],plus=xb.filter(x=>!xa.includes(x)),min=xa.filter(x=>!xb.includes(x));
+ if(plus.length)out.push('Peta: tandai '+q(plus.join(', ')));
+ if(min.length)out.push('Peta: batal tandai '+q(min.join(', ')));
  return out;
 }
 
