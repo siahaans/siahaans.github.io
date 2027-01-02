@@ -1202,29 +1202,61 @@ function tkDraw(L){
  const box=$('tkprint');if(!$('cTlrk').checked||curTab!=='wo'){box.hidden=true;return}
  L=(L||srRows()).filter(({r,date})=>nf(r.open)>0&&hasV(r.paddock)&&dParts(date));
  const h=(t,c,x,p)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;if(p)p.appendChild(e);return e};
- box.textContent='';h('div','tk-cap','Lampiran ini ikut tercetak sebagai halaman terakhir Cetak / PDF (A4 mendatar).',box);
+ const ed=cur.mode==='plan';   // mode edit rencana: kartu bisa diseret ke tanggal / shift lain (tkMove)
+ box.textContent='';h('div','tk-cap','Lampiran ini ikut tercetak sebagai halaman terakhir Cetak / PDF (A4 mendatar).'+(ed?' Seret kotak paddock ke tanggal atau shift lain untuk memindah rencananya; Keterangan di baris Operation ikut berubah.':''),box);
  const sh=h('div','tk-sheet',null,box),hd=h('div','tk-hd',null,sh),ut=iso=>{const p=dParts(iso);return Date.UTC(p.y,p.m,p.d)};
  h('b',null,'Lampiran: Timeline Rencana Kerja',hd);
- const C=new Map(),SH=new Set(['1','2']);
- L.forEach(({r,date})=>{const k=date+'|'+(r.shift||''),a=C.get(k)||[],p=String(r.paddock).trim();if(!a.includes(p))a.push(p);C.set(k,a);SH.add(r.shift||'')});
- const days=[];if(L.length){const t0=Math.min(...L.map(x=>ut(x.date))),t1=Math.max(...L.map(x=>ut(x.date)));for(let t=t0;t<=t1;t+=864e5)days.push(new Date(t).toISOString().slice(0,10))}
+ const C=new Map(),SH=new Set(['1','2']);   // per sel (tanggal|shift): kartu per paddock + nomor baris Operation-nya
+ L.forEach(({r,i,date})=>{const k=date+'|'+(r.shift||''),a=C.get(k)||[],p=String(r.paddock).trim(),o=a.find(x=>x.p===p);if(o)o.ix.push(i);else a.push({p,ix:[i]});C.set(k,a);SH.add(r.shift||'')});
+ const days=[];if(L.length){let t0=Math.min(...L.map(x=>ut(x.date))),t1=Math.max(...L.map(x=>ut(x.date)));
+  if(ed&&dParts(startEl.value)&&dParts(endEl.value)){const a=ut(startEl.value),b=ut(endEl.value);if(b>=a&&b-a<=62*864e5){t0=Math.min(t0,a);t1=Math.max(t1,b)}}   // edit: seluruh Forecast bisa jadi tujuan
+  for(let t=t0;t<=t1;t+=864e5)days.push(new Date(t).toISOString().slice(0,10))}
  h('span',null,[S()[0].value.trim(),S()[2].value,days.length?dLong(days[0])+(days.length>1?' \u2013 '+dLong(days[days.length-1]):''):''].filter(Boolean).join(' \u00b7 '),hd);
  if(!days.length){h('p','tk-none','Belum ada rencana (baris dengan Open, paddock, dan tanggal).',sh);box.hidden=false;return}
  const shifts=[...SH].sort((a,b)=>(a||'9')<(b||'9')?-1:1);
  // semua hari dalam SATU tabel (satu baris). <= 7 hari: lebar kolom tetap (tabel tidak melebar); lebih: kolom menyempit,
  // tk-d2 = huruf lebih kecil, tk-d3 (> 18 hari) = kartu tegak. Kartu = kode paddock pendek (2 bagian terakhir, mis. B-006), nama lengkap di tooltip.
- const n=days.length,DW=91/7,t=h('table','tk-t'+(n>18?' tk-d3':n>10?' tk-d2':''),null,sh),cg=h('colgroup',null,null,t);
+ const n=days.length,DW=91/7,t=h('table','tk-t'+(n>18?' tk-d3':n>10?' tk-d2':''),null,sh),cg=h('colgroup',null,null,t);sh.classList.toggle('tk-ed',ed);
  if(n<=7){t.style.width=(9+DW*n)/(9+DW*7)*100+'%';h('col',null,null,cg).style.width=9/(9+DW*n)*100+'%';days.forEach(()=>{h('col',null,null,cg).style.width=DW/(9+DW*n)*100+'%'})}
  else{h('col',null,null,cg).style.width=(n>18?6:8)+'%';days.forEach(()=>h('col',null,null,cg))}
  const hr=h('tr',null,null,h('thead',null,null,t));h('th','tk-cn','Shift / Hari',hr);
  days.forEach(d=>{const p=dParts(d),w=new Date(ut(d)).getUTCDay(),th=h('th',w===0||w===6?'tk-wk':'',null,hr);h('div','tk-dn',HARI[w],th);h('div','tk-dd',n>18?String(p.d):p.d+' '+MON[p.m],th);th.title=dLong(d)});
  const tb=h('tbody',null,null,t),pk=p=>{const a=p.split('-');return(a.length>2?a.slice(-2).join('-'):p).replace(/-/g,'\u2011')};
  shifts.forEach(s=>{const k=TKS[s]||[s?'Shift '+s:'Tanpa shift','#6e7781','rgba(110,119,129,.10)'],tr=h('tr',null,null,tb),lh=h('th','tk-lh',n>18?k[0].replace('Shift ','S'):k[0],tr);lh.style.background=k[1];lh.title=k[0];
-  days.forEach(d=>{const td=h('td',null,null,tr);td.style.background=k[2];(C.get(d+'|'+s)||[]).forEach(p=>{const c=h('div','tk-c',pk(p),td);c.style.setProperty('--c',k[1]);c.title=p})})});
+  days.forEach(d=>{const td=h('td',null,null,tr);td.style.background=k[2];td.dataset.d=d;td.dataset.s=s;
+   (C.get(d+'|'+s)||[]).forEach(o=>{const c=h('div','tk-c',pk(o.p),td);c.style.setProperty('--c',k[1]);c.title=o.p+(o.ix.length>1?' ('+o.ix.length+' baris Operation)':'');c.dataset.i=o.ix.join(',')})})});
  const now=new Date();h('div','tk-ft','Kode paddock (mis. B-006 = JAGF-1-B-006) dari baris Operation yang punya Open (rencana). Dicetak '+now.getDate()+' '+MON[now.getMonth()]+' '+now.getFullYear(),sh);
  box.hidden=false;
 }
 $('cTlrk').addEventListener('change',()=>tkDraw());
+/* seret kartu paddock di lampiran Timeline (mode edit rencana): pointer event (mouse & sentuh); lepas di sel lain =
+ * tanggal & shift baris Operation-nya diganti (Keterangan ikut, lewat sync). Sel tujuan ditandai selama diseret. */
+let tkDr=null;
+const tkBox=$('tkprint');
+tkBox.addEventListener('pointerdown',e=>{
+ const c=e.target.closest('.tk-ed .tk-c');if(!c||e.button!==0||cur.mode!=='plan')return;
+ tkDr={c,id:e.pointerId,x:e.clientX,y:e.clientY,on:false,td:null};c.setPointerCapture(e.pointerId);e.preventDefault();
+});
+tkBox.addEventListener('pointermove',e=>{
+ const D=tkDr;if(!D||e.pointerId!==D.id)return;
+ if(!D.on){if(Math.hypot(e.clientX-D.x,e.clientY-D.y)<5)return;
+  const r=D.c.getBoundingClientRect();D.on=true;D.dx=D.x-r.left;D.dy=D.y-r.top;D.g=D.c.cloneNode(true);D.g.classList.add('tk-ghost');D.g.style.width=r.width+'px';document.body.appendChild(D.g);D.c.classList.add('tk-drag')}
+ D.g.style.left=(e.clientX-D.dx)+'px';D.g.style.top=(e.clientY-D.dy)+'px';
+ const el=document.elementFromPoint(e.clientX,e.clientY),td=el&&el.closest('#tkprint td[data-d]');
+ if(td!==D.td){if(D.td)D.td.classList.remove('tk-over');D.td=td;if(td&&td!==D.c.closest('td'))td.classList.add('tk-over')}
+});
+const tkEnd=(e,drop)=>{
+ const D=tkDr;if(!D||e.pointerId!==D.id)return;tkDr=null;
+ if(D.g)D.g.remove();D.c.classList.remove('tk-drag');if(D.td)D.td.classList.remove('tk-over');
+ if(drop&&D.on&&D.td&&D.td!==D.c.closest('td'))tkMove(D.c.dataset.i.split(',').map(Number),D.td.dataset.d,D.td.dataset.s,D.c.title.replace(/ \(.*$/,''));
+};
+tkBox.addEventListener('pointerup',e=>tkEnd(e,true));tkBox.addEventListener('pointercancel',e=>tkEnd(e,false));
+function tkMove(ix,date,sh,name){
+ const R=opRows(),st=startEl.value,p=dParts(date);
+ ix.forEach(i=>{const tr=R[i];if(!tr)return;tr.querySelector('.sh').value=sh;tr.dataset.date=date!==st?date:'';tr.classList.add('tk-moved');setTimeout(()=>tr.classList.remove('tk-moved'),1800)});
+ sync();if(!dTmr)dTmr=setTimeout(persist,3000);   // draft seperti perubahan biasa
+ toast(name+' dipindah ke '+(sh?'Shift '+sh:'tanpa shift')+' \u00b7 '+HARI[new Date(Date.UTC(p.y,p.m,p.d)).getUTCDay()]+' '+p.d+' '+MON[p.m]);
+}
 $('cPeta').addEventListener('change',()=>{petaSync();if($('cPeta').checked)petaOpen()});
 $('bPeta').onclick=petaOpen;
 // tandai paddock yang merupakan Lokasi Overhead (juga di mode lihat)
