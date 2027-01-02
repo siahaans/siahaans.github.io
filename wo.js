@@ -964,6 +964,15 @@ function ntPrint(){
  tb.appendChild(bd);box.appendChild(tb);
 }
 addEventListener('beforeprint',ntPrint);
+// cetak: elemen di luar tampilan aktif (mis. sisipan ekstensi browser bergaya inline !important, yang tak bisa dikalahkan wo.css)
+// disembunyikan sementara supaya tidak menambah halaman kosong di akhir PDF; dikembalikan setelah cetak
+let prHid=[];const PRV=['list','rep','sbx','formv'];
+addEventListener('beforeprint',()=>{if(prHid.length)return;
+ [...document.documentElement.childNodes,...document.body.childNodes].forEach(n=>{
+  if(n.nodeType===3){if(n.data.trim()){const w=document.createElement('span');w.style.display='none';n.replaceWith(w);w.append(n);prHid.push([w,null])}return}   // teks lepas
+  if(n.nodeType!==1||/^(HEAD|BODY|SCRIPT|STYLE|LINK)$/.test(n.tagName)||PRV.includes(n.id))return;
+  prHid.push([n,n.style.getPropertyValue('display'),n.style.getPropertyPriority('display')]);n.style.setProperty('display','none','important')})});
+addEventListener('afterprint',()=>{prHid.forEach(([e,v,p])=>v===null?e.replaceWith(...e.childNodes):v?e.style.setProperty('display',v,p):e.style.removeProperty('display'));prHid=[]});
 new ResizeObserver(()=>ntSync()).observe(paper);
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(ntSync);
 

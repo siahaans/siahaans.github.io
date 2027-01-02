@@ -913,7 +913,8 @@ td:has(> input.oh)::after{content:'Overhead';position:absolute;right:8px;top:50%
 .tk-tv b{white-space:nowrap}
 .tk-d2 tfoot td{font-size:9.5px;padding:4px 2px}.tk-d3 tfoot td{font-size:8px;padding:3px 1px}
 @media print{.tk-t tfoot td{font-size:7.5pt;line-height:9.5pt}}
-/* cetak: hanya tampilan yang sedang dibuka (Daftar / Laporan / Sandbox / form WO). Elemen lain di <body>, termasuk yang
+/* cetak: hanya tampilan yang sedang dibuka (Daftar / Laporan / Sandbox / form WO). Elemen lain di <html>/<body>, termasuk yang
  * disisipkan ekstensi browser (ikon chat AI dsb.), disembunyikan: kalau ikut mengalir setelah lampiran mendatar (Timeline / BPPB),
- * browser membuatkan 1 halaman tegak kosong di akhir PDF. */
-@media print{body>:not(#list):not(#rep):not(#sbx):not(#formv){display:none!important}}
+ * browser membuatkan 1 halaman tegak kosong di akhir PDF. Yang bergaya inline !important disembunyikan wo.js (beforeprint). */
+@media print{html>:not(head):not(body),body>:not(#list):not(#rep):not(#sbx):not(#formv){display:none!important}
+ html::before,html::after,body::before,body::after{content:none!important}}
