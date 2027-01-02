@@ -892,3 +892,18 @@ td:has(> input.oh)::after{content:'Overhead';position:absolute;right:8px;top:50%
 #op tbody tr.tk-moved td{animation:tk-hl 1.8s ease-out}
 @keyframes tk-hl{from{background:color-mix(in srgb,#f59f00 45%,var(--paper))}}
 @media print{.tk-ghost{display:none}}
+/* --- lampiran Timeline: tombol tampilan Area / HK / Unit / Material --- */
+.tk-cap{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.tk-vw{display:inline-flex;align-items:center;gap:3px}.tk-vw>span{margin-right:4px;font-weight:700;color:var(--ink)}
+.tk-vw button{padding:4px 12px;border:1px solid var(--head);background:var(--paper);color:var(--head);border-radius:6px;font:700 12px Arial,Helvetica,sans-serif;cursor:pointer}
+.tk-vw button[aria-pressed=true]{background:var(--head);color:#fff}
+.tk-vw button:hover:not([aria-pressed=true]){background:color-mix(in srgb,var(--head) 8%,var(--paper))}
+.tk-vw button:focus-visible{outline:2px solid #f59f00;outline-offset:2px}
+.tk-hd .tk-vn{font-style:normal;font-weight:400;font-size:14px;color:#475066;margin-left:-6px}
+.tk-c .tk-l i{font-style:normal;font-weight:700;white-space:nowrap}
+.tk-c .tk-v{font-weight:400;color:#333;margin-left:5px}
+.tk-c .tk-l{display:block;font-weight:400;font-size:10px;line-height:13px;white-space:normal}
+.tk-v-unit .tk-c .tk-l{color:#1f3a73}.tk-v-material .tk-c .tk-l{color:#17653e}
+.tk-v-unit .tk-c .tk-cp,.tk-v-material .tk-c .tk-cp{display:block}
+@media print{.tk-c .tk-l{font-size:7.5pt;line-height:9.5pt}.tk-hd .tk-vn{font-size:12pt}}
+.tk-d2 .tk-c .tk-v{display:block;margin-left:0}.tk-c .tk-l{overflow-wrap:anywhere}
