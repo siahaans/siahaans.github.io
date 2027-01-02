@@ -40,6 +40,14 @@
     {"kode": "PSSP", "ket": "PC Spot Spraying"},
     {"kode": "KNTR", "ket": "Penampungan Driver LV, Kerani, Dll"}
    ]
+  },
+  "Agri - Land Development": {
+   "format": "{PT}_{KODE}_{NO}",
+   "digit": 4,
+   "reset": "none",
+   "kode": [
+    {"kode": "KNTR", "ket": "Penampungan Driver LV, Kerani, Dll"}
+   ]
   }
  }
 }
