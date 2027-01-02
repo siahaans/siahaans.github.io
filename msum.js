@@ -92,10 +92,10 @@ export function msumHTML(docs, view = 'hk') {
 }
 
 /* Cetak Foto: gambar PNG resolusi tinggi dari lembar (tanpa library) - lembar + CSS laman dibungkus SVG <foreignObject>,
- * digambar ke canvas pada skala 2-3x (lebar sekitar 3000 px, dibatasi ~60 juta piksel), lalu diunduh. */
-export async function sectionPNG(el, css) {
+ * digambar ke canvas pada skala 1-3x (lebar sampai maxW px, dibatasi ~60 juta piksel), lalu diunduh / disalin. */
+export async function sectionPNG(el, css, maxW = 3000) {
   const r = el.getBoundingClientRect(), w = Math.ceil(r.width), h = Math.ceil(r.height);
-  const sc = Math.max(1, Math.min(3, 3000 / w, Math.sqrt(6e7 / (w * h))));
+  const sc = Math.max(1, Math.min(3, maxW / w, Math.sqrt(6e7 / (w * h))));
   const box = document.createElement('div'), st = document.createElement('style'), cl = el.cloneNode(true);
   box.setAttribute('style', 'width:' + w + 'px;background:#fff;font:13px Arial,Helvetica,sans-serif;color:#111');
   st.textContent = css; cl.style.margin = '0'; cl.style.boxShadow = 'none'; box.append(st, cl);
@@ -104,4 +104,31 @@ export async function sectionPNG(el, css) {
   const cv = document.createElement('canvas'); cv.width = Math.round(w * sc); cv.height = Math.round(h * sc);
   const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
   return new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('Gambar gagal dibuat')), 'image/png'));
+}
+
+/* Salin Foto (WhatsApp): WA memperkecil foto sampai sisi terpanjang 1600 px (standar) / 4096 x 2692 (HD), jadi lembar panjang pecah.
+ * Lembar dipecah jadi beberapa gambar mendatar berasio 4096:2692 di batas antar-WO (satu WO tidak terbelah); tiap bagian memuat
+ * judul & baris tanggal, Total per hari + keterangan hanya di bagian terakhir. Hasil: [{blob, label, wo}] (lebar gambar 4096 px). */
+export async function waParts(sec, css) {
+  const W = Math.ceil(sec.getBoundingClientRect().width), H = W * 2692 / 4096, t = sec.querySelector('.cdt-t');
+  if (!t) return [{ blob: await sectionPNG(sec, css, 4096), label: 'Bagian 1/1', wo: '' }];
+  const grp = tb => [...tb.rows].reduce((a, r) => { if (r.querySelector('th.cdt-wo') || !a.length) a.push([]); a[a.length - 1].push(r); return a; }, []);
+  const Y = e => e.getBoundingClientRect(), G = grp(t.tBodies[0]), head = Y(t.tBodies[0]).top - Y(sec).top;
+  const parts = []; let cur = [], h = head;
+  G.forEach((g, i) => { const gh = Y(g[g.length - 1]).bottom - Y(g[0]).top; if (cur.length && h + gh > H) { parts.push(cur); cur = []; h = head; } cur.push(i); h += gh; });
+  parts.push(cur);
+  const host = document.createElement('div'), out = [];
+  host.style.cssText = 'position:absolute;left:-100000px;top:0;width:' + W + 'px'; document.body.appendChild(host);
+  try {
+    for (let p = 0; p < parts.length; p++) {
+      const cl = sec.cloneNode(true), keep = new Set(parts[p]), last = p === parts.length - 1;
+      grp(cl.querySelector('.cdt-t').tBodies[0]).forEach((g, i) => { if (!keep.has(i)) g.forEach(r => r.remove()); });
+      if (!last) cl.querySelectorAll('.cdt-t tfoot, .cdt-ft').forEach(e => e.remove());
+      if (parts.length > 1) cl.querySelector('.cdt-sub').textContent += ' | Bagian ' + (p + 1) + '/' + parts.length;
+      host.replaceChildren(cl);
+      const nos = parts[p].map(i => (G[i][0].querySelector('th.cdt-wo b') || {}).textContent || '');
+      out.push({ blob: await sectionPNG(cl, css, 4096), label: 'Bagian ' + (p + 1) + '/' + parts.length, wo: nos[0] + (nos.length > 1 ? ' s/d ' + nos[nos.length - 1] : '') + (last ? ' + Total per hari' : '') });
+    }
+  } finally { host.remove(); }
+  return out;
 }

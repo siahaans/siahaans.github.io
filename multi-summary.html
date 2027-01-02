@@ -20,6 +20,20 @@ body{margin:0;background:#e9ecf1;color:#111;font:13px Arial,Helvetica,sans-serif
 main{padding:18px 16px 30px}
 .ms-none{max-width:560px;margin:40px auto;background:#fff;border-radius:10px;padding:22px 24px;line-height:1.5;box-shadow:0 2px 14px rgba(0,0,0,.12)}
 .ms-none h2{margin:0 0 6px;font-size:17px}
+/* Salin Foto untuk WhatsApp */
+.ms-dlg{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(15,23,42,.45)}.ms-dlg[hidden]{display:none}
+.ms-box{background:#fff;width:min(760px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,.35);overflow:hidden}
+.ms-hd{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #e3e7ee}.ms-hd b{font-size:15px;color:#1f3a73}
+.ms-x{background:none;border:0;font-size:22px;line-height:1;cursor:pointer;color:#475066;padding:2px 6px}
+.ms-tip{margin:0;padding:10px 16px;font-size:12.5px;line-height:1.5;color:#333;background:#f4f7fc;border-bottom:1px solid #e3e7ee}
+.ms-parts{overflow:auto;padding:12px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.ms-part{border:1px solid #d6dce6;border-radius:9px;overflow:hidden;display:flex;flex-direction:column;background:#fff}
+.ms-part img{display:block;width:100%;aspect-ratio:4096/2692;object-fit:contain;object-position:top;background:#f7f8fb;border-bottom:1px solid #e3e7ee}
+.ms-part div{padding:7px 9px 4px;font-size:12px;line-height:1.35}.ms-part div b{display:block;color:#1f3a73}.ms-part div span{color:#5b6270;font-size:11px}
+.ms-part button{margin:4px 9px 9px;padding:7px 10px;border-radius:7px;border:1px solid #1f3a73;background:#1f3a73;color:#fff;font:700 12.5px Arial,Helvetica,sans-serif;cursor:pointer}
+.ms-part button.ok{background:#1a7f4b;border-color:#1a7f4b}.ms-part button:focus-visible,.ms-x:focus-visible,.ms-ft a:focus-visible{outline:2px solid #f59f00;outline-offset:2px}
+.ms-ft{padding:10px 16px;border-top:1px solid #e3e7ee;display:flex;gap:12px;align-items:center;font-size:12px;color:#5b6270}
+.ms-ft a{color:#1a7f4b;font-weight:700;text-decoration:none;border:1px solid #1a7f4b;border-radius:7px;padding:6px 12px;white-space:nowrap}
 .cdt{box-sizing:border-box;max-width:1600px;margin:0 auto;background:#fff;padding:26px 28px 22px;box-shadow:0 2px 14px rgba(0,0,0,.14);font-family:Arial,Helvetica,sans-serif}
 .cdt h2{margin:0 0 4px;font-size:20px;text-align:center}.cdt-sub{margin:0 0 12px;text-align:center;font-size:12.5px;color:#333}.cdt-none{text-align:center;color:#5b6270}
 .cdt-t{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px}
@@ -50,19 +64,25 @@ main{padding:18px 16px 30px}
 .cdt-d3 thead th,.cdt-d3 tfoot td,.cdt-d3 td.cdt-tot{font-size:8.5px}
 .cdt-ft{margin:8px 0 0;font-size:10px;color:#555}
 @page{size:A4 landscape;margin:9mm}
-@media print{body{background:#fff}.ms-bar{display:none}main{padding:0}.cdt{max-width:none;padding:0;box-shadow:none}
+@media print{body{background:#fff}.ms-bar,.ms-dlg{display:none!important}main{padding:0}.cdt{max-width:none;padding:0;box-shadow:none}
  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.cdt-t thead{display:table-header-group}.cdt-t tbody tr{break-inside:avoid}.cdt-k{box-shadow:none}}
 </style>
 </head>
 <body>
-<div class="ms-bar"><b>Multiple Summary</b><div class="ms-seg" id="msView" role="group" aria-label="Tampilan"><button type="button" data-v="hk">HK</button><button type="button" data-v="unit">Unit</button><button type="button" data-v="material">Material</button></div><span id="msInfo"></span><a href="work-order.html">Daftar WO</a><button type="button" id="msFoto" title="Simpan lembar ini sebagai gambar PNG resolusi tinggi">Cetak Foto</button><button type="button" id="msPrint">Cetak / PDF</button></div>
+<div class="ms-bar"><b>Multiple Summary</b><div class="ms-seg" id="msView" role="group" aria-label="Tampilan"><button type="button" data-v="hk">HK</button><button type="button" data-v="unit">Unit</button><button type="button" data-v="material">Material</button></div><span id="msInfo"></span><a href="work-order.html">Daftar WO</a><button type="button" id="msSalin" title="Salin lembar sebagai gambar untuk ditempel (Ctrl+V) di WhatsApp; lembar panjang dipecah jadi beberapa gambar">Salin Foto</button><button type="button" id="msFoto" title="Simpan lembar ini sebagai gambar PNG resolusi tinggi">Cetak Foto</button><button type="button" id="msPrint">Cetak / PDF</button></div>
 <main id="msMain"></main>
+<div id="msWa" class="ms-dlg" hidden><div class="ms-box" role="dialog" aria-modal="true" aria-labelledby="msWaT">
+ <div class="ms-hd"><b id="msWaT">Salin Foto untuk WhatsApp</b><button type="button" class="ms-x" id="msWaX" aria-label="Tutup">&times;</button></div>
+ <p class="ms-tip" id="msWaTip"></p>
+ <div class="ms-parts" id="msWaList"></div>
+ <div class="ms-ft"><a href="https://web.whatsapp.com/" target="_blank" rel="noopener">Buka WhatsApp Web</a><span>Kalau WhatsApp Web sudah terbuka, cukup pindah ke tab itu.</span></div>
+</div></div>
 <script type="module">
-import {msumHTML,VIEWS,sectionPNG} from './msum.js?v=5';
+import {msumHTML,VIEWS,sectionPNG,waParts} from './msum.js?v=6';
 const M=document.getElementById('msMain');let d=null;
 try{d=JSON.parse(sessionStorage.getItem('msumData')||'null')}catch(e){}
 if(!d||!Array.isArray(d.docs)||!d.docs.length){
- document.getElementById('msPrint').hidden=true;document.getElementById('msView').hidden=true;document.getElementById('msFoto').hidden=true;
+ document.getElementById('msPrint').hidden=true;document.getElementById('msView').hidden=true;document.getElementById('msFoto').hidden=true;document.getElementById('msSalin').hidden=true;
  M.innerHTML='<div class="ms-none"><h2>Belum ada WO yang dipilih</h2>Buka dari <b>Daftar WO</b> \u203a <b>Compile WO</b> \u203a <b>See Multiple Summary</b>, centang WO-nya, lalu klik <b>Lihat Summary</b>.</div>';
 }else{
  // tombol tampilan HK / Unit / Material; pilihan disimpan di alamat (#unit, #material) supaya tetap saat dimuat ulang
@@ -86,6 +106,30 @@ F.onclick=async()=>{
  }catch(e){alert('Foto gagal dibuat: '+(e.message||e))}
  F.disabled=false;F.textContent='Cetak Foto';
 };
+// Salin Foto: gambar dipecah per bagian (rasio HD WhatsApp), tiap bagian disalin ke clipboard lalu ditempel (Ctrl+V) di chat
+const S=document.getElementById('msSalin'),D=document.getElementById('msWa'),WL=document.getElementById('msWaList');let urls=[];
+const waHide=()=>{D.hidden=true;urls.forEach(u=>URL.revokeObjectURL(u));urls=[];WL.textContent=''};
+S.onclick=async()=>{
+ const sec=M.querySelector('.cdt');if(!sec)return;
+ if(!navigator.clipboard||!window.ClipboardItem){alert('Browser ini tidak bisa menyalin gambar. Pakai Chrome / Edge terbaru, atau gunakan Cetak Foto.');return}
+ S.disabled=true;S.textContent='Menyiapkan...';
+ try{
+  const P=await waParts(sec,document.querySelector('style').textContent);
+  document.getElementById('msWaTip').innerHTML=(P.length>1?'Lembar dipecah jadi <b>'+P.length+' gambar</b> supaya tetap tajam di WhatsApp. ':'')+'Klik <b>Salin</b>, buka chat di WhatsApp, tekan <b>Ctrl+V</b>, pilih <b>HD</b>, lalu kirim'+(P.length>1?'. Ulangi untuk bagian berikutnya.':'.');
+  WL.textContent='';
+  P.forEach(p=>{
+   const u=URL.createObjectURL(p.blob),c=document.createElement('div'),b=document.createElement('button');urls.push(u);
+   c.className='ms-part';c.innerHTML='<img alt=""><div><b></b><span></span></div>';c.querySelector('img').src=u;c.querySelector('b').textContent=p.label;c.querySelector('span').textContent=p.wo;
+   b.type='button';b.textContent='Salin';
+   b.onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({'image/png':p.blob})]);b.textContent='Tersalin \u2713 \u00b7 tempel dengan Ctrl+V';b.classList.add('ok')}catch(e){alert('Gambar gagal disalin: '+(e.message||e)+'\nGunakan Cetak Foto sebagai gantinya.')}};
+   c.appendChild(b);WL.appendChild(c);
+  });
+  D.hidden=false;WL.querySelector('button').focus();
+ }catch(e){alert('Foto gagal dibuat: '+(e.message||e))}
+ S.disabled=false;S.textContent='Salin Foto';
+};
+document.getElementById('msWaX').onclick=waHide;D.addEventListener('mousedown',e=>{if(e.target===D)waHide()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!D.hidden)waHide()});
 </script>
 </body>
 </html>
