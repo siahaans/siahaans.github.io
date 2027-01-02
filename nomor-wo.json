@@ -64,6 +64,14 @@
    "kode": [
     {"kode": "KNTR", "ket": "Penampungan Driver LV, Kerani, Dll"}
    ]
+  },
+  "Agri - Seed Planting": {
+   "format": "{PT}_{KODE}_{NO}",
+   "digit": 4,
+   "reset": "none",
+   "kode": [
+    {"kode": "KNTR", "ket": "Penampungan Driver LV, Kerani, Dll"}
+   ]
   }
  }
 }
