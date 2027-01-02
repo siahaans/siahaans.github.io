@@ -37,7 +37,8 @@
     {"kode": "PMDE", "ket": "PC Manual Drainage"},
     {"kode": "RMDE", "ket": "RC Manual Drainage"},
     {"kode": "RSSP", "ket": "RC Spot Spraying"},
-    {"kode": "PSSP", "ket": "PC Spot Spraying"}
+    {"kode": "PSSP", "ket": "PC Spot Spraying"},
+    {"kode": "KNTR", "ket": "Penampungan Driver LV, Kerani, Dll"}
    ]
   }
  }
