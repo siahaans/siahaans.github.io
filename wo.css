@@ -883,3 +883,12 @@ td:has(> input.oh)::after{content:'Overhead';position:absolute;right:8px;top:50%
 .im-tab tr.im-bad td{background:color-mix(in srgb,#d92d20 10%,var(--paper))}.im-tab tr.im-bad td:last-child{color:#b42318;font-weight:700}
 .im-tab tr.im-warn td{background:color-mix(in srgb,#f59f00 12%,var(--paper))}.im-tab tr.im-warn td:last-child{color:#8a5a00;font-weight:700}
 .im-tab tr:not(.im-bad):not(.im-warn) td:last-child{color:#1a7f4b;font-weight:700}
+/* --- lampiran Timeline: seret kartu paddock (mode edit rencana) --- */
+.tk-ed .tk-c{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.tk-ed .tk-c:hover{box-shadow:0 0 0 2px color-mix(in srgb,var(--c,#1f6feb) 35%,transparent)}
+.tk-c.tk-drag{opacity:.3}
+.tk-ghost{position:fixed;z-index:60;margin:0;pointer-events:none;cursor:grabbing;transform:rotate(-2deg);box-shadow:0 10px 24px -8px rgba(15,23,42,.55)}
+#tkprint td.tk-over{outline:2px dashed #1f3a73;outline-offset:-4px;background-image:linear-gradient(rgba(31,58,115,.08),rgba(31,58,115,.08))}
+#op tbody tr.tk-moved td{animation:tk-hl 1.8s ease-out}
+@keyframes tk-hl{from{background:color-mix(in srgb,#f59f00 45%,var(--paper))}}
+@media print{.tk-ghost{display:none}}
