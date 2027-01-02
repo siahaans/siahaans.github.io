@@ -20,7 +20,7 @@ Aplikasi Work Order (WO) untuk departemen agri (Upkeep & Manuring, Land Developm
 ## Versi cache (wajib setiap ada perubahan file)
 Browser menyimpan file lama di cache, jadi setiap file yang berubah harus dinaikkan angka versinya:
 - `work-order.html` memuat `wo.js?v=N` dan `wo.css?v=N`.
-- Modul yang dimuat belakangan lewat `mod()` memakai versi dari objek `MV` di `wo.js`: `bkm`, `laporan`, `nomor-wo`, `overhead`, `timesheet`, `sandbox`, `compile`, `export-excel`, `peta`, `timeline`, `costing`, `audit`.
+- Modul yang dimuat belakangan lewat `mod()` memakai versi dari objek `MV` di `wo.js`: `bkm`, `laporan`, `nomor-wo`, `overhead`, `timesheet`, `sandbox`, `compile`, `impor-wo`, `export-excel`, `peta`, `timeline`, `costing`, `audit`.
 - Impor lain juga berversi, misalnya `firebase.js?v=20`, `util.js?v=22`, `paddock.js?v=24`, `overhead.js?v=1`, dan `nomor-wo.js?v=3` di `setting-nomor-wo.html`. Cari semua tempat pemakaiannya dengan `grep -rn "nama.js?v="`.
 - Sebagian halaman mengimpor `util.js` tanpa versi. Jangan mengandalkan export baru di file seperti itu; lebih aman membuat modul baru.
 
@@ -41,6 +41,7 @@ Browser menyimpan file lama di cache, jadi setiap file yang berubah harus dinaik
   - `bkm.js`: Cek BKM, Olah, dan Incursion.
   - `timesheet.js`: Cek Timesheet.
   - `nomor-wo.js`: nomor WO otomatis.
+  - `impor-wo.js` + `template-wo.xlsx`: Impor Excel (tombol di form, mode rencana) untuk mengisi baris Operation, unit, dan material dari template.
   - `export-excel.js`, `compile.js`, `costing.js`, `timeline.js` (juga dipakai Export Excel), `peta.js`, `audit.js`.
   - `summary.js` sudah tidak dipakai (tab Summary dihapus; Summary Rencana/Realisasi ada di dalam form WO).
 
