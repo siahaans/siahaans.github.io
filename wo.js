@@ -8,7 +8,7 @@ import {loadUnits,unitsOf,getUnit} from "./unit.js";
 
 const $=id=>document.getElementById(id);
 let db;
-const mods={},MV={bkm:15,'nomor-wo':3,overhead:1,timesheet:2,sandbox:7,compile:4,laporan:9,'export-excel':26,peta:6,timeline:2,costing:23,audit:25};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / costing / export-excel / peta dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
+const mods={},MV={bkm:15,'nomor-wo':3,overhead:1,timesheet:2,sandbox:7,compile:4,'impor-wo':1,laporan:9,'export-excel':26,peta:6,timeline:2,costing:23,audit:25};const mod=n=>mods[n]||(mods[n]=import('./'+n+'.js'+(MV[n]?'?v='+MV[n]:'')));   // timeline / costing / export-excel / peta dimuat saat dipakai; MV = versi modul yang berubah (hindari salinan lama di cache browser)
 let me=null,cur={id:null,status:'open',mode:'plan'},master=null,ops=null,padFail=false,opsFail=false,luasRO=true,sel=-1;
 const MAXR=100;
 const isR=(...r)=>r.includes(me.role)||me.role==='admin';
@@ -1822,6 +1822,58 @@ function cCount(){
  $('cCount').textContent=n?n+' WO dipilih':'Belum ada WO dipilih';$('cGo').disabled=!n;$('cGo').textContent=CM[cMode].b+(n?' '+n+' WO':'');
 }
 const cHide=()=>{$('cdlg').hidden=true};
+/* ---------- Impor Excel: baris Operation + unit + material dari template-wo.xlsx (mode rencana; 0 read/write Firestore) ----------
+ * File dibaca impor-wo.js, dicek di sini terhadap master (Op Code per Department, paddock / lokasi overhead, Forecast), dipratinjau,
+ * lalu ditambahkan di bawah baris yang sudah terisi. Desc dari master Op Code, Luas Area dari master paddock (padRefresh),
+ * Total Kebutuhan material dihitung form (dosis x Open). Forecast kosong diisi dari tanggal paling awal / akhir. */
+let imOps=null;
+const imHide=()=>{$('imdlg').hidden=true};
+const imLuas=pd=>pd.ts?luasFor(pd,basis()):pd.luas;   // luas yang akan tampil di form (sama dengan padLock)
+const rowHas=r=>['code','desc','paddock','hk','open','close','uom'].some(k=>hasV(r[k]))||(r.units||[]).length||(r.mats||[]).length;
+function imCheck(o){
+ const p=[],w=[],st=startEl.value,en=endEl.value,it=ops&&o.code?getOpByCode(ops,o.code):null,pd=master&&o.pad?getPaddock(master,o.pad):null;
+ if(!o.date)p.push(hasV(o.tglRaw)?'Tanggal "'+o.tglRaw+'" tidak terbaca':'Tanggal kosong');
+ else if((st&&o.date<st)||(en&&o.date>en))w.push('tanggal di luar Forecast');
+ if(!o.code)p.push('Op Code kosong');else if(ops&&!it)p.push('Op Code tidak ada di master');else if(it&&deptOn()&&it.dept&&it.dept!==deptVal())w.push('Op Code milik '+it.dept);
+ if(!o.pad)p.push('Paddock kosong');else if(master&&!pd)p.push('Paddock tidak ada di master');
+ if(!(nf(o.area)>0))p.push('Rencana Area kosong');else if(pd&&!pd.oh&&nf(imLuas(pd))>0&&nf(o.area)>nf(imLuas(pd)))w.push('Rencana Area lebih besar dari luas paddock ('+nTxt(nf(imLuas(pd)))+' Ha)');
+ if(!o.shift)w.push('Shift kosong');
+ return{p,w,it,pd};
+}
+function imShow(R,name){
+ imOps=R.ops;$('imName').textContent=name;
+ const esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ let bad=0,warn=0;
+ const rows=R.ops.map((o,i)=>{
+  const c=imCheck(o);if(c.p.length)bad++;else if(c.w.length)warn++;
+  const u=o.units.map(x=>esc([x.code,x.impl&&'+ '+x.impl,x.jlh&&nf(x.jlh)>1?'\u00d7'+x.jlh:'',x.est&&x.est+' '+x.estu].filter(Boolean).join(' '))).join('<br>');
+  const m=o.mats.map(x=>esc([x.mat,x.dosis&&x.dosis+(x.sat?' '+x.sat:'')+'/Ha'].filter(Boolean).join(' '))).join('<br>');
+  return '<tr class="'+(c.p.length?'im-bad':c.w.length?'im-warn':'')+'"><td class="c">'+esc(o.row)+'</td><td class="c">'+esc(o.date?dShort(o.date):o.tglRaw)+'</td><td class="c">'+esc(o.shift)+'</td><td><b>'+esc(o.code)+'</b>'+(c.it?'<span>'+esc(clean(c.it.desc))+'</span>':'')+'</td><td>'+esc(o.pad)+(c.pd?'<span>'+(c.pd.oh?'lokasi overhead':esc(nTxt(nf(imLuas(c.pd))))+' Ha')+'</span>':'')+'</td><td class="c">'+esc(o.hk)+'</td><td class="c">'+esc(o.area)+'</td><td>'+(u||'\u2013')+'</td><td>'+(m||'\u2013')+'</td><td>'+(c.p.length||c.w.length?esc([...c.p,...c.w].join('; ')):'OK')+'</td></tr>';
+ }).join('');
+ const keep=collect().rows.filter(rowHas).length;
+ $('imPrev').innerHTML=(R.notes.length?'<p class="im-note">'+R.notes.map(esc).join('<br>')+'</p>':'')+(R.ops.length?'<table class="im-tab"><thead><tr><th>Baris Excel</th><th>Tanggal</th><th>Shift</th><th>Op Code / Desc</th><th>Paddock</th><th>HK</th><th>Area (Ha)</th><th>Unit</th><th>Material (dosis)</th><th>Cek</th></tr></thead><tbody>'+rows+'</tbody></table>':'<p class="im-note">Tidak ada baris data di file.</p>');
+ $('imCount').textContent=R.ops.length?R.ops.length+' baris Operation, '+R.ops.reduce((a,o)=>a+o.units.length,0)+' unit, '+R.ops.reduce((a,o)=>a+o.mats.length,0)+' material'+(bad?' \u00b7 '+bad+' bermasalah (merah)':'')+(warn?' \u00b7 '+warn+' perlu dicek (kuning)':'')+(keep?' \u00b7 ditambahkan di bawah '+keep+' baris yang sudah ada':''):'Tidak ada data';
+ $('imGo').disabled=!R.ops.length;
+}
+$('bImp').onclick=()=>{imOps=null;$('imFile').value='';$('imName').textContent='';$('imPrev').textContent='';$('imCount').textContent='Belum ada file dipilih';$('imGo').disabled=true;$('imdlg').hidden=false};
+$('imFile').onchange=async()=>{
+ const f=$('imFile').files[0];if(!f)return;
+ try{const {readWO}=await mod('impor-wo');imShow(await readWO(f),f.name)}
+ catch(e){imOps=null;$('imGo').disabled=true;$('imPrev').innerHTML='';$('imCount').textContent='File tidak bisa dibaca: '+(e.message||e)}
+};
+$('imGo').onclick=()=>{
+ if(!imOps||!imOps.length)return;
+ const bad=imOps.filter(o=>imCheck(o).p.length).length;
+ if(bad&&!confirm(bad+' baris bermasalah (ditandai merah). Tetap dimasukkan? Baris itu bisa diperbaiki di form sebelum disimpan.'))return;
+ const d=snap(),ds=imOps.map(o=>o.date).filter(Boolean).sort();
+ if(!d.s[5]&&ds.length)d.s[5]=ds[0];if(!d.s[6]&&ds.length)d.s[6]=ds[ds.length-1];
+ d.rows=[...d.rows.filter(rowHas),...imOps.map(o=>{const it=ops&&o.code?getOpByCode(ops,o.code):null;
+  return{code:it?it.code:o.code,desc:it?it.desc:'',paddock:o.pad,luas:'',hk:o.hk,uom:'',open:o.area,close:'',shift:o.shift,date:o.date,note:'',units:o.units,mats:o.mats.map(m=>({...m,keb:''}))}})];
+ apply(d);padRefresh();calc();imHide();
+ toast(imOps.length+' baris Operation dimasukkan dari Excel. Periksa lalu Simpan.');
+};
+$('imX').onclick=imHide;$('imCancel').onclick=imHide;$('imdlg').addEventListener('mousedown',e=>{if(e.target===$('imdlg'))imHide()});
+
 /* tombol Compile WO: pilih dulu Compile WO (dokumen cetak) atau See Multiple Summary (laman multi-summary.html), lalu pilih WO-nya */
 let cMode='cmp';
 const CM={cmp:{k:'Compile WO',t:'Pilih Work Order yang digabung',s:'Hasilnya satu dokumen: lembar 1 rekap, lembar berikutnya tiap WO (tanpa BPPB/BPPS), urut menurut Forecast Start lalu No WO.',b:'Compile'},
@@ -1989,6 +2041,7 @@ function uiMode(){
  const mn={plan:'Perencanaan',real:'Realisasi',view:'Lihat saja'}[cur.mode];
  {const sb=$('stat'),pill=(t,c)=>{const s=document.createElement('span');s.className='pill '+c;s.textContent=t;sb.appendChild(s)};sb.textContent='';pill(cur.id?cur.status.toUpperCase():'WO BARU',!cur.id?'new':cur.status==='closed'?'closed':'open');pill('Mode: '+mn,'mode')}
  $('bTs').hidden=cur.mode!=='real';if(cur.mode==='real')tsMark();
+ $('bImp').hidden=cur.mode!=='plan';
  $('bHist').hidden=!(me.role==='admin'&&cur.id);
  $('bClose').hidden=!(cur.mode!=='view'&&cur.id);
  $('sepC').hidden=$('bClose').hidden;

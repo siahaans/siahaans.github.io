@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Work Order</title>
-<link rel="stylesheet" href="wo.css?v=68">
+<link rel="stylesheet" href="wo.css?v=69">
 </head>
 <body>
 <p id="ld" style="text-align:center;padding:30px">Memuat...</p>
@@ -64,7 +64,7 @@
 </div>
 <div class="bar" id="actions"><span id="stat"></span><div class="grp end">
 <button class="tb" id="bTs" hidden title="Upload timesheet unit (.xlsx) untuk mengisi realisasi unit lewat tombol Cek di tiap baris Unit Kerja"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M12 18v-6M9 15l3-3 3 3"/></svg><span class="lb">Timesheet</span></button><input type="file" id="tsFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
-<button class="tb opt" id="bXls" title="Unduh sebagai file Excel (.xlsx)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18"/></svg><span class="lb">Export Excel</span></button>
+<button class="tb opt" id="bXls" title="Unduh sebagai file Excel (.xlsx)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18"/></svg><span class="lb">Export Excel</span></button><button class="tb opt" id="bImp" title="Isi baris Operation, unit, dan material dari file Excel (template-wo.xlsx)" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"/></svg><span class="lb">Impor Excel</span></button>
 <button class="tb opt" id="bBp" title="Buat / buka BPPB" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12l2 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zM4 6h16M9 12h6M9 16h6"/></svg><span class="lb">BPPB</span></button>
 <button class="tb opt" id="bBs" title="Buat / buka BPPS" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12l2 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zM4 6h16M9 12h6M9 16h6"/></svg><span class="lb">BPPS</span></button>
 <button class="tb opt" id="bHist" hidden title="Lihat riwayat perubahan WO ini (Log Aktivitas, tab baru)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg><span class="lb">Riwayat</span></button>
@@ -169,6 +169,12 @@
   <button type="button" class="cpk-o" data-m="sum"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 9h18M9 9v11M15 9v11"/></svg><b>See Multiple Summary</b><span>Lihat rencana beberapa WO sekaligus dalam timeline ke samping (baris = WO, kolom = tanggal). Dibuka di laman tersendiri.</span></button>
  </div>
 </div></div>
+<div id="imdlg" class="mdlg" hidden><div class="mbox imbox" role="dialog" aria-modal="true" aria-labelledby="imTitle">
+ <div class="mhead"><div><div class="mkind">Impor Excel</div><h3 id="imTitle">Isi WO dari file Excel</h3><div class="msub">Baris Operation, unit, dan material diambil dari file; Desc, Luas Area, dan Total Kebutuhan diisi otomatis. Kepala WO (PT, Department, Front, Mandor, Forecast) isi dulu di form.</div></div><button type="button" class="mx" id="imX" aria-label="Tutup">&times;</button></div>
+ <div class="im-pick"><a href="template-wo.xlsx" download>Unduh Template</a><label class="im-file"><input type="file" id="imFile" accept=".xlsx"><span>Pilih file Excel (.xlsx)</span></label><span id="imName" class="im-name"></span></div>
+ <div class="mbody"><div id="imPrev" class="im-prev"></div></div>
+ <div class="mfoot"><span class="bhint" id="imCount">Belum ada file dipilih</span><button type="button" class="g" id="imCancel">Batal</button><button type="button" id="imGo" disabled>Masukkan ke WO</button></div>
+</div></div>
 <div id="cdlg" class="mdlg" hidden><div class="mbox cbox" role="dialog" aria-modal="true" aria-labelledby="cTitle">
  <div class="mhead"><div><div class="mkind" id="cKind">Compile WO</div><h3 id="cTitle">Pilih Work Order yang digabung</h3><div class="msub" id="cSub">Hasilnya satu dokumen: lembar 1 rekap, lembar berikutnya tiap WO (tanpa BPPB/BPPS), urut menurut Forecast Start lalu No WO.</div></div><button type="button" class="mx" id="cX" aria-label="Tutup">&times;</button></div>
  <div class="cflt"><input type="search" id="cQ" placeholder="Cari No WO, pekerjaan, mandor, paddock" aria-label="Cari WO"><select id="cDept" aria-label="Department"></select><label class="call"><input type="checkbox" id="cAll">Pilih semua yang tampil</label></div>
@@ -193,7 +199,7 @@
 <datalist id="dlUnit"></datalist><datalist id="dlImpl"></datalist>
 <datalist id="dlMat"></datalist>
 <div id="toast" hidden></div>
-<script type="module" src="wo.js?v=78"></script>
+<script type="module" src="wo.js?v=79"></script>
 <script>
 /* Nama file PDF saat cetak: "nomor WO - Pekerjaan/Desc" (browser memakai judul halaman sebagai nama file) */
 (function(){
