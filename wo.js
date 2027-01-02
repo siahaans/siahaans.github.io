@@ -1241,7 +1241,11 @@ function tkDraw(L){
   days.forEach(d=>{const td=h('td',null,null,tr);td.style.background=k[2];td.dataset.d=d;td.dataset.s=s;
    (C.get(d+'|'+s)||[]).forEach(o=>{const c=h('div','tk-c',null,td);h('b','tk-cp',pk(o.p),c);tkVal(o.rs).forEach(([nm,v])=>{if(!nm){h('span','tk-v',v,c);return}const l=h('span','tk-l',nm,c);if(v){l.append(' ');h('i',null,v,l)}});
     c.style.setProperty('--c',k[1]);c.title=o.p+(o.ix.length>1?' ('+o.ix.length+' baris Operation)':'');c.dataset.i=o.ix.join(',')})})});
- const now=new Date();h('div','tk-ft','Kode paddock (mis. B-006 = JAGF-1-B-006) dari baris Operation yang punya Open (rencana). Dicetak '+now.getDate()+' '+MON[now.getMonth()]+' '+now.getFullYear(),sh);
+ // baris Total di bawah lajur shift: jumlah per hari (semua shift) sesuai tampilan; bukan tujuan seret (tanpa data-d)
+ const tf=h('tr',null,null,h('tfoot',null,null,t));h('th','tk-lh tk-tl','Total',tf);
+ days.forEach(d=>{const td=h('td',null,null,tf),rs=L.filter(x=>x.date===d).map(x=>x.r);if(!rs.length)return;
+  tkVal(rs).forEach(([nm,v])=>{const l=h('div','tk-tv',null,td);if(nm)l.append(nm+(v?' ':''));if(v)h('b',null,v,l)})});
+ const now=new Date();h('div','tk-ft','Kode paddock (mis. B-006 = JAGF-1-B-006) dari baris Operation yang punya Open (rencana). Total = jumlah per hari (semua shift). Dicetak '+now.getDate()+' '+MON[now.getMonth()]+' '+now.getFullYear(),sh);
  box.hidden=false;
 }
 $('cTlrk').addEventListener('change',()=>tkDraw());

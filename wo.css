@@ -907,3 +907,9 @@ td:has(> input.oh)::after{content:'Overhead';position:absolute;right:8px;top:50%
 .tk-v-unit .tk-c .tk-cp,.tk-v-material .tk-c .tk-cp{display:block}
 @media print{.tk-c .tk-l{font-size:7.5pt;line-height:9.5pt}.tk-hd .tk-vn{font-size:12pt}}
 .tk-d2 .tk-c .tk-v{display:block;margin-left:0}.tk-c .tk-l{overflow-wrap:anywhere}
+/* --- lampiran Timeline: baris Total per hari --- */
+.tk-t tfoot th.tk-tl{background:#1f3a73;color:#fff}
+.tk-t tfoot td{background:#eef1f6;vertical-align:top;text-align:center;padding:5px 4px;font:10.5px/1.35 Arial,Helvetica,sans-serif;color:#111;border-top:2px solid #1f3a73;overflow-wrap:anywhere}
+.tk-tv b{white-space:nowrap}
+.tk-d2 tfoot td{font-size:9.5px;padding:4px 2px}.tk-d3 tfoot td{font-size:8px;padding:3px 1px}
+@media print{.tk-t tfoot td{font-size:7.5pt;line-height:9.5pt}}
